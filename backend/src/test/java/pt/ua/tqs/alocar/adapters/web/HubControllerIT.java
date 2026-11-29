@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,7 @@ class HubControllerIT {
     private MockMvcTester mvc;
 
     @Test
+    @Requirement("SCRUM-90")
     void listHubsReturnsSeededHubsOrderedByName() {
         assertThat(mvc.get().uri("/api/v1/hubs"))
                 .hasStatus(HttpStatus.OK)
@@ -31,6 +33,7 @@ class HubControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void listHubsShowsOpeningHoursAndFreeScooters() {
         assertThat(mvc.get().uri("/api/v1/hubs"))
                 .hasStatus(HttpStatus.OK)

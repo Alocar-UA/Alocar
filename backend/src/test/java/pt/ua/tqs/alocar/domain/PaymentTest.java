@@ -3,6 +3,7 @@ package pt.ua.tqs.alocar.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.LocalTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ class PaymentTest {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void paymentBelongsToTheResidentOfTheUse() {
         Payment fine = new Payment(use, PaymentKind.FINE, 280, PaymentStatus.PAID, NOW);
 
@@ -36,6 +38,7 @@ class PaymentTest {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void paymentOfZeroIsRejected() {
         assertThatThrownBy(() -> new Payment(use, PaymentKind.FINE, 0, PaymentStatus.PAID, NOW))
                 .isInstanceOf(IllegalArgumentException.class);
