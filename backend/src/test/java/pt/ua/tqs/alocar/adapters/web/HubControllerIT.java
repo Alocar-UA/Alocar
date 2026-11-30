@@ -128,7 +128,11 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-97")
     void invalidHoursAreRefusedWith400AndTheOldOnesKept() {
-        assertThat(putOpeningHours(hubA, everyDay("\"07:10\"", "\"20:00\""))).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(putOpeningHours(hubA, everyDay("\"07:10\"", "\"20:00\"")))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .hasPathSatisfying(
+                        "$.detail", v -> assertThat(v).asString().contains("blocos de 15 minutos"));
         assertThat(putOpeningHours(hubA, everyDay("\"20:00\"", "\"08:00\""))).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(putOpeningHours(hubA, everyDay("\"08:00\"", "null"))).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(putOpeningHours(hubA, "{\"openDays\": [], \"openingTime\": null, \"closingTime\": null}"))
