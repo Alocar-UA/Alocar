@@ -31,10 +31,10 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 
 - Jira backlog: project `SCRUM` (Xray test plan in the repository variable `XRAY_TEST_PLAN_KEY`)
 - Related repositories: none (single repository)
-- API documentation (OpenAPI / Swagger UI): local http://localhost:8080/swagger-ui.html, deployed _TBD_
+- API documentation (OpenAPI / Swagger UI): local http://localhost:8080/swagger-ui.html, deployed http://deti-tqs-04.ua.pt:8080/swagger-ui.html (UA network / VPN)
 - Static analysis dashboard (SonarCloud): _TBD_
 - Observability dashboard: _TBD_
-- Deployed application: _TBD_
+- Deployed application: http://deti-tqs-04.ua.pt/ (UA network / VPN), deployed by CD on every green `main`; see [docs/deployment.md](docs/deployment.md)
 - Reports ([`docs/`](docs/README.md)):
   - Product Specification: [PDF](docs/reports/Alocar-Product-Specs.pdf) · [DOCX](docs/reports/Alocar-Product-Specs.docx)
   - QA Manual v1: [PDF](docs/reports/Alocar-QA-Manual-v1.pdf) · [DOCX](docs/reports/Alocar-QA-Manual-v1.docx)
