@@ -162,13 +162,19 @@ function fakeBackend() {
 
 let backend: ReturnType<typeof fakeBackend>;
 
+/** The API lists franchises by city and subfleets by name, so the page opens on the first of each. */
 async function renderPage() {
   render(<FleetPage />);
+  await screen.findByRole('region', { name: 'Hub Farol' });
+  await userEvent.selectOptions(screen.getByLabelText('Franquia'), 'Vale da Ria');
+  await screen.findByRole('region', { name: 'Hub Jardim' });
+  await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Residência Ria Nova');
   await screen.findByRole('region', { name: 'Hub Ria Nova' });
 }
 
 function lastPost() {
-  return backend.calls.filter((c) => c.method === 'POST').at(-1);
+  const posts = backend.calls.filter((c) => c.method === 'POST');
+  return posts[posts.length - 1];
 }
 
 describe('FleetPage (US11)', () => {

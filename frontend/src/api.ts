@@ -53,3 +53,93 @@ export function updateOpeningHours(hubId: number, hours: OpeningHours): Promise<
     body: JSON.stringify(hours),
   });
 }
+
+export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE';
+
+export interface Scooter {
+  id: number;
+  code: string;
+  hubId: number;
+  status: ScooterStatus;
+}
+
+export interface Franchise {
+  id: number;
+  city: string;
+}
+
+export interface Subfleet {
+  id: number;
+  franchiseId: number;
+  name: string;
+}
+
+/** US11: a hub as the franchisee sees it, with its subfleet and the scooters there. */
+export interface FleetHub {
+  id: number;
+  name: string;
+  block: string;
+  capacity: number;
+  subfleetId: number;
+  subfleetName: string;
+  openingTime: string | null;
+  closingTime: string | null;
+  openDays: DayOfWeek[];
+  scooters: Scooter[];
+}
+
+export interface ScooterTransfer {
+  id: number;
+  scooterId: number;
+  scooterCode: string;
+  fromHubId: number;
+  fromHubName: string;
+  toHubId: number;
+  toHubName: string;
+  transferredAt: string;
+}
+
+export interface NewHub {
+  name: string;
+  block: string;
+  capacity: number;
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+export function fetchFranchises(): Promise<Franchise[]> {
+  return request<Franchise[]>('/api/v1/franchises');
+}
+
+export function fetchSubfleets(franchiseId: number): Promise<Subfleet[]> {
+  return request<Subfleet[]>(`/api/v1/franchises/${franchiseId}/subfleets`);
+}
+
+/** Every hub of the franchise, in all its subfleets. */
+export function fetchFranchiseHubs(franchiseId: number): Promise<FleetHub[]> {
+  return request<FleetHub[]>(`/api/v1/franchises/${franchiseId}/hubs`);
+}
+
+export function registerHub(subfleetId: number, hub: NewHub): Promise<FleetHub> {
+  return request<FleetHub>(`/api/v1/subfleets/${subfleetId}/hubs`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(hub),
+  });
+}
+
+export function addScooter(hubId: number): Promise<Scooter> {
+  return request<Scooter>(`/api/v1/hubs/${hubId}/scooters`, { method: 'POST' });
+}
+
+export function transferScooter(scooterId: number, hubId: number): Promise<ScooterTransfer> {
+  return request<ScooterTransfer>(`/api/v1/scooters/${scooterId}/transfers`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ hubId }),
+  });
+}
+
+export function fetchTransfers(scooterId: number): Promise<ScooterTransfer[]> {
+  return request<ScooterTransfer[]>(`/api/v1/scooters/${scooterId}/transfers`);
+}

@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
+import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { HubList } from './HubList';
 
@@ -8,7 +9,8 @@ export default function App() {
       <h1>Alocar</h1>
       <p>Veículos partilhados do condomínio</p>
       <nav aria-label="Páginas">
-        <NavLink to="/">Hubs</NavLink> | <NavLink to="/gestor/horario">Horário do hub</NavLink>
+        <NavLink to="/">Hubs</NavLink> | <NavLink to="/gestor/horario">Horário do hub</NavLink> |{' '}
+        <NavLink to="/franqueado/frota">Frota</NavLink>
       </nav>
       <Routes>
         <Route
@@ -26,6 +28,15 @@ export default function App() {
             <>
               <h2>Horário do hub</h2>
               <HubHoursPage />
+            </>
+          }
+        />
+        <Route
+          path="/franqueado/frota"
+          element={
+            <>
+              <h2>Frota da franquia</h2>
+              <FleetPage />
             </>
           }
         />
