@@ -31,7 +31,8 @@ public class Hub {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    /** Unique within the franchise (US11), checked when the hub is registered. */
+    @Column(nullable = false)
     private String name;
 
     @Column(nullable = false)
@@ -112,6 +113,21 @@ public class Hub {
 
     private static boolean isQuarterHour(LocalTime time) {
         return time.getMinute() % 15 == 0 && time.getSecond() == 0 && time.getNano() == 0;
+    }
+
+    /** US11: the capacity counts every scooter at the hub, whatever its state. */
+    public boolean hasRoomFor(long scootersAtHub) {
+        return scootersAtHub < capacity;
+    }
+
+    /** BR1: both hubs belong to subfleets of the same franchise (the same city). */
+    public boolean isInSameFranchiseAs(Hub other) {
+        if (subfleet == null || other.subfleet == null) {
+            return false;
+        }
+        Franchise mine = subfleet.getFranchise();
+        Franchise theirs = other.subfleet.getFranchise();
+        return mine == theirs || (mine.getId() != null && mine.getId().equals(theirs.getId()));
     }
 
     public boolean isAlwaysOpen() {
