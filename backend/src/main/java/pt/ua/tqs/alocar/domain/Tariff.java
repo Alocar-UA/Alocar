@@ -53,4 +53,9 @@ public record Tariff(
         }
         return delay.toMinutes() * finePerLateMinuteCents;
     }
+
+    /** The same tariff with another fine per late minute. */
+    public Tariff withFinePerLateMinute(long cents) {
+        return new Tariff(ratePerMinuteCents, cents, fineThreshold, minDurationMinutes, maxDurationMinutes);
+    }
 }

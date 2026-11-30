@@ -52,6 +52,10 @@ public class Use {
     @Column(name = "fine_cents")
     private Long fineCents;
 
+    /** US14: the fine rate when the use started; empty on uses from before franchises had rates. */
+    @Column(name = "fine_per_late_minute_cents", updatable = false)
+    private Long finePerLateMinuteCents;
+
     protected Use() {
         // required by JPA
     }
@@ -67,6 +71,23 @@ public class Use {
         this.durationMinutes = durationMinutes;
         this.expectedEndAt = startedAt.plus(Duration.ofMinutes(durationMinutes));
         this.amountPaidCents = amountPaidCents;
+    }
+
+    /** A use keeps the fine rate it starts with, even if the franchisee changes it meanwhile (US14). */
+    public Use(
+            Resident resident,
+            Scooter scooter,
+            Instant startedAt,
+            int durationMinutes,
+            long amountPaidCents,
+            long finePerLateMinuteCents) {
+        this(resident, scooter, startedAt, durationMinutes, amountPaidCents);
+        this.finePerLateMinuteCents = finePerLateMinuteCents;
+    }
+
+    /** The tariff that fines this use: the given one, with the fine rate this use started with. */
+    public Tariff fineTariff(Tariff network) {
+        return finePerLateMinuteCents == null ? network : network.withFinePerLateMinute(finePerLateMinuteCents);
     }
 
     public boolean isActive() {
