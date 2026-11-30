@@ -72,7 +72,8 @@ public class SubfleetService {
         get(subfleetId).disableJoinLink();
     }
 
-    private Subfleet get(Long subfleetId) {
+    @Transactional(readOnly = true)
+    public Subfleet get(Long subfleetId) {
         return subfleetRepository
                 .findById(subfleetId)
                 .orElseThrow(() -> new NotFoundException("Subfleet " + subfleetId + " not found"));
