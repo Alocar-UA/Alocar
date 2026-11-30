@@ -52,6 +52,23 @@ jobs:
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           combineInSingleTestExec: 'true'
           failOnImportError: 'true'
+      # Keeps the Xray Tests of the Gherkin scenarios in sync with the .feature files. Only on
+      # pushes to main that change them, so Jira never gets scenarios that were not approved.
+      - name: Sync the Gherkin scenarios to Xray
+        continue-on-error: true
+        if: >-
+          env.XRAY_CLIENT_ID != ''
+          && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: .
+        env:
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$BEFORE" HEAD -- backend/src/test/resources/features; then
+            echo "No .feature file changed."
+          else
+            bash .github/scripts/sync-features-to-xray.sh
+          fi
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
