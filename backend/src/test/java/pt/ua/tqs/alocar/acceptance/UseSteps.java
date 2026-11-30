@@ -28,6 +28,8 @@ import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.Franchise;
+import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
@@ -50,6 +52,9 @@ public class UseSteps {
     private SubfleetRepository subfleets;
 
     @Autowired
+    private FranchiseRepository franchises;
+
+    @Autowired
     private HubRepository hubs;
 
     @Autowired
@@ -65,10 +70,11 @@ public class UseSteps {
     private final Map<String, Resident> residentByName = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
+    private Franchise franchise;
 
     @Dado("a residência {string} com o hub {string} aberto das {hora} às {hora}")
     public void residenceWithHub(String residence, String hub, LocalTime opening, LocalTime closing) {
-        Subfleet subfleet = subfleetByName.computeIfAbsent(residence, n -> subfleets.save(new Subfleet(n + suffix)));
+        Subfleet subfleet = subfleetByName.computeIfAbsent(residence, n -> subfleets.save(new Subfleet(franchise(), n + suffix)));
         hubByName.put(hub, hubs.save(new Hub(hub + suffix, "-", 10, subfleet, opening, closing)));
     }
 
@@ -220,5 +226,13 @@ public class UseSteps {
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** One franchise per scenario; registering franchises is US16, so it is saved directly. */
+    private Franchise franchise() {
+        if (franchise == null) {
+            franchise = franchises.save(new Franchise("Cidade das utilizações" + suffix));
+        }
+        return franchise;
     }
 }
