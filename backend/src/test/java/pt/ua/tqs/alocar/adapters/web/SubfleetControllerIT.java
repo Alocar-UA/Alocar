@@ -1,0 +1,199 @@
+package pt.ua.tqs.alocar.adapters.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
+import java.io.UnsupportedEncodingException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import pt.ua.tqs.alocar.TestcontainersConfiguration;
+
+/** US10 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchise. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class SubfleetControllerIT {
+
+    /** Names of the subfleets these tests create, so they can be removed afterwards. */
+    private static final String TEST_NAME = "Residência de teste US10";
+
+    private static final String OTHER_CITY = "Porto Sereno (teste US10)";
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private long valeDaRia;
+
+    @BeforeEach
+    void setUp() {
+        valeDaRia = jdbc.queryForObject("SELECT id FROM franchises WHERE city = 'Vale da Ria'", Long.class);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        jdbc.update("DELETE FROM residents WHERE email LIKE '%@us10.teste.exemplo.pt'");
+        jdbc.update("DELETE FROM subfleets WHERE name LIKE ?", TEST_NAME + "%");
+        jdbc.update("DELETE FROM franchises WHERE city = ?", OTHER_CITY);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void createdSubfleetBelongsToTheFranchiseAndHasAnActiveJoinLink() {
+        MvcTestResult result = create(valeDaRia, TEST_NAME);
+
+        assertThat(result).hasStatus(201);
+        long id = this.<Number>json(result, "$.id").longValue();
+        assertThat(result).headers().hasValue("Location", "/api/v1/subfleets/" + id);
+        assertThat(result).bodyJson().extractingPath("$.name").isEqualTo(TEST_NAME);
+        assertThat(result).bodyJson().extractingPath("$.franchiseId").asNumber().isEqualTo((int) valeDaRia);
+        assertThat(result).bodyJson().extractingPath("$.joinLinkActive").isEqualTo(true);
+        assertThat(this.<String>json(result, "$.joinToken")).isNotBlank();
+        assertThat(mvc.get().uri("/api/v1/subfleets/{id}", id).exchange()).hasStatus(200);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void franchiseListsItsSubfleetsByName() {
+        create(valeDaRia, TEST_NAME + " B");
+        create(valeDaRia, TEST_NAME + " A");
+
+        MvcTestResult result = mvc.get().uri("/api/v1/franchises/{id}/subfleets", valeDaRia).exchange();
+
+        assertThat(result).hasStatus(200);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$[*].name")
+                .asArray()
+                .containsSubsequence(TEST_NAME + " A", TEST_NAME + " B")
+                .contains("Residencial Quinta das Acácias");
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void unknownFranchiseIsNotFound() {
+        assertThat(create(999_999L, TEST_NAME)).hasStatus(404);
+        assertThat(mvc.get().uri("/api/v1/franchises/999999/subfleets").exchange()).hasStatus(404);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void missingNameIsABadRequest() {
+        assertThat(create(valeDaRia, " ")).hasStatus(400);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void nameAlreadyUsedInTheFranchiseIsRefused() {
+        assertThat(create(valeDaRia, TEST_NAME)).hasStatus(201);
+
+        MvcTestResult result = create(valeDaRia, " " + TEST_NAME + " ");
+
+        assertThat(result).hasStatus(409);
+        assertThat(result).bodyJson().extractingPath("$.rule").isEqualTo("SUBFLEET_NAME_TAKEN");
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void anotherFranchiseCanUseTheSameName() {
+        long portoSereno =
+                jdbc.queryForObject("INSERT INTO franchises (city) VALUES (?) RETURNING id", Long.class, OTHER_CITY);
+        assertThat(create(valeDaRia, TEST_NAME)).hasStatus(201);
+
+        assertThat(create(portoSereno, TEST_NAME)).hasStatus(201);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void newJoinLinkReplacesThePreviousOne() {
+        MvcTestResult created = create(valeDaRia, TEST_NAME);
+        long id = this.<Number>json(created, "$.id").longValue();
+        String previous = json(created, "$.joinToken");
+
+        MvcTestResult result = mvc.post().uri("/api/v1/subfleets/{id}/join-link", id).exchange();
+
+        assertThat(result).hasStatus(201);
+        assertThat(result).headers().hasValue("Location", "/api/v1/subfleets/" + id + "/join-link");
+        assertThat(result).bodyJson().extractingPath("$.subfleetId").asNumber().isEqualTo((int) id);
+        assertThat(result).bodyJson().extractingPath("$.active").isEqualTo(true);
+        String token = json(result, "$.token");
+        assertThat(token).isNotBlank().isNotEqualTo(previous);
+        assertThat(signUp(previous, "antigo")).hasStatus(404);
+        assertThat(signUp(token, "novo")).hasStatus(201);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void disabledJoinLinkRefusesNewAccountsButKeepsExistingResidents() {
+        MvcTestResult created = create(valeDaRia, TEST_NAME);
+        long id = this.<Number>json(created, "$.id").longValue();
+        String token = json(created, "$.joinToken");
+        assertThat(signUp(token, "antes")).hasStatus(201);
+
+        assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
+
+        assertThat(signUp(token, "depois")).hasStatus(410);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM residents WHERE subfleet_id = ?", Integer.class, id))
+                .isEqualTo(1);
+        assertThat(mvc.get().uri("/api/v1/subfleets/{id}", id).exchange())
+                .bodyJson()
+                .extractingPath("$.joinLinkActive")
+                .isEqualTo(false);
+    }
+
+    /** Disabling is idempotent: a link that is already disabled stays disabled. */
+    @Test
+    @Requirement("SCRUM-98")
+    void disablingTwiceIsAccepted() {
+        long id = this.<Number>json(create(valeDaRia, TEST_NAME), "$.id").longValue();
+
+        assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
+        assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
+    }
+
+    @Test
+    @Requirement("SCRUM-98")
+    void joinLinkOfAnUnknownSubfleetIsNotFound() {
+        assertThat(mvc.post().uri("/api/v1/subfleets/999999/join-link").exchange()).hasStatus(404);
+        assertThat(mvc.delete().uri("/api/v1/subfleets/999999/join-link").exchange()).hasStatus(404);
+        assertThat(mvc.get().uri("/api/v1/subfleets/999999").exchange()).hasStatus(404);
+    }
+
+    private MvcTestResult create(long franchiseId, String name) {
+        return mvc.post()
+                .uri("/api/v1/franchises/{id}/subfleets", franchiseId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"%s\"}".formatted(name))
+                .exchange();
+    }
+
+    private MvcTestResult signUp(String joinToken, String who) {
+        return mvc.post()
+                .uri("/api/v1/residents")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"joinToken\": \"%s\", \"name\": \"Marta Lopes\", \"email\": \"%s@us10.teste.exemplo.pt\"}"
+                        .formatted(joinToken, who))
+                .exchange();
+    }
+
+    private <T> T json(MvcTestResult result, String path) {
+        try {
+            return JsonPath.read(result.getResponse().getContentAsString(), path);
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
