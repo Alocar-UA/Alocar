@@ -76,7 +76,7 @@ jobs:
   deploy:
     name: deploy to deti-tqs-04
     needs: publish
-    runs-on: [self-hosted, deti-vm]
+    runs-on: self-hosted
     permissions:
       contents: read
       packages: read

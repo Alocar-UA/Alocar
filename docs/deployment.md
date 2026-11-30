@@ -6,7 +6,7 @@ by [`.github/workflows/cd.yml`](../.github/workflows/cd.yml):
 1. **publish** (GitHub-hosted runner): builds the backend and frontend images and pushes them to
    GHCR as `ghcr.io/alocar-ua/alocar-backend` and `ghcr.io/alocar-ua/alocar-frontend`, tagged with
    the commit SHA and `latest`.
-2. **deploy** (self-hosted runner on the VM, label `deti-vm`): pulls the images of that commit and
+2. **deploy** (the self-hosted runner on the VM, the only one in this repository): pulls the images of that commit and
    restarts the stack with `docker-compose.yml` + [`docker-compose.deploy.yml`](../docker-compose.deploy.yml)
    (Compose project `alocar`), waits until every container is healthy, smoke-tests
    `GET /api/v1/hubs` through the frontend proxy and removes older images of this repository.
@@ -35,15 +35,16 @@ docker version && docker compose version
 sudo usermod -aG docker "$USER"       # then log out and in again; `docker ps` must work without sudo
 
 # 2. GitHub Actions runner: GitHub > repository Settings > Actions > Runners > New self-hosted runner
-#    > Linux x64. Run its download commands in ~/actions-runner, then configure with the label deti-vm:
+#    > Linux x64. Run its download commands in ~/actions-runner, then configure it:
 cd ~/actions-runner
 ./config.sh --url https://github.com/Alocar-UA/Alocar --token <TOKEN-FROM-THAT-PAGE> \
-  --name deti-tqs-04 --labels deti-vm --unattended
+  --name deti-tqs-04 --unattended
 sudo ./svc.sh install "$USER" && sudo ./svc.sh start   # runs as a service, survives logout/reboot
 ```
 
 The token on the runner page expires after one hour and is only used once; it is not a secret to
-keep. Do not change Docker's network settings: the VM already creates Docker networks under
+keep. The deploy job runs on any runner labelled `self-hosted`; if a second self-hosted runner is
+ever added to this repository, give this one a dedicated label and use it in `cd.yml`. Do not change Docker's network settings: the VM already creates Docker networks under
 10.139.x.x, and the range 172.18.x.x must not be used (it conflicts with the VPN).
 
 ### On GitHub (repository settings, admin)
