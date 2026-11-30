@@ -1,6 +1,7 @@
 package pt.ua.tqs.alocar.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -9,12 +10,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
- * A pick-up/return point for scooters of one subfleet, with optional opening hours. A hub without
- * opening hours is always open.
+ * A pick-up/return point for scooters of one subfleet. It opens on some days of the week (UC6), with
+ * one optional window of hours that is the same on all those days. Without hours it is open all day on
+ * its days; open every day without hours, it is always open.
  */
 @Entity
 @Table(name = "hubs")
@@ -43,6 +50,10 @@ public class Hub {
     @Column(name = "closing_time")
     private LocalTime closingTime;
 
+    @Convert(converter = DaysOfWeekConverter.class)
+    @Column(name = "open_days", nullable = false)
+    private Set<DayOfWeek> openDays = EnumSet.allOf(DayOfWeek.class);
+
     protected Hub() {
         // required by JPA
     }
@@ -61,12 +72,7 @@ public class Hub {
         if (capacity < 0) {
             throw new IllegalArgumentException("Hub capacity cannot be negative");
         }
-        if ((openingTime == null) != (closingTime == null)) {
-            throw new IllegalArgumentException("Opening and closing time must both be set or both be empty");
-        }
-        if (openingTime != null && !openingTime.isBefore(closingTime)) {
-            throw new IllegalArgumentException("Opening time must be before closing time");
-        }
+        validateHours(openingTime, closingTime);
         this.name = name;
         this.block = block;
         this.capacity = capacity;
@@ -75,23 +81,75 @@ public class Hub {
         this.closingTime = closingTime;
     }
 
+    /**
+     * US09: the residence manager sets the days the hub opens and, optionally, one window of hours in
+     * blocks of 15 minutes. Invalid hours are refused and the current ones kept.
+     */
+    public void changeOpeningHours(Set<DayOfWeek> days, LocalTime openingTime, LocalTime closingTime) {
+        if (days == null || days.isEmpty()) {
+            throw new IllegalArgumentException("The hub must open on at least one day");
+        }
+        validateHours(openingTime, closingTime);
+        this.openDays = EnumSet.copyOf(days);
+        this.openingTime = openingTime;
+        this.closingTime = closingTime;
+    }
+
+    private static void validateHours(LocalTime openingTime, LocalTime closingTime) {
+        if ((openingTime == null) != (closingTime == null)) {
+            throw new IllegalArgumentException("Opening and closing time must both be set or both be empty");
+        }
+        if (openingTime == null) {
+            return;
+        }
+        if (!openingTime.isBefore(closingTime)) {
+            throw new IllegalArgumentException("Opening time must be before closing time");
+        }
+        if (!isQuarterHour(openingTime) || !isQuarterHour(closingTime)) {
+            throw new IllegalArgumentException("Opening and closing time must be in blocks of 15 minutes");
+        }
+    }
+
+    private static boolean isQuarterHour(LocalTime time) {
+        return time.getMinute() % 15 == 0 && time.getSecond() == 0 && time.getNano() == 0;
+    }
+
     public boolean isAlwaysOpen() {
-        return openingTime == null;
+        return openingTime == null && openDays.size() == DayOfWeek.values().length;
     }
 
-    /** BR3: the hub is open from the opening time (inclusive) to the closing time (exclusive). */
-    public boolean isOpenAt(LocalTime time) {
-        return isAlwaysOpen() || (!time.isBefore(openingTime) && time.isBefore(closingTime));
+    /** BR3: open on its days, from the opening time (inclusive) to the closing time (exclusive). */
+    public boolean isOpenAt(LocalDateTime time) {
+        if (!openDays.contains(time.getDayOfWeek())) {
+            return false;
+        }
+        LocalTime clock = time.toLocalTime();
+        return openingTime == null || (!clock.isBefore(openingTime) && clock.isBefore(closingTime));
     }
 
-    /** BR5: a use that starts and ends at these local times ends within the same opening period. */
+    /**
+     * BR5: a use from start to end stays within one opening period. With hours, it ends on the same day
+     * by the closing time; without hours, every day it runs into must be an open day.
+     */
     public boolean coversPeriod(LocalDateTime start, LocalDateTime end) {
         if (isAlwaysOpen()) {
             return true;
         }
-        return isOpenAt(start.toLocalTime())
-                && end.toLocalDate().equals(start.toLocalDate())
-                && !end.toLocalTime().isAfter(closingTime);
+        if (!isOpenAt(start)) {
+            return false;
+        }
+        if (openingTime != null) {
+            return end.toLocalDate().equals(start.toLocalDate()) && !end.toLocalTime().isAfter(closingTime);
+        }
+        LocalDate lastDay = end.toLocalTime().equals(LocalTime.MIDNIGHT)
+                ? end.toLocalDate().minusDays(1)
+                : end.toLocalDate();
+        for (LocalDate day = start.toLocalDate(); !day.isAfter(lastDay); day = day.plusDays(1)) {
+            if (!openDays.contains(day.getDayOfWeek())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public Long getId() {
@@ -120,5 +178,9 @@ public class Hub {
 
     public LocalTime getClosingTime() {
         return closingTime;
+    }
+
+    public Set<DayOfWeek> getOpenDays() {
+        return Collections.unmodifiableSet(openDays);
     }
 }
