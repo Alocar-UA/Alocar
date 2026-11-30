@@ -1,16 +1,21 @@
 name: CI
 
 # CI on every push and on every pull request to main (practice D2), plus manual runs.
+# A manual run (workflow_dispatch) on main creates one more Xray Test Execution; on any
+# other branch it skips the SonarQube quality gate (pull requests and main only).
 on:
   push:
   pull_request:
     branches: [main]
   workflow_dispatch:
 
-# A new push to the same branch or PR cancels the run still going for the old commit.
-# Runs on main are never cancelled.
+# A new push to the same branch or PR cancels the run still going (or waiting) for the
+# old commit. On main every commit gets its own group, so no main run is ever cancelled,
+# whether running or pending.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha
+    || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -44,8 +49,10 @@ jobs:
       # must not block merges, so an import error shows as a warning instead of failing the build.
       - name: Import test results into Xray
         continue-on-error: true
+        # !cancelled() rather than always(): a run cancelled by a newer push would otherwise
+        # send a partial Test Execution (unit tests only) to Xray.
         if: >-
-          always()
+          !cancelled()
           && env.XRAY_CLIENT_ID != ''
           && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
           && hashFiles('backend/target/xray-reports/*.xml') != ''
