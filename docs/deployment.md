@@ -1,0 +1,79 @@
+# Deployment (continuous deployment to the group VM)
+
+Every commit on `main` whose CI run passes is deployed to the group VM **deti-tqs-04.ua.pt**
+by [`.github/workflows/cd.yml`](../.github/workflows/cd.yml):
+
+1. **publish** (GitHub-hosted runner): builds the backend and frontend images and pushes them to
+   GHCR as `ghcr.io/alocar-ua/alocar-backend` and `ghcr.io/alocar-ua/alocar-frontend`, tagged with
+   the commit SHA and `latest`.
+2. **deploy** (self-hosted runner on the VM, label `deti-vm`): pulls the images of that commit and
+   restarts the stack with `docker-compose.yml` + [`docker-compose.deploy.yml`](../docker-compose.deploy.yml)
+   (Compose project `alocar`), waits until every container is healthy, smoke-tests
+   `GET /api/v1/hubs` through the frontend proxy and removes older images of this repository.
+
+The VM is only reachable from the UA network (or the UA VPN), so GitHub-hosted runners cannot reach
+it over SSH; the runner on the VM connects out to GitHub instead. No SSH key or UA password is
+stored in GitHub.
+
+| What | URL (UA network / VPN) |
+| ---- | ---------------------- |
+| Application | http://deti-tqs-04.ua.pt/ |
+| API docs (Swagger UI) | http://deti-tqs-04.ua.pt:8080/swagger-ui.html |
+| Health | http://deti-tqs-04.ua.pt:8080/actuator/health |
+
+A manual redeploy of the current `main`: Actions tab > **CD** > *Run workflow* (branch `main`).
+
+## One-time setup
+
+### On the VM
+
+```bash
+ssh <ua-user>@deti-tqs-04.ua.pt      # UA universal user; VPN when outside the UA network
+
+# 1. Docker Engine and the Compose plugin (skip what is already installed)
+docker version && docker compose version
+sudo usermod -aG docker "$USER"       # then log out and in again; `docker ps` must work without sudo
+
+# 2. GitHub Actions runner: GitHub > repository Settings > Actions > Runners > New self-hosted runner
+#    > Linux x64. Run its download commands in ~/actions-runner, then configure with the label deti-vm:
+cd ~/actions-runner
+./config.sh --url https://github.com/Alocar-UA/Alocar --token <TOKEN-FROM-THAT-PAGE> \
+  --name deti-tqs-04 --labels deti-vm --unattended
+sudo ./svc.sh install "$USER" && sudo ./svc.sh start   # runs as a service, survives logout/reboot
+```
+
+The token on the runner page expires after one hour and is only used once; it is not a secret to
+keep. Do not change Docker's network settings: the VM already creates Docker networks under
+10.139.x.x, and the range 172.18.x.x must not be used (it conflicts with the VPN).
+
+### On GitHub (repository settings, admin)
+
+- **Environments > New environment `deti-vm`**
+  - Deployment branches: *Selected branches* > `main`.
+  - Secret `DB_PASSWORD`: a long random password (e.g. `openssl rand -base64 24`). It is set on the
+    first deployment, when the database volume is created; changing it later also requires
+    changing it inside PostgreSQL (or deleting the `alocar_db-data` volume, which erases the data).
+  - Optional variables `FRONTEND_PORT` (default 80) and `BACKEND_PORT` (default 8080), if a port is
+    already taken on the VM.
+- **Actions > General > Fork pull request workflows from outside collaborators**: *Require approval
+  for all external contributors*. The repository is public and has a self-hosted runner, so a
+  fork must not be able to run its own workflow on the VM without approval.
+
+### If the publish job fails with `denied` on GHCR
+
+The organization must allow packages: organization Settings > Packages > allow members to
+create packages. After the first push the packages appear under the organization and are linked
+to this repository (label `org.opencontainers.image.source`), so the deploy job can pull them
+with its `GITHUB_TOKEN`.
+
+## Operating the stack on the VM
+
+```bash
+cd ~/actions-runner/_work/Alocar/Alocar
+docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml ps
+docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml logs -f backend
+docker system df                      # disk space is limited: keep an eye on it
+```
+
+Rollback: re-run the **CD** run of an older commit (Actions > CD > that run > *Re-run all jobs*);
+its images are still in GHCR.
