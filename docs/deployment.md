@@ -49,13 +49,14 @@ ever added to this repository, give this one a dedicated label and use it in `cd
 
 ### On GitHub (repository settings, admin)
 
-- **Environments > New environment `deti-vm`**
-  - Deployment branches: *Selected branches* > `main`.
-  - Secret `DB_PASSWORD`: a long random password (e.g. `openssl rand -base64 24`). It is set on the
-    first deployment, when the database volume is created; changing it later also requires
-    changing it inside PostgreSQL (or deleting the `alocar_db-data` volume, which erases the data).
-  - Optional variables `FRONTEND_PORT` (default 80) and `BACKEND_PORT` (default 8080), if a port is
-    already taken on the VM.
+- **Secrets and variables > Actions > New repository secret** `DB_PASSWORD`: a long random
+  password (e.g. `openssl rand -base64 24`). It is set on the first deployment, when the database
+  volume is created; changing it later also requires changing it inside PostgreSQL (or deleting the
+  `alocar_db-data` volume, which erases the data).
+  - Optional repository variables `FRONTEND_PORT` (default 80) and `BACKEND_PORT` (default 8080),
+    if a port is already taken on the VM.
+  - The `deti-vm` environment (Deployments tab, with the app URL) is created by GitHub on the first
+    run. Only `main` is deployed because the workflow itself checks the branch.
 - **Actions > General > Fork pull request workflows from outside collaborators**: *Require approval
   for all external contributors*. The repository is public and has a self-hosted runner, so a
   fork must not be able to run its own workflow on the VM without approval.

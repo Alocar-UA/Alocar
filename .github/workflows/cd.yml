@@ -96,7 +96,7 @@ jobs:
       - name: Check the environment secret
         run: |
           if [ -z "$DB_PASSWORD" ]; then
-            echo "::error::Secret DB_PASSWORD is missing in the deti-vm environment (see docs/deployment.md)."
+            echo "::error::Secret DB_PASSWORD is missing (repository or deti-vm environment secret, see docs/deployment.md)."
             exit 1
           fi
       - uses: docker/login-action@v3
