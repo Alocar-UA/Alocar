@@ -1,0 +1,320 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FleetPage } from './FleetPage';
+import type { DayOfWeek, FleetHub, ScooterTransfer } from './api';
+
+const EVERY_DAY: DayOfWeek[] = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+];
+
+function hub(
+  id: number,
+  name: string,
+  subfleetId: number,
+  subfleetName: string,
+  capacity: number,
+): FleetHub {
+  return {
+    id,
+    name,
+    block: 'Entrada',
+    capacity,
+    subfleetId,
+    subfleetName,
+    openingTime: null,
+    closingTime: null,
+    openDays: EVERY_DAY,
+    scooters: [],
+  };
+}
+
+interface Call {
+  method: string;
+  url: string;
+  body?: unknown;
+}
+
+/**
+ * A small in-memory backend: Vale da Ria (id 1) has Ria Nova (10) and Jardim do Rio (11); Porto
+ * Sereno (2) has Farol Azul (20). Tests can make one request fail with `failNext`.
+ */
+function fakeBackend() {
+  const hubs: FleetHub[] = [
+    hub(100, 'Hub Ria Nova', 10, 'Residência Ria Nova', 2),
+    hub(101, 'Hub Jardim', 11, 'Condomínio Jardim do Rio', 4),
+    hub(200, 'Hub Farol', 20, 'Residência Farol Azul', 4),
+  ];
+  hubs[0].scooters = [
+    { id: 7, code: 'TR-007', hubId: 100, status: 'AVAILABLE' },
+    { id: 8, code: 'TR-008', hubId: 100, status: 'MAINTENANCE' },
+  ];
+  const transfers: ScooterTransfer[] = [];
+  const calls: Call[] = [];
+  let nextCode = 9;
+  let failNext: { status: number; detail: string } | null = null;
+
+  const json = (status: number, body: unknown) =>
+    Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? JSON.parse(init.body as string) : undefined;
+    calls.push({ method, url, body });
+    if (method !== 'GET' && failNext) {
+      const failure = failNext;
+      failNext = null;
+      return json(failure.status, { status: failure.status, detail: failure.detail });
+    }
+    let match: RegExpMatchArray | null;
+    if (url === '/api/v1/franchises') {
+      return json(200, [
+        { id: 2, city: 'Porto Sereno' },
+        { id: 1, city: 'Vale da Ria' },
+      ]);
+    }
+    if ((match = url.match(/^\/api\/v1\/franchises\/(\d+)\/subfleets$/))) {
+      const franchise = Number(match[1]);
+      const subfleets =
+        franchise === 1
+          ? [
+              { id: 11, franchiseId: 1, name: 'Condomínio Jardim do Rio' },
+              { id: 10, franchiseId: 1, name: 'Residência Ria Nova' },
+            ]
+          : [{ id: 20, franchiseId: 2, name: 'Residência Farol Azul' }];
+      return json(200, subfleets);
+    }
+    if ((match = url.match(/^\/api\/v1\/franchises\/(\d+)\/hubs$/))) {
+      const inFranchise = Number(match[1]) === 1 ? [10, 11] : [20];
+      return json(
+        200,
+        hubs.filter((h) => inFranchise.includes(h.subfleetId)),
+      );
+    }
+    if ((match = url.match(/^\/api\/v1\/subfleets\/(\d+)\/hubs$/)) && method === 'POST') {
+      const subfleetId = Number(match[1]);
+      const created = hub(
+        300 + hubs.length,
+        body.name,
+        subfleetId,
+        `Subfrota ${subfleetId}`,
+        body.capacity,
+      );
+      created.block = body.block;
+      hubs.push(created);
+      return json(201, created);
+    }
+    if ((match = url.match(/^\/api\/v1\/hubs\/(\d+)\/scooters$/)) && method === 'POST') {
+      const target = hubs.find((h) => h.id === Number(match![1]))!;
+      const scooter = {
+        id: nextCode,
+        code: `TR-00${nextCode}`,
+        hubId: target.id,
+        status: 'AVAILABLE' as const,
+      };
+      nextCode++;
+      target.scooters.push(scooter);
+      return json(201, scooter);
+    }
+    if ((match = url.match(/^\/api\/v1\/scooters\/(\d+)\/transfers$/))) {
+      const scooterId = Number(match[1]);
+      if (method === 'GET') {
+        return json(
+          200,
+          transfers.filter((t) => t.scooterId === scooterId),
+        );
+      }
+      const from = hubs.find((h) => h.scooters.some((s) => s.id === scooterId))!;
+      const to = hubs.find((h) => h.id === body.hubId)!;
+      const scooter = from.scooters.find((s) => s.id === scooterId)!;
+      from.scooters = from.scooters.filter((s) => s.id !== scooterId);
+      to.scooters.push({ ...scooter, hubId: to.id });
+      const transfer: ScooterTransfer = {
+        id: transfers.length + 1,
+        scooterId,
+        scooterCode: scooter.code,
+        fromHubId: from.id,
+        fromHubName: from.name,
+        toHubId: to.id,
+        toHubName: to.name,
+        transferredAt: '2026-11-30T10:00:00Z',
+      };
+      transfers.unshift(transfer);
+      return json(201, transfer);
+    }
+    return json(404, { status: 404, detail: `Sem rota para ${method} ${url}` });
+  });
+
+  return {
+    fetchMock,
+    calls,
+    failNextWith(status: number, detail: string) {
+      failNext = { status, detail };
+    },
+  };
+}
+
+let backend: ReturnType<typeof fakeBackend>;
+
+async function renderPage() {
+  render(<FleetPage />);
+  await screen.findByRole('region', { name: 'Hub Ria Nova' });
+}
+
+function lastPost() {
+  return backend.calls.filter((c) => c.method === 'POST').at(-1);
+}
+
+describe('FleetPage (US11)', () => {
+  beforeEach(() => {
+    backend = fakeBackend();
+    vi.stubGlobal('fetch', backend.fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the hubs of the chosen subfleet with their places and scooters', async () => {
+    await renderPage();
+
+    expect(screen.getByLabelText('Franquia')).toHaveDisplayValue('Vale da Ria');
+    expect(screen.getByLabelText('Subfrota')).toHaveDisplayValue('Residência Ria Nova');
+    const riaNova = screen.getByRole('region', { name: 'Hub Ria Nova' });
+    expect(riaNova).toHaveTextContent('2 de 2 lugares ocupados');
+    expect(within(riaNova).getByText('TR-007 (disponível)')).toBeInTheDocument();
+    expect(within(riaNova).getByText('TR-008 (em manutenção)')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Hub Jardim' })).not.toBeInTheDocument();
+  });
+
+  it('switching subfleet and franchise shows their hubs', async () => {
+    await renderPage();
+
+    await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Condomínio Jardim do Rio');
+    expect(await screen.findByRole('region', { name: 'Hub Jardim' })).toHaveTextContent(
+      '0 de 4 lugares ocupados',
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Franquia'), 'Porto Sereno');
+    expect(await screen.findByRole('region', { name: 'Hub Farol' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Subfrota')).toHaveDisplayValue('Residência Farol Azul');
+  });
+
+  it('registers a hub in the subfleet', async () => {
+    await renderPage();
+
+    await userEvent.type(screen.getByLabelText('Nome do hub'), 'Hub Central');
+    await userEvent.type(screen.getByLabelText('Bloco'), 'C');
+    await userEvent.clear(screen.getByLabelText('Capacidade'));
+    await userEvent.type(screen.getByLabelText('Capacidade'), '6');
+    await userEvent.click(screen.getByRole('button', { name: 'Registar hub' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Hub registado: Hub Central');
+    expect(lastPost()).toEqual({
+      method: 'POST',
+      url: '/api/v1/subfleets/10/hubs',
+      body: { name: 'Hub Central', block: 'C', capacity: 6 },
+    });
+  });
+
+  it('shows why a hub was refused', async () => {
+    await renderPage();
+    backend.failNextWith(409, 'A franquia já tem um hub com este nome');
+
+    await userEvent.type(screen.getByLabelText('Nome do hub'), 'Hub Jardim');
+    await userEvent.type(screen.getByLabelText('Bloco'), 'J');
+    await userEvent.click(screen.getByRole('button', { name: 'Registar hub' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A franquia já tem um hub com este nome',
+    );
+  });
+
+  it('adds a scooter to a hub and shows its generated code', async () => {
+    await renderPage();
+    await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Condomínio Jardim do Rio');
+    const jardim = await screen.findByRole('region', { name: 'Hub Jardim' });
+
+    await userEvent.click(within(jardim).getByRole('button', { name: 'Adicionar trotinete' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Trotinete TR-009 adicionada ao Hub Jardim',
+    );
+    expect(await within(jardim).findByText('TR-009 (disponível)')).toBeInTheDocument();
+    expect(lastPost()?.url).toBe('/api/v1/hubs/101/scooters');
+  });
+
+  it('shows the refusal when the hub is full', async () => {
+    await renderPage();
+    backend.failNextWith(409, 'O hub está cheio');
+
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'Hub Ria Nova' })).getByRole('button', {
+        name: 'Adicionar trotinete',
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('O hub está cheio');
+  });
+
+  it('transfers a scooter to a hub of another subfleet of the city and shows the history', async () => {
+    await renderPage();
+
+    await userEvent.selectOptions(screen.getByLabelText('Trotinete'), 'TR-007');
+    const destination = screen.getByLabelText('Hub de destino');
+    const options = within(destination)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(options).toContain('Hub Jardim (Condomínio Jardim do Rio)');
+    expect(options).not.toContain('Hub Ria Nova (Residência Ria Nova)');
+    expect(options).not.toContain('Hub Farol (Residência Farol Azul)');
+    expect(screen.getByText('Ainda não foi transferida.')).toBeInTheDocument();
+
+    await userEvent.selectOptions(destination, 'Hub Jardim (Condomínio Jardim do Rio)');
+    await userEvent.click(screen.getByRole('button', { name: 'Transferir' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'TR-007 transferida para Hub Jardim',
+    );
+    expect(lastPost()).toEqual({
+      method: 'POST',
+      url: '/api/v1/scooters/7/transfers',
+      body: { hubId: 101 },
+    });
+    const history = await screen.findByRole('list', { name: 'Histórico de transferências' });
+    expect(history).toHaveTextContent('Hub Ria Nova → Hub Jardim');
+    expect(screen.getByRole('region', { name: 'Hub Ria Nova' })).toHaveTextContent(
+      '1 de 2 lugares ocupados',
+    );
+  });
+
+  it('shows why a transfer was refused', async () => {
+    await renderPage();
+    backend.failNextWith(409, 'Só se transferem trotinetes disponíveis');
+
+    await userEvent.selectOptions(screen.getByLabelText('Trotinete'), 'TR-008');
+    await userEvent.selectOptions(
+      screen.getByLabelText('Hub de destino'),
+      'Hub Jardim (Condomínio Jardim do Rio)',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Transferir' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Só se transferem trotinetes disponíveis',
+    );
+  });
+
+  it('shows an error when the franchises cannot be loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+
+    render(<FleetPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500');
+  });
+});
