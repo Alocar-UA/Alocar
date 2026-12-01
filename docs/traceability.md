@@ -45,7 +45,11 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
   janelas que atravessem a meia-noite. Um horário inválido dá 400. Ao mudar o horário, as utilizações
   em curso no hub não são afetadas, mas ficam com `hubClosesBeforeExpectedEnd` se o hub fechar antes
   do fim previsto (só na API; ainda não há UI de residente). Sem autenticação: o âmbito do gestor
-  (BR12) fica para a história de autenticação.
+  (BR12) fica para a história de autenticação. A página do gestor só envia um horário sem horas com
+  «Aberto 24 horas» marcado. A mudança de horário bloqueia a linha do hub, por isso duas mudanças em
+  simultâneo deixam os avisos certos para o horário gravado em último lugar. Fica por resolver um caso
+  raro: um levantamento que começa exatamente enquanto o horário muda é validado com o horário anterior
+  e pode ficar sem aviso (fechá-lo obrigaria o `UseService.start` a ler o hub com um bloqueio partilhado).
 - Pagamento: `SandboxPaymentGateway` aprova tudo. Desde a US06 cada cobrança fica em `payments`
   (duração paga no levantamento e coima cobrada na devolução); uma coima recusada termina na mesma a
   utilização e fica registada como `DECLINED` (em dívida); o mesmo se o serviço de pagamentos falhar. Falta decidir com o grupo o que acontece a
