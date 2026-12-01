@@ -205,6 +205,16 @@ public class UseSteps {
         }
     }
 
+    /** Lets other steps of the same scenario (e.g. {@link HubHoursSteps}) reach the hubs created here. */
+    Long hubIdOf(String hub) {
+        return hubByName.get(hub).getId();
+    }
+
+    /** Lets other steps of the same scenario reach the use a resident started here. */
+    Long activeUseOf(String resident) {
+        return activeUseByResident.get(resident);
+    }
+
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */
     private String emailOf(String name) {
         return name.toLowerCase().replace(' ', '.') + "." + suffix.replace(" #", "") + "@exemplo.pt";
