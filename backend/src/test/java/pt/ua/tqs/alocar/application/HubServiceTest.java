@@ -87,7 +87,7 @@ class HubServiceTest {
     void changingTheHoursSavesTheNewScheduleAndWarnsAnActiveUseThatEndsAfterTheNewClosing() {
         Hub hub = new Hub("Hub Bloco A", "A", 8, null, LocalTime.of(7, 0), LocalTime.of(23, 0));
         Use use = activeUseUntil2200(hub);
-        when(hubRepository.findById(1L)).thenReturn(Optional.of(hub));
+        when(hubRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(hub));
         when(useRepository.findByHubIdAndEndedAtIsNull(1L)).thenReturn(List.of(use));
 
         Hub changed = hubService.changeOpeningHours(1L, EVERY_DAY, LocalTime.of(7, 0), LocalTime.of(20, 0));
@@ -103,7 +103,7 @@ class HubServiceTest {
         Use use = activeUseUntil2200(hub);
         use.reviewHubHours(mondayAt(19, 0), LISBON);
         assertThat(use.hubClosesBeforeExpectedEnd()).isTrue();
-        when(hubRepository.findById(1L)).thenReturn(Optional.of(hub));
+        when(hubRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(hub));
         when(useRepository.findByHubIdAndEndedAtIsNull(1L)).thenReturn(List.of(use));
 
         hubService.changeOpeningHours(1L, EVERY_DAY, LocalTime.of(7, 0), LocalTime.of(23, 0));
@@ -114,7 +114,7 @@ class HubServiceTest {
     @Test
     @Requirement("SCRUM-97")
     void changingTheHoursOfAnUnknownHubFails() {
-        when(hubRepository.findById(99L)).thenReturn(Optional.empty());
+        when(hubRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> hubService.changeOpeningHours(99L, EVERY_DAY, null, null))
                 .isInstanceOf(NotFoundException.class);
@@ -125,7 +125,7 @@ class HubServiceTest {
     @Requirement("SCRUM-97")
     void invalidHoursAreRefusedWithoutTouchingTheActiveUses() {
         Hub hub = new Hub("Hub Bloco A", "A", 8, null, LocalTime.of(7, 0), LocalTime.of(23, 0));
-        when(hubRepository.findById(1L)).thenReturn(Optional.of(hub));
+        when(hubRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(hub));
 
         assertThatThrownBy(() -> hubService.changeOpeningHours(1L, EVERY_DAY, LocalTime.of(7, 10), LocalTime.of(20, 0)))
                 .isInstanceOf(IllegalArgumentException.class);

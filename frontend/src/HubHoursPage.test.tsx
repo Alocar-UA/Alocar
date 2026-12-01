@@ -166,6 +166,22 @@ describe('HubHoursPage (US09)', () => {
     });
   });
 
+  it('does not send a schedule without hours unless it is open all day', async () => {
+    const fetchMock = mockApi({ ok: true });
+    render(<HubHoursPage />);
+    await screen.findByLabelText('Hub');
+
+    await userEvent.clear(screen.getByLabelText('Abre às'));
+    await userEvent.clear(screen.getByLabelText('Fecha às'));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar horário' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Indique a hora de abertura e a de fecho, ou marque «Aberto 24 horas».',
+    );
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('shows why the server refused the schedule', async () => {
     mockApi({
       ok: false,

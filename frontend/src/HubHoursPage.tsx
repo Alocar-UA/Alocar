@@ -82,6 +82,14 @@ export function HubHoursPage() {
     if (form === null || hubId === null) {
       return;
     }
+    // An empty time reaches the API as null, which would mean open all day: ask for both instead.
+    if (!form.allDay && (form.openingTime === '' || form.closingTime === '')) {
+      setFeedback({
+        kind: 'error',
+        message: 'Indique a hora de abertura e a de fecho, ou marque «Aberto 24 horas».',
+      });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {

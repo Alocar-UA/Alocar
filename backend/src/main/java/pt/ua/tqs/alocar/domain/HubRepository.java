@@ -22,7 +22,7 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
     @EntityGraph(attributePaths = "subfleet")
     List<Hub> findBySubfleetFranchiseIdOrderByNameAsc(Long franchiseId);
 
-    /** Locks the hub so two scooters cannot take its last place at once (US11). */
+    /** Locks the hub so changes to it run one after the other (US09 hours, US11 last place). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from Hub h join fetch h.subfleet where h.id = :id")
     Optional<Hub> findByIdForUpdate(Long id);

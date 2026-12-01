@@ -47,7 +47,11 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
   janelas que atravessem a meia-noite. Um horário inválido dá 400. Ao mudar o horário, as utilizações
   em curso no hub não são afetadas, mas ficam com `hubClosesBeforeExpectedEnd` se o hub fechar antes
   do fim previsto (só na API; ainda não há UI de residente). Sem autenticação: o âmbito do gestor
-  (BR12) fica para a história de autenticação.
+  (BR12) fica para a história de autenticação. A página do gestor só envia um horário sem horas com
+  «Aberto 24 horas» marcado. A mudança de horário bloqueia a linha do hub, por isso duas mudanças em
+  simultâneo deixam os avisos certos para o horário gravado em último lugar. Fica por resolver um caso
+  raro: um levantamento que começa exatamente enquanto o horário muda é validado com o horário anterior
+  e pode ficar sem aviso (fechá-lo obrigaria o `UseService.start` a ler o hub com um bloqueio partilhado).
 - US10: a franquia existe na base de dados (V8, com a franquia de seed «Vale da Ria») mas ainda não se
   regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro

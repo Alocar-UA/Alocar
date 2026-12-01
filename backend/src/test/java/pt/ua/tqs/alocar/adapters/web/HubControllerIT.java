@@ -23,7 +23,11 @@ import pt.ua.tqs.alocar.TestcontainersConfiguration;
  * Full stack test: HTTP layer + service + JPA + Flyway migrations on a real PostgreSQL container.
  * Tests that change the seeded hubs' hours or start uses put them back afterwards.
  */
-@SpringBootTest
+/*
+ * Its own Spring context, so its own database: the Cucumber scenarios share the context of the other
+ * ITs and create hubs they do not remove, and these tests list the seeded hubs exactly.
+ */
+@SpringBootTest(properties = "alocar.test.context=hub-controller-it")
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 class HubControllerIT {
