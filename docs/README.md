@@ -7,6 +7,10 @@
 | Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | Draft: section 4 (architecture) still in progress; rules marked «proposta» pending group confirmation |
 | QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1: stack, tools and SLOs marked «proposta» pending group confirmation |
 
+## Deployment
+
+- [Continuous deployment to the group VM](deployment.md)
+
 ## Diagrams
 
 | Diagram | File |

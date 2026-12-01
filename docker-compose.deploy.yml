@@ -1,0 +1,22 @@
+# Deployment override (D4: continuous deployment). Used by .github/workflows/cd.yml on the VM:
+#   docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml pull
+#   docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml up -d --no-build --wait
+# Runs the images that CD published to GHCR instead of building them on the VM.
+# IMAGE_TAG is the commit SHA (or "latest"); IMAGE_PREFIX is ghcr.io/<owner>/alocar.
+services:
+  backend:
+    build: !reset null
+    image: ${IMAGE_PREFIX:-ghcr.io/alocar-ua/alocar}-backend:${IMAGE_TAG:-latest}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  frontend:
+    build: !reset null
+    image: ${IMAGE_PREFIX:-ghcr.io/alocar-ua/alocar}-frontend:${IMAGE_TAG:-latest}
+    depends_on:
+      backend:
+        condition: service_healthy
