@@ -14,6 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import pt.ua.tqs.alocar.domain.Franchise;
+import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
@@ -32,13 +34,17 @@ public class AccountSteps {
     @Autowired
     private SubfleetRepository subfleets;
 
+    @Autowired
+    private FranchiseRepository franchises;
+
     private final int scenario = SCENARIO.incrementAndGet();
     private final Map<String, Subfleet> subfleetByName = new HashMap<>();
     private MvcTestResult lastResult;
+    private Franchise franchise;
 
     @Dado("a residência {string} com o link de adesão ativo")
     public void residenceWithActiveJoinLink(String residence) {
-        subfleetByName.put(residence, subfleets.save(new Subfleet(residence + " (conta #" + scenario + ")")));
+        subfleetByName.put(residence, subfleets.save(new Subfleet(franchise(), residence + " (conta #" + scenario + ")")));
     }
 
     @Dado("que o link de adesão da {string} foi desativado")
@@ -105,5 +111,13 @@ public class AccountSteps {
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** One franchise per scenario; registering franchises is US16, so it is saved directly. */
+    private Franchise franchise() {
+        if (franchise == null) {
+            franchise = franchises.save(new Franchise("Cidade das contas #" + scenario));
+        }
+        return franchise;
     }
 }
