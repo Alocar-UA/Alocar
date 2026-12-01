@@ -3,6 +3,7 @@ package pt.ua.tqs.alocar.application;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.domain.Franchise;
@@ -108,7 +109,15 @@ public class FleetService {
         if (!target.hasRoomFor(scooterRepository.countByHubId(targetHubId))) {
             throw new BusinessRuleException(HUB_FULL, "O hub de destino está cheio");
         }
-        return transferRepository.save(scooter.transferTo(target, clock.instant()));
+        ScooterTransfer transfer = scooter.transferTo(target, clock.instant());
+        try {
+            // Saved now, so a pick-up or another transfer that changed the scooter meanwhile is caught here.
+            scooterRepository.saveAndFlush(scooter);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new BusinessRuleException(
+                    SCOOTER_NOT_AVAILABLE, "A trotinete mudou de estado entretanto; tente de novo");
+        }
+        return transferRepository.save(transfer);
     }
 
     @Transactional(readOnly = true)
