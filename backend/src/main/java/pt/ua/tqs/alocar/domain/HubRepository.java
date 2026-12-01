@@ -12,8 +12,8 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
 
     List<Hub> findAllByOrderByNameAsc();
 
-    /** US11: hub names are unique within the franchise. */
-    boolean existsBySubfleetFranchiseIdAndName(Long franchiseId, String name);
+    /** US11: hub names are unique within the franchise, whatever the case. */
+    boolean existsBySubfleetFranchiseIdAndNameIgnoreCase(Long franchiseId, String name);
 
     /** Loads the subfleet too: the franchisee's lists show it after the transaction has closed. */
     @EntityGraph(attributePaths = "subfleet")

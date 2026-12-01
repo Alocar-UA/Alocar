@@ -252,6 +252,7 @@ export function FleetPage() {
           id="hub-capacity"
           type="number"
           min={0}
+          max={50}
           required
           value={newHub.capacity}
           onChange={(e) => setNewHub({ ...newHub, capacity: e.target.value })}

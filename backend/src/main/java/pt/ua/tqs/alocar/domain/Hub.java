@@ -27,6 +27,9 @@ import java.util.Set;
 @Table(name = "hubs")
 public class Hub {
 
+    /** US11: the most scooters a hub can hold. */
+    public static final int MAX_CAPACITY = 50;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -72,6 +75,10 @@ public class Hub {
             LocalTime closingTime) {
         if (capacity < 0) {
             throw new IllegalArgumentException("A capacidade do hub não pode ser negativa");
+        }
+        if (capacity > MAX_CAPACITY) {
+            throw new IllegalArgumentException(
+                    "A capacidade do hub não pode passar de " + MAX_CAPACITY + " trotinetes");
         }
         validateHours(openingTime, closingTime);
         this.name = name;

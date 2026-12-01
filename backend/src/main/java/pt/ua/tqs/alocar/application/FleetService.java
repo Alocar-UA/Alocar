@@ -71,7 +71,7 @@ public class FleetService {
                 .findByIdForUpdate(franchiseId)
                 .orElseThrow(() -> new NotFoundException("Franchise " + franchiseId + " not found"));
         Hub hub = new Hub(name.strip(), block.strip(), capacity, subfleet, null, null);
-        if (hubRepository.existsBySubfleetFranchiseIdAndName(franchiseId, hub.getName())) {
+        if (hubRepository.existsBySubfleetFranchiseIdAndNameIgnoreCase(franchiseId, hub.getName())) {
             throw new BusinessRuleException(HUB_NAME_TAKEN, "A franquia já tem um hub com este nome");
         }
         return hubRepository.save(hub);
