@@ -57,11 +57,12 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro
   da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`). Falta a BR12: hoje qualquer pedido pode gerir as
   subfrotas de qualquer franquia.
-- US11: o nome do hub é único dentro da franquia (409 `HUB_NAME_TAKEN`; a V11 tira a unicidade em toda
-  a rede). Um hub novo fica sempre aberto até o gestor definir o horário (US09). A capacidade conta
+- US11: o nome do hub é único dentro da franquia, sem distinguir maiúsculas (409 `HUB_NAME_TAKEN`; a
+  V11 tira a unicidade em toda a rede). A capacidade vai de 0 a 50 (400 fora disso). Um hub novo fica sempre aberto até o gestor definir o horário (US09). A capacidade conta
   todas as trotinetes do hub, em qualquer estado (409 `HUB_FULL`). O código da trotinete é gerado
   (`TR-007`, `TR-008`, …, sequência `scooter_code_seq`). Só se transferem trotinetes disponíveis (409
-  `SCOOTER_NOT_AVAILABLE`), para outro hub (409 `SAME_HUB`) da mesma franquia (409 `BR1`); cada
+  `SCOOTER_NOT_AVAILABLE`, também quando um levantamento ou outra transferência mudou a trotinete
+  entretanto), para outro hub (409 `SAME_HUB`) da mesma franquia (409 `BR1`); cada
   transferência fica em `scooter_transfers`. O hub de destino é bloqueado, por isso duas transferências
   para o último lugar não passam as duas. O seed da V11 junta «Condomínio Jardim do Rio» a Vale da Ria e
   a franquia «Porto Sereno» com «Residência Farol Azul», sem hubs. Não há edição nem remoção de hubs ou
