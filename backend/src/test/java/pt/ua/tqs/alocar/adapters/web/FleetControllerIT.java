@@ -65,11 +65,11 @@ class FleetControllerIT {
 
     @AfterEach
     void cleanUp() {
-        String testHubs = "SELECT id FROM hubs WHERE name LIKE '" + PREFIX + "%'";
+        String testHubs = "SELECT id FROM hubs WHERE name ILIKE '" + PREFIX + "%'";
         jdbc.update("DELETE FROM scooter_transfers WHERE from_hub_id IN (" + testHubs + ") OR to_hub_id IN ("
                 + testHubs + ")");
         jdbc.update("DELETE FROM scooters WHERE hub_id IN (" + testHubs + ")");
-        jdbc.update("DELETE FROM hubs WHERE name LIKE ?", PREFIX + "%");
+        jdbc.update("DELETE FROM hubs WHERE name ILIKE ?", PREFIX + "%");
     }
 
     @Test
@@ -123,6 +123,10 @@ class FleetControllerIT {
         assertThat(sameFranchise).hasStatus(409);
         assertThat(sameFranchise).bodyJson().extractingPath("$.rule").isEqualTo("HUB_NAME_TAKEN");
 
+        MvcTestResult otherCase = registerHub(jardim, (PREFIX + " Central").toUpperCase(), 4);
+        assertThat(otherCase).hasStatus(409);
+        assertThat(otherCase).bodyJson().extractingPath("$.rule").isEqualTo("HUB_NAME_TAKEN");
+
         assertThat(registerHub(farol, PREFIX + " Central", 4)).hasStatus(201);
     }
 
@@ -144,6 +148,11 @@ class FleetControllerIT {
         MvcTestResult negative = registerHub(jardim, PREFIX + " Negativo", -1);
         assertThat(negative).hasStatus(400);
         assertThat(negative).bodyJson().extractingPath("$.detail").asString().contains("capacidade");
+
+        MvcTestResult tooBig = registerHub(jardim, PREFIX + " Enorme", 51);
+        assertThat(tooBig).hasStatus(400);
+        assertThat(tooBig).bodyJson().extractingPath("$.detail").asString().contains("50");
+        assertThat(registerHub(jardim, PREFIX + " Grande", 50)).hasStatus(201);
 
         assertThat(mvc.post()
                         .uri("/api/v1/subfleets/{id}/hubs", jardim)

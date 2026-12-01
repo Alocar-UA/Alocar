@@ -30,6 +30,15 @@ class HubTest {
 
     @Test
     @Requirement("SCRUM-99")
+    void capacityGoesUpTo50Scooters() {
+        assertThat(new Hub("Hub Garagem", "Garagem", 50).getCapacity()).isEqualTo(50);
+        assertThatThrownBy(() -> new Hub("Hub Garagem", "Garagem", 51))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("50");
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
     void hubWithZeroCapacityHasNoRoom() {
         assertThat(new Hub("Hub Bloco C", "C", 0).hasRoomFor(0)).isFalse();
     }

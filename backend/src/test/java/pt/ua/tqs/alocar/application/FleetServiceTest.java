@@ -103,7 +103,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void hubNameAlreadyUsedInTheFranchiseIsRefused() {
-        when(hubRepository.existsBySubfleetFranchiseIdAndName(any(), any())).thenReturn(true);
+        when(hubRepository.existsBySubfleetFranchiseIdAndNameIgnoreCase(any(), any())).thenReturn(true);
 
         assertThatThrownBy(() -> service.registerHub(RIA_NOVA_SUBFLEET, "Hub Central", "Bloco C", 6))
                 .isInstanceOf(BusinessRuleException.class)
