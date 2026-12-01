@@ -50,8 +50,9 @@ public class HubService {
      */
     @Transactional
     public Hub changeOpeningHours(Long hubId, Set<DayOfWeek> days, LocalTime openingTime, LocalTime closingTime) {
+        // Locked, so two changes run one after the other and the warnings match the hours saved last.
         Hub hub = hubRepository
-                .findById(hubId)
+                .findByIdForUpdate(hubId)
                 .orElseThrow(() -> new NotFoundException("Hub " + hubId + " not found"));
         hub.changeOpeningHours(days, openingTime, closingTime);
         for (Use use : useRepository.findByHubIdAndEndedAtIsNull(hubId)) {
