@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -79,6 +80,7 @@ class FleetServiceTest {
         lenient().when(franchiseRepository.findByIdForUpdate(any())).thenReturn(Optional.of(valeDaRia));
         lenient().when(hubRepository.save(any(Hub.class))).thenAnswer(call -> call.getArgument(0));
         lenient().when(scooterRepository.save(any(Scooter.class))).thenAnswer(call -> call.getArgument(0));
+        lenient().when(scooterRepository.saveAndFlush(any(Scooter.class))).thenAnswer(call -> call.getArgument(0));
         lenient().when(transferRepository.save(any(ScooterTransfer.class))).thenAnswer(call -> call.getArgument(0));
         lenient().when(hubRepository.findByIdForUpdate(RIA_NOVA_HUB)).thenReturn(Optional.of(riaNovaHub));
         lenient().when(hubRepository.findByIdForUpdate(JARDIM_HUB)).thenReturn(Optional.of(jardimHub));
@@ -181,7 +183,25 @@ class FleetServiceTest {
         assertThat(transfer.getFromHub()).isSameAs(riaNovaHub);
         assertThat(transfer.getToHub()).isSameAs(jardimHub);
         assertThat(transfer.getTransferredAt()).isEqualTo(NOW);
+        verify(scooterRepository).saveAndFlush(scooter);
         verify(transferRepository).save(transfer);
+    }
+
+    /** A pick-up or another transfer changed the scooter between reading and saving it. */
+    @Test
+    @Requirement("SCRUM-99")
+    void transferThatLosesARaceForTheScooterIsRefusedAsNotAvailable() {
+        Scooter scooter = scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
+        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(0L);
+        when(scooterRepository.saveAndFlush(scooter))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Scooter.class, SCOOTER));
+
+        assertThatThrownBy(() -> service.transfer(SCOOTER, JARDIM_HUB))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("mudou de estado")
+                .extracting("rule")
+                .isEqualTo(FleetService.SCOOTER_NOT_AVAILABLE);
+        verify(transferRepository, never()).save(any());
     }
 
     @Test
