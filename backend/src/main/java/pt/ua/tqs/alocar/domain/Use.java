@@ -95,8 +95,9 @@ public class Use {
 
     /**
      * UC6: after the hub's hours change, a use in progress is not affected, but the resident is warned
-     * when the hub no longer stays open from now until the expected end. Ended or already late uses keep
-     * their current warning or lose it, respectively.
+     * when the hub no longer stays open from now (or from its opening later today, if it is closed now)
+     * until the expected end. Ended or already late uses keep their current warning or lose it,
+     * respectively.
      */
     public void reviewHubHours(Instant now, ZoneId zone) {
         if (!isActive()) {
@@ -108,6 +109,13 @@ public class Use {
         }
         LocalDateTime from = LocalDateTime.ofInstant(now, zone);
         LocalDateTime to = LocalDateTime.ofInstant(expectedEndAt, zone);
+        if (!hub.isOpenAt(from) && hub.getOpeningTime() != null) {
+            // Closed now, but the resident only needs the hub open from its opening to the return.
+            LocalDateTime opening = to.toLocalDate().atTime(hub.getOpeningTime());
+            if (opening.isAfter(from) && !opening.isAfter(to)) {
+                from = opening;
+            }
+        }
         hubClosesBeforeExpectedEnd = !hub.coversPeriod(from, to);
     }
 

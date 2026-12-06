@@ -96,6 +96,28 @@ class UseHubHoursWarningTest {
         assertThat(use.hubClosesBeforeExpectedEnd()).isFalse();
     }
 
+    @Test
+    @Requirement("SCRUM-97")
+    void noWarningWhenTheHubIsClosedNowButOpenAgainAtTheExpectedEnd() {
+        Use early = new Use(null, new Scooter("TR-002", hub, ScooterStatus.IN_USE), mondayAt(7, 0), 150, 750);
+        hub.changeOpeningHours(EnumSet.allOf(DayOfWeek.class), LocalTime.of(9, 0), LocalTime.of(20, 0));
+
+        early.reviewHubHours(mondayAt(8, 50), LISBON);
+
+        assertThat(early.hubClosesBeforeExpectedEnd()).isFalse();
+    }
+
+    @Test
+    @Requirement("SCRUM-97")
+    void warningWhenTheHubOpensOnlyAfterTheExpectedEnd() {
+        Use early = new Use(null, new Scooter("TR-002", hub, ScooterStatus.IN_USE), mondayAt(7, 0), 110, 550);
+        hub.changeOpeningHours(EnumSet.allOf(DayOfWeek.class), LocalTime.of(9, 0), LocalTime.of(20, 0));
+
+        early.reviewHubHours(mondayAt(8, 0), LISBON);
+
+        assertThat(early.hubClosesBeforeExpectedEnd()).isTrue();
+    }
+
     private static Instant mondayAt(int hour, int minute) {
         return ZonedDateTime.of(2026, 11, 23, hour, minute, 0, 0, LISBON).toInstant();
     }
