@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ class ResidentControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void signUpThroughTheJoinLinkCreatesTheResidentInItsSubfleet() {
         MvcTestResult result = signUp(acaciasJoinToken, "Marta Lopes", "Marta@Teste.Exemplo.PT");
 
@@ -55,11 +57,13 @@ class ResidentControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void unknownJoinLinkIsNotFound() {
         assertThat(signUp("link-que-nao-existe", "Marta Lopes", "marta@teste.exemplo.pt")).hasStatus(404);
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void disabledJoinLinkIsGone() {
         jdbc.update("UPDATE subfleets SET join_link_active = FALSE WHERE id = ?", acacias);
 
@@ -67,6 +71,7 @@ class ResidentControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void br2SecondAccountWithTheSameEmailIsRefused() {
         assertThat(signUp(acaciasJoinToken, "Marta Lopes", "marta@teste.exemplo.pt")).hasStatus(201);
 
@@ -78,6 +83,7 @@ class ResidentControllerIT {
 
     /** The name and email are trimmed before validation, as the resident stores them. */
     @Test
+    @Requirement("SCRUM-89")
     void surroundingSpacesInNameAndEmailAreIgnored() {
         MvcTestResult result = signUp(acaciasJoinToken, "  Marta Lopes ", " Marta@teste.exemplo.pt ");
 
@@ -87,6 +93,7 @@ class ResidentControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void invalidEmailOrMissingNameIsABadRequest() {
         assertThat(signUp(acaciasJoinToken, "Marta Lopes", "nao-e-um-email")).hasStatus(400);
         assertThat(signUp(acaciasJoinToken, " ", "marta@teste.exemplo.pt")).hasStatus(400);

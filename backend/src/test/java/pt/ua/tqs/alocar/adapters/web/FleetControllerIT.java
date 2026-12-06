@@ -1,0 +1,321 @@
+package pt.ua.tqs.alocar.adapters.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
+import java.io.UnsupportedEncodingException;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import pt.ua.tqs.alocar.MutableClock;
+import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestcontainersConfiguration;
+
+/**
+ * US11 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchises (Vale
+ * da Ria with Quinta das Acácias and Jardim do Rio; Porto Sereno with Farol Azul). The hubs these
+ * tests register start with a common prefix and are removed afterwards, with their scooters.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+class FleetControllerIT {
+
+    private static final String PREFIX = "Hub teste US11";
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private MutableClock clock;
+
+    private long valeDaRia;
+    private long portoSereno;
+    private long quinta;
+    private long jardim;
+    private long farol;
+
+    @BeforeEach
+    void setUp() {
+        clock.setLocal(2026, 11, 30, 10, 0);
+        valeDaRia = id("SELECT id FROM franchises WHERE city = 'Vale da Ria'");
+        portoSereno = id("SELECT id FROM franchises WHERE city = 'Porto Sereno'");
+        quinta = id("SELECT id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'");
+        jardim = id("SELECT id FROM subfleets WHERE name = 'Condomínio Jardim do Rio'");
+        farol = id("SELECT id FROM subfleets WHERE name = 'Residência Farol Azul'");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        String testHubs = "SELECT id FROM hubs WHERE name ILIKE '" + PREFIX + "%'";
+        jdbc.update("DELETE FROM scooter_transfers WHERE from_hub_id IN (" + testHubs + ") OR to_hub_id IN ("
+                + testHubs + ")");
+        jdbc.update("DELETE FROM scooters WHERE hub_id IN (" + testHubs + ")");
+        jdbc.update("DELETE FROM hubs WHERE name ILIKE ?", PREFIX + "%");
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void franchisesAreListedByCity() {
+        assertThat(mvc.get().uri("/api/v1/franchises"))
+                .hasStatus(200)
+                .bodyJson()
+                .extractingPath("$[*].city")
+                .asArray()
+                .contains("Porto Sereno", "Vale da Ria");
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void registeredHubIsAlwaysOpenAndListedInItsSubfleetAndFranchise() {
+        MvcTestResult result = registerHub(jardim, PREFIX + " Jardim", 6);
+
+        assertThat(result).hasStatus(201);
+        assertThat(result).bodyJson().extractingPath("$.subfleetName").isEqualTo("Condomínio Jardim do Rio");
+        assertThat(result).bodyJson().extractingPath("$.capacity").asNumber().isEqualTo(6);
+        assertThat(result).bodyJson().extractingPath("$.openingTime").isNull();
+        assertThat(result).bodyJson().extractingPath("$.openDays").asArray().hasSize(7);
+        assertThat(result).bodyJson().extractingPath("$.scooters").asArray().isEmpty();
+
+        assertThat(mvc.get().uri("/api/v1/subfleets/{id}/hubs", jardim))
+                .hasStatus(200)
+                .bodyJson()
+                .extractingPath("$[*].name")
+                .asArray()
+                .containsExactly(PREFIX + " Jardim");
+        assertThat(mvc.get().uri("/api/v1/franchises/{id}/hubs", valeDaRia))
+                .hasStatus(200)
+                .bodyJson()
+                .extractingPath("$[*].name")
+                .asArray()
+                .contains("Hub Bloco A", "Hub Bloco B", "Hub Garagem Central", PREFIX + " Jardim");
+        assertThat(mvc.get().uri("/api/v1/franchises/{id}/hubs", portoSereno))
+                .bodyJson()
+                .extractingPath("$[*].name")
+                .asArray()
+                .doesNotContain(PREFIX + " Jardim");
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void hubNameIsUniqueWithinTheFranchiseOnly() {
+        assertThat(registerHub(jardim, PREFIX + " Central", 4)).hasStatus(201);
+
+        MvcTestResult sameFranchise = registerHub(jardim, PREFIX + " Central", 4);
+        assertThat(sameFranchise).hasStatus(409);
+        assertThat(sameFranchise).bodyJson().extractingPath("$.rule").isEqualTo("HUB_NAME_TAKEN");
+
+        MvcTestResult otherCase = registerHub(jardim, (PREFIX + " Central").toUpperCase(), 4);
+        assertThat(otherCase).hasStatus(409);
+        assertThat(otherCase).bodyJson().extractingPath("$.rule").isEqualTo("HUB_NAME_TAKEN");
+
+        assertThat(registerHub(farol, PREFIX + " Central", 4)).hasStatus(201);
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void seededHubNameCannotBeRepeatedInTheSameCity() {
+        MvcTestResult result = mvc.post()
+                .uri("/api/v1/subfleets/{id}/hubs", jardim)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Hub Bloco A\", \"block\": \"A\", \"capacity\": 4}")
+                .exchange();
+
+        assertThat(result).hasStatus(409);
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void invalidHubsAreRefused() {
+        MvcTestResult negative = registerHub(jardim, PREFIX + " Negativo", -1);
+        assertThat(negative).hasStatus(400);
+        assertThat(negative).bodyJson().extractingPath("$.detail").asString().contains("capacidade");
+
+        MvcTestResult tooBig = registerHub(jardim, PREFIX + " Enorme", 51);
+        assertThat(tooBig).hasStatus(400);
+        assertThat(tooBig).bodyJson().extractingPath("$.detail").asString().contains("50");
+        assertThat(registerHub(jardim, PREFIX + " Grande", 50)).hasStatus(201);
+
+        assertThat(mvc.post()
+                        .uri("/api/v1/subfleets/{id}/hubs", jardim)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \" \", \"block\": \"A\", \"capacity\": 4}"))
+                .hasStatus(400);
+        assertThat(registerHub(999_999L, PREFIX + " Perdido", 4)).hasStatus(404);
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void newScooterIsAvailableWithAGeneratedCodeUntilTheHubIsFull() {
+        long hub = hubId(registerHub(jardim, PREFIX + " Pequeno", 2));
+
+        MvcTestResult first = addScooter(hub);
+        MvcTestResult second = addScooter(hub);
+        MvcTestResult third = addScooter(hub);
+
+        assertThat(first).hasStatus(201);
+        assertThat(first).bodyJson().extractingPath("$.status").isEqualTo("AVAILABLE");
+        assertThat(first).bodyJson().extractingPath("$.hubId").asNumber().isEqualTo((int) hub);
+        assertThat(this.<String>json(first, "$.code")).matches("TR-\\d{3,}");
+        assertThat(second).hasStatus(201);
+        assertThat(this.<String>json(second, "$.code")).isNotEqualTo(json(first, "$.code"));
+        assertThat(third).hasStatus(409);
+        assertThat(third).bodyJson().extractingPath("$.rule").isEqualTo("HUB_FULL");
+        assertThat(addScooter(999_999L)).hasStatus(404);
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void br1ScooterMovesToAnotherSubfleetOfTheCityAndTheTransferIsKept() {
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long to = hubId(registerHub(quinta, PREFIX + " Quinta", 4));
+        long scooter = scooterId(addScooter(from));
+
+        MvcTestResult result = transfer(scooter, to);
+
+        assertThat(result).hasStatus(201);
+        assertThat(result).bodyJson().extractingPath("$.fromHubName").isEqualTo(PREFIX + " Origem");
+        assertThat(result).bodyJson().extractingPath("$.toHubName").isEqualTo(PREFIX + " Quinta");
+        assertThat(result).bodyJson().extractingPath("$.transferredAt").isEqualTo("2026-11-30T10:00:00Z");
+        assertThat(jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, scooter))
+                .isEqualTo(to);
+        assertThat(mvc.get().uri("/api/v1/scooters/{id}/transfers", scooter))
+                .hasStatus(200)
+                .bodyJson()
+                .extractingPath("$[*].toHubName")
+                .asArray()
+                .containsExactly(PREFIX + " Quinta");
+        assertThat(mvc.get().uri("/api/v1/subfleets/{id}/hubs", quinta))
+                .bodyJson()
+                .extractingPath("$[?(@.name == '" + PREFIX + " Quinta')].scooters[*].id")
+                .asArray()
+                .containsExactly((int) scooter);
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub() {
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long otherCity = hubId(registerHub(farol, PREFIX + " Farol", 4));
+        long full = hubId(registerHub(jardim, PREFIX + " Cheio", 1));
+        long scooter = scooterId(addScooter(from));
+        addScooter(full);
+
+        assertRefused(transfer(scooter, otherCity), "BR1");
+        assertRefused(transfer(scooter, from), "SAME_HUB");
+        assertRefused(transfer(scooter, full), "HUB_FULL");
+        jdbc.update("UPDATE scooters SET status = 'MAINTENANCE' WHERE id = ?", scooter);
+        long target = hubId(registerHub(jardim, PREFIX + " Destino", 4));
+        assertRefused(transfer(scooter, target), "SCOOTER_NOT_AVAILABLE");
+
+        assertThat(jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, scooter))
+                .isEqualTo(from);
+        assertThat(mvc.get().uri("/api/v1/scooters/{id}/transfers", scooter))
+                .bodyJson()
+                .extractingPath("$")
+                .asArray()
+                .isEmpty();
+        assertThat(transfer(999_999L, target)).hasStatus(404);
+        assertThat(transfer(scooter, 999_999L)).hasStatus(404);
+        assertThat(mvc.get().uri("/api/v1/scooters/{id}/transfers", 999_999L)).hasStatus(404);
+    }
+
+    /** Two transfers race for the last place of a hub: the hub row is locked, so only one gets it. */
+    @Test
+    @Requirement("SCRUM-99")
+    void twoTransfersRacingForTheLastPlaceOnlyOneWins() throws Exception {
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long target = hubId(registerHub(jardim, PREFIX + " Ultimo lugar", 1));
+        long first = scooterId(addScooter(from));
+        long second = scooterId(addScooter(from));
+
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> moveFirst = () -> {
+                start.await();
+                return transfer(first, target).getResponse().getStatus();
+            };
+            Callable<Integer> moveSecond = () -> {
+                start.await();
+                return transfer(second, target).getResponse().getStatus();
+            };
+            Future<Integer> a = pool.submit(moveFirst);
+            Future<Integer> b = pool.submit(moveSecond);
+            start.countDown();
+
+            assertThat(List.of(a.get(), b.get())).containsExactlyInAnyOrder(201, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM scooters WHERE hub_id = ?", Long.class, target))
+                .isEqualTo(1);
+    }
+
+    private MvcTestResult registerHub(long subfleetId, String name, int capacity) {
+        return mvc.post()
+                .uri("/api/v1/subfleets/{id}/hubs", subfleetId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"%s\", \"block\": \"Entrada\", \"capacity\": %d}".formatted(name, capacity))
+                .exchange();
+    }
+
+    private MvcTestResult addScooter(long hubId) {
+        return mvc.post().uri("/api/v1/hubs/{id}/scooters", hubId).exchange();
+    }
+
+    private MvcTestResult transfer(long scooterId, long hubId) {
+        return mvc.post()
+                .uri("/api/v1/scooters/{id}/transfers", scooterId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"hubId\": " + hubId + "}")
+                .exchange();
+    }
+
+    private void assertRefused(MvcTestResult result, String rule) {
+        assertThat(result).hasStatus(409);
+        assertThat(result).bodyJson().extractingPath("$.rule").isEqualTo(rule);
+    }
+
+    private long hubId(MvcTestResult result) {
+        assertThat(result).hasStatus(201);
+        return this.<Number>json(result, "$.id").longValue();
+    }
+
+    private long scooterId(MvcTestResult result) {
+        assertThat(result).hasStatus(201);
+        return this.<Number>json(result, "$.id").longValue();
+    }
+
+    private <T> T json(MvcTestResult result, String path) {
+        try {
+            return JsonPath.read(result.getResponse().getContentAsString(), path);
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private long id(String sql) {
+        Long value = jdbc.queryForObject(sql, Long.class);
+        assertThat(value).isNotNull();
+        return value;
+    }
+}

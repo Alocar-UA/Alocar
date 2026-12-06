@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
+import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
@@ -38,12 +40,13 @@ class ResidentServiceTest {
 
     @BeforeEach
     void setUp() {
-        riaNova = new Subfleet("Residência Ria Nova");
+        riaNova = new Subfleet(new Franchise("Vale da Ria"), "Residência Ria Nova");
         lenient().when(subfleetRepository.findByJoinToken(riaNova.getJoinToken())).thenReturn(Optional.of(riaNova));
         lenient().when(residentRepository.saveAndFlush(any(Resident.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void residentWhoSignsUpThroughTheLinkBelongsToItsSubfleet() {
         Resident marta = service.signUp(riaNova.getJoinToken(), "Marta Lopes", "marta@exemplo.pt");
 
@@ -53,6 +56,7 @@ class ResidentServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void unknownJoinLinkIsRefused() {
         when(subfleetRepository.findByJoinToken("link-que-nao-existe")).thenReturn(Optional.empty());
 
@@ -62,6 +66,7 @@ class ResidentServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void disabledJoinLinkIsRefused() {
         riaNova.disableJoinLink();
 
@@ -72,6 +77,7 @@ class ResidentServiceTest {
 
     /** BR2: one account, one subfleet; the email is compared in lower case. */
     @Test
+    @Requirement("SCRUM-89")
     void br2EmailAlreadyRegisteredIsRefused() {
         when(residentRepository.existsByEmail("marta@exemplo.pt")).thenReturn(true);
 
@@ -84,6 +90,7 @@ class ResidentServiceTest {
 
     /** BR2: two sign-ups with the same email at the same moment both pass the check; the database decides. */
     @Test
+    @Requirement("SCRUM-89")
     void br2ConcurrentSignUpWithTheSameEmailIsRefused() {
         when(residentRepository.saveAndFlush(any(Resident.class)))
                 .thenThrow(new DataIntegrityViolationException("residents_email_key"));
