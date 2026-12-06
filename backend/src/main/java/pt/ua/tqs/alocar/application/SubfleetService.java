@@ -1,6 +1,7 @@
 package pt.ua.tqs.alocar.application;
 
 import java.util.List;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,9 @@ public class SubfleetService {
 
     private static final String NAME_TAKEN_MESSAGE = "A franquia já tem uma subfrota com este nome";
 
+    /** Unique constraint on (franchise_id, name), created by migration V8. */
+    private static final String NAME_CONSTRAINT = "subfleets_franchise_name_key";
+
     private final FranchiseRepository franchiseRepository;
     private final SubfleetRepository subfleetRepository;
 
@@ -46,6 +50,9 @@ public class SubfleetService {
         try {
             return subfleetRepository.saveAndFlush(subfleet);
         } catch (DataIntegrityViolationException e) {
+            if (!violates(e, NAME_CONSTRAINT)) {
+                throw e;
+            }
             // Another request created a subfleet with this name between the check and the insert.
             throw new BusinessRuleException(NAME_TAKEN, NAME_TAKEN_MESSAGE);
         }
@@ -83,6 +90,16 @@ public class SubfleetService {
      */
     private Subfleet lockedSubfleet(Long subfleetId) {
         return subfleetRepository.findByIdForUpdate(subfleetId).orElseThrow(() -> subfleetNotFound(subfleetId));
+    }
+
+    /** Whether the database refused the change because of this constraint (and not another failure). */
+    private static boolean violates(DataIntegrityViolationException e, String constraint) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                return constraint.equalsIgnoreCase(violation.getConstraintName());
+            }
+        }
+        return false;
     }
 
     private static NotFoundException subfleetNotFound(Long subfleetId) {
