@@ -11,6 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /** One use (utilização) of a scooter by a resident, from pick-up to return at the same hub. */
 @Entity
@@ -55,6 +57,10 @@ public class Use {
     /** US14: the fine rate when the use started; empty on uses from before franchises had rates. */
     @Column(name = "fine_per_late_minute_cents", updatable = false)
     private Long finePerLateMinuteCents;
+
+    /** UC6: the hub's hours changed during the use and it now closes before the expected end. */
+    @Column(name = "hub_closes_before_expected_end", nullable = false)
+    private boolean hubClosesBeforeExpectedEnd;
 
     protected Use() {
         // required by JPA
@@ -106,6 +112,36 @@ public class Use {
         }
         this.endedAt = endedAt;
         this.fineCents = fineCents;
+    }
+
+    /**
+     * UC6: after the hub's hours change, a use in progress is not affected, but the resident is warned
+     * when the hub no longer stays open from now (or from its opening later today, if it is closed now)
+     * until the expected end. Ended or already late uses keep their current warning or lose it,
+     * respectively.
+     */
+    public void reviewHubHours(Instant now, ZoneId zone) {
+        if (!isActive()) {
+            return;
+        }
+        if (!now.isBefore(expectedEndAt)) {
+            hubClosesBeforeExpectedEnd = false;
+            return;
+        }
+        LocalDateTime from = LocalDateTime.ofInstant(now, zone);
+        LocalDateTime to = LocalDateTime.ofInstant(expectedEndAt, zone);
+        if (!hub.isOpenAt(from) && hub.getOpeningTime() != null) {
+            // Closed now, but the resident only needs the hub open from its opening to the return.
+            LocalDateTime opening = to.toLocalDate().atTime(hub.getOpeningTime());
+            if (opening.isAfter(from) && !opening.isAfter(to)) {
+                from = opening;
+            }
+        }
+        hubClosesBeforeExpectedEnd = !hub.coversPeriod(from, to);
+    }
+
+    public boolean hubClosesBeforeExpectedEnd() {
+        return hubClosesBeforeExpectedEnd;
     }
 
     public Long getId() {

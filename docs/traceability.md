@@ -16,6 +16,7 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
+| US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
 | US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API; BR12 por fazer) | `us10_criar_subfrota.feature` (6 cenários) | `SubfleetControllerIT` |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API; BR12 por fazer) | `us14_definir_tarifa.feature` (4 cenários) | `TariffControllerIT` |
 
@@ -24,9 +25,9 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
 | Regra | Resumo | Testes unitários | Aceitação / integração |
 | ----- | ------ | ---------------- | ---------------------- |
 | BR2 | Fica na subfrota do link de adesão (uma conta por email, uma subfrota) e só usa trotinetes dessa subfrota | `ResidentServiceTest.br2EmailAlreadyRegisteredIsRefused`, `ResidentServiceTest.br2ConcurrentSignUpWithTheSameEmailIsRefused`, `ResidentTest`, `SubfleetTest`, `UseServiceTest.br2ScooterOfAnotherSubfleetIsRefused` | `@BR2` em US01 e US03, `ResidentControllerIT.br2SecondAccountWithTheSameEmailIsRefused` |
-| BR3 | Trotinete disponível, hub aberto (6:59 recusado, 7:00 aceite) | `HubOpeningHoursTest.br3StartAt659IsRefusedAndAt700IsAccepted`, `UseServiceTest.br3*` | `@BR3` em US03, `UseControllerIT.br3*` |
+| BR3 | Trotinete disponível, hub aberto num dia e hora de funcionamento (6:59 recusado, 7:00 aceite; dia fechado recusado) | `HubOpeningHoursTest.br3*`, `UseServiceTest.br3*` | `@BR3` em US03 e US09, `UseControllerIT.br3*` |
 | BR4 | Paga duração × tarifa; duração entre o mínimo e o máximo | `TariffTest.br4*`, `UseServiceTest.br4DurationOutsideTheLimitsIsRefused`, `UseServiceTariffTest.br4*` | `@BR4` em US03 e US14 |
-| BR5 | A utilização acaba antes de o hub fechar (22:00 + 60 aceite, 61 recusado) | `HubOpeningHoursTest.br5*`, `UseServiceTest.br5UseMustEndBeforeTheHubCloses` | `@BR5` em US03 |
+| BR5 | A utilização acaba antes de o hub fechar (22:00 + 60 aceite, 61 recusado); aberto 24 h só em alguns dias: não passa para um dia fechado | `HubOpeningHoursTest.br5*`, `UseServiceTest.br5UseMustEndBeforeTheHubCloses` | `@BR5` em US03 e US09 |
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
@@ -40,6 +41,16 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
   minuto de atraso a partir de 10 min, duração entre 10 e 480 min. Confirmar com o grupo.
 - US01: ainda sem autenticação (palavra-passe/login fica para a história de autenticação). Códigos:
   link inexistente 404, link desativado 410, email já registado 409 (BR2).
+- US09: o horário é um conjunto de dias da semana com uma só janela de horas, igual em todos, em
+  blocos de 15 min (sem horas: aberto 24 h nesses dias; os 7 dias sem horas: sempre aberto). Não há
+  janelas que atravessem a meia-noite. Um horário inválido dá 400. Ao mudar o horário, as utilizações
+  em curso no hub não são afetadas, mas ficam com `hubClosesBeforeExpectedEnd` se o hub fechar antes
+  do fim previsto (só na API; ainda não há UI de residente). Sem autenticação: o âmbito do gestor
+  (BR12) fica para a história de autenticação. A página do gestor só envia um horário sem horas com
+  «Aberto 24 horas» marcado. A mudança de horário bloqueia a linha do hub, por isso duas mudanças em
+  simultâneo deixam os avisos certos para o horário gravado em último lugar. Fica por resolver um caso
+  raro: um levantamento que começa exatamente enquanto o horário muda é validado com o horário anterior
+  e pode ficar sem aviso (fechá-lo obrigaria o `UseService.start` a ler o hub com um bloqueio partilhado).
 - US10: a franquia existe na base de dados (V8, com a franquia de seed «Vale da Ria») mas ainda não se
   regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro

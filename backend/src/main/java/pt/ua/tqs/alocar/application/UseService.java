@@ -80,7 +80,7 @@ public class UseService {
             throw new BusinessRuleException("BR3", "A trotinete não está disponível");
         }
         LocalDateTime start = LocalDateTime.now(clock);
-        if (!hub.isOpenAt(start.toLocalTime())) {
+        if (!hub.isOpenAt(start)) {
             throw new BusinessRuleException("BR3", "O hub está fechado");
         }
         if (!hub.coversPeriod(start, start.plusMinutes(durationMinutes))) {
