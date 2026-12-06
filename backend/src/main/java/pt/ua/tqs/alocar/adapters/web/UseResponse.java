@@ -16,7 +16,8 @@ public record UseResponse(
         Instant endedAt,
         Long lateMinutes,
         Long fineCents,
-        boolean active) {
+        boolean active,
+        boolean hubClosesBeforeExpectedEnd) {
 
     static UseResponse from(Use use) {
         Long lateMinutes = use.isActive() ? null : use.delayAt(use.getEndedAt()).toMinutes();
@@ -33,6 +34,7 @@ public record UseResponse(
                 use.getEndedAt(),
                 lateMinutes,
                 use.getFineCents(),
-                use.isActive());
+                use.isActive(),
+                use.hubClosesBeforeExpectedEnd());
     }
 }
