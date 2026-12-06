@@ -50,6 +50,10 @@ jobs:
           testPaths: backend/target/xray-reports/*.xml
           projectKey: SCRUM
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
+          # Xray records each Test Execution against a version of the code and a test environment:
+          # the commit under test and the CI environment, so every result can be traced back.
+          revision: ${{ github.event.pull_request.head.sha || github.sha }}
+          testEnvironments: CI
           combineInSingleTestExec: 'true'
           failOnImportError: 'true'
       - name: Upload test reports
