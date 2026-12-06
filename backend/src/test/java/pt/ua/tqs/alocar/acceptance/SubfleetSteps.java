@@ -136,6 +136,11 @@ public class SubfleetSteps {
         assertThat(signUp("Rui Costa", previous)).hasStatus(404);
     }
 
+    /** Lets other steps of the same scenario (e.g. {@link FleetSteps}) reach the subfleets created here. */
+    Long subfleetIdOf(String name) {
+        return subfleetIdByName.get(name);
+    }
+
     private boolean joinLinkActiveOf(String subfleet) {
         String filter = "$[?(@.id == " + subfleetIdByName.get(subfleet) + ")].joinLinkActive";
         List<Boolean> active = JsonPath.read(listSubfleets(cityBySubfleet.get(subfleet)), filter);
