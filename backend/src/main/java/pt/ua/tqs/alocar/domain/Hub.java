@@ -87,7 +87,7 @@ public class Hub {
      */
     public void changeOpeningHours(Set<DayOfWeek> days, LocalTime openingTime, LocalTime closingTime) {
         if (days == null || days.isEmpty()) {
-            throw new IllegalArgumentException("O hub tem de abrir pelo menos um dia por semana");
+            throw new InvalidOpeningHoursException("O hub tem de abrir pelo menos um dia por semana");
         }
         validateHours(openingTime, closingTime);
         this.openDays = EnumSet.copyOf(days);
@@ -97,16 +97,16 @@ public class Hub {
 
     private static void validateHours(LocalTime openingTime, LocalTime closingTime) {
         if ((openingTime == null) != (closingTime == null)) {
-            throw new IllegalArgumentException("Indique a hora de abertura e a de fecho, ou nenhuma (aberto 24 horas)");
+            throw new InvalidOpeningHoursException("Indique a hora de abertura e a de fecho, ou nenhuma (aberto 24 horas)");
         }
         if (openingTime == null) {
             return;
         }
         if (!openingTime.isBefore(closingTime)) {
-            throw new IllegalArgumentException("A hora de abertura tem de ser antes da hora de fecho");
+            throw new InvalidOpeningHoursException("A hora de abertura tem de ser antes da hora de fecho");
         }
         if (!isQuarterHour(openingTime) || !isQuarterHour(closingTime)) {
-            throw new IllegalArgumentException("As horas têm de ser em blocos de 15 minutos (por exemplo 07:00, 07:15, 07:30)");
+            throw new InvalidOpeningHoursException("As horas têm de ser em blocos de 15 minutos (por exemplo 07:00, 07:15, 07:30)");
         }
     }
 
