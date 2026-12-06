@@ -8,6 +8,9 @@
    With TDD, commit the failing test first (`SCRUM-12 test: ...`), then the implementation.
 4. Open a pull request whose title starts with the Jira key and fill in the template.
 5. CI must be green (build, tests, SonarQube quality gate) and one other team member must approve.
+   The approval must come from someone who did not push the last commit, and for the paths in
+   [`.github/CODEOWNERS`](.github/CODEOWNERS) (pipeline, deployment, quality documents) from one of
+   their owners. Approve only after *Update branch*: a new push dismisses the approval.
 6. Merge with a merge commit (keeps the test-first commits as TDD evidence); the branch is deleted.
 
 7. Merging into `main` does not deploy. At the end of an iteration a version tag (`v0.4`, `v1.0`)

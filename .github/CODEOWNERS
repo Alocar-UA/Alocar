@@ -1,0 +1,15 @@
+# Code owners (GitHub asks them for a review automatically; with "Require review from Code Owners"
+# on main, one of the owners of each changed path must approve, never the PR author).
+# The last matching line wins. Roles: Bernardo = CD/deploy, Duarte = QA/Xray/quality gate.
+
+# Application code: any other team member can review.
+*                                   @a16166 @pedroo-goncalves @Candeias-ua @diogoruivo6
+
+# Pipeline and deployment (CI/CD, Dependabot, compose files for the VM).
+/.github/                           @a16166 @Candeias-ua
+/docker-compose*.yml                @a16166 @Candeias-ua
+/docs/deployment.md                 @a16166 @Candeias-ua
+
+# Quality documents and traceability (QA Manual, Product Specs, requirements x tests).
+/docs/reports/                      @Candeias-ua @a16166
+/docs/traceability.md               @Candeias-ua @a16166
