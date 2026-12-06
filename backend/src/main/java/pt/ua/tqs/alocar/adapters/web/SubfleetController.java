@@ -22,11 +22,15 @@ public class SubfleetController {
         this.subfleetService = subfleetService;
     }
 
-    /** Creates the subfleet of a client residence in the franchise; it starts with an active join link. */
+    /**
+     * Creates the subfleet of a client residence in the franchise; it starts with an active join
+     * link, whose token is only returned here and when the link is replaced.
+     */
     @PostMapping("/api/v1/franchises/{franchiseId}/subfleets")
-    public ResponseEntity<SubfleetResponse> create(
+    public ResponseEntity<CreatedSubfleetResponse> create(
             @PathVariable Long franchiseId, @Valid @RequestBody CreateSubfleetRequest request) {
-        SubfleetResponse subfleet = SubfleetResponse.from(subfleetService.create(franchiseId, request.name()));
+        CreatedSubfleetResponse subfleet =
+                CreatedSubfleetResponse.from(subfleetService.create(franchiseId, request.name()));
         return ResponseEntity.created(URI.create("/api/v1/subfleets/" + subfleet.id())).body(subfleet);
     }
 
