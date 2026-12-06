@@ -9,8 +9,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -88,12 +90,33 @@ class SubfleetServiceTest {
     @Requirement("SCRUM-98")
     void concurrentCreationWithTheSameNameIsRefused() {
         when(subfleetRepository.saveAndFlush(any(Subfleet.class)))
-                .thenThrow(new DataIntegrityViolationException("subfleets_franchise_name_key"));
+                .thenThrow(violationOf("subfleets_franchise_name_key"));
 
         assertThatThrownBy(() -> service.create(VALE_DA_RIA, "Residência Ria Nova"))
                 .isInstanceOf(BusinessRuleException.class)
                 .extracting("rule")
                 .isEqualTo(SubfleetService.NAME_TAKEN);
+    }
+
+    /** Only the unique name constraint means the name is taken; other failures are not hidden. */
+    @Test
+    @Requirement("SCRUM-98")
+    void violationOfAnotherConstraintIsNotReportedAsNameTaken() {
+        DataIntegrityViolationException otherConstraint = violationOf("subfleets_franchise_id_fkey");
+        when(subfleetRepository.saveAndFlush(any(Subfleet.class))).thenThrow(otherConstraint);
+
+        assertThatThrownBy(() -> service.create(VALE_DA_RIA, "Residência Ria Nova")).isSameAs(otherConstraint);
+    }
+
+    /** E.g. a name longer than the column when the service is called without the web validation. */
+    @Test
+    @Requirement("SCRUM-98")
+    void integrityFailureWithoutAConstraintIsNotReportedAsNameTaken() {
+        DataIntegrityViolationException tooLong =
+                new DataIntegrityViolationException("value too long for type character varying(100)");
+        when(subfleetRepository.saveAndFlush(any(Subfleet.class))).thenThrow(tooLong);
+
+        assertThatThrownBy(() -> service.create(VALE_DA_RIA, "Residência Ria Nova")).isSameAs(tooLong);
     }
 
     @Test
@@ -118,7 +141,7 @@ class SubfleetServiceTest {
     void generatingAJoinLinkReplacesTheToken() {
         Subfleet riaNova = new Subfleet(valeDaRia, "Residência Ria Nova");
         String previous = riaNova.getJoinToken();
-        when(subfleetRepository.findById(RIA_NOVA)).thenReturn(Optional.of(riaNova));
+        when(subfleetRepository.findByIdForUpdate(RIA_NOVA)).thenReturn(Optional.of(riaNova));
 
         Subfleet result = service.generateJoinLink(RIA_NOVA);
 
@@ -130,7 +153,7 @@ class SubfleetServiceTest {
     @Requirement("SCRUM-98")
     void disablingTheJoinLinkClosesSignUp() {
         Subfleet riaNova = new Subfleet(valeDaRia, "Residência Ria Nova");
-        when(subfleetRepository.findById(RIA_NOVA)).thenReturn(Optional.of(riaNova));
+        when(subfleetRepository.findByIdForUpdate(RIA_NOVA)).thenReturn(Optional.of(riaNova));
 
         service.disableJoinLink(RIA_NOVA);
 
@@ -140,9 +163,16 @@ class SubfleetServiceTest {
     @Test
     @Requirement("SCRUM-98")
     void joinLinkOfAnUnknownSubfleetIsNotFound() {
-        when(subfleetRepository.findById(99L)).thenReturn(Optional.empty());
+        when(subfleetRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.generateJoinLink(99L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.disableJoinLink(99L)).isInstanceOf(NotFoundException.class);
+    }
+
+    /** What Spring throws when PostgreSQL refuses the insert because of the given constraint. */
+    private static DataIntegrityViolationException violationOf(String constraint) {
+        SQLException refused = new SQLException("violates constraint \"" + constraint + "\"", "23505");
+        return new DataIntegrityViolationException(
+                "could not execute statement", new ConstraintViolationException("insert", refused, constraint));
     }
 }

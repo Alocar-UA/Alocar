@@ -32,7 +32,7 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed` | `@BR8` em US04 e US06 |
-| BR9–BR12 | Telemetria, alerta de roubo, avarias, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; os endpoints da US10 já recebem a franquia no URL) |
+| BR9–BR12 | Telemetria, alerta de roubo, avarias, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar) |
 
 ## Ainda em aberto
 
@@ -55,8 +55,12 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
 - US10: a franquia existe na base de dados (V8, com a franquia de seed «Vale da Ria») mas ainda não se
   regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro
-  da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`). Falta a BR12: hoje qualquer pedido pode gerir as
-  subfrotas de qualquer franquia.
+  da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`), com até 100 caracteres. O token do link só é
+  devolvido ao criar a subfrota e ao gerar um link novo, nunca nos `GET`. Gerar e desativar o link leem a
+  subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das alterações.
+  Falta a BR12: hoje qualquer pedido pode criar subfrotas e mudar os links de qualquer franquia; os
+  endpoints ficam abertos até haver autenticação. Por decidir com o PO: nomes que só diferem em
+  maiúsculas («Residência Central» e «RESIDÊNCIA CENTRAL») contam como duas subfrotas.
 - US11: o nome do hub é único dentro da franquia, sem distinguir maiúsculas (409 `HUB_NAME_TAKEN`; a
   V11 tira a unicidade em toda a rede). A capacidade vai de 0 a 50 (400 fora disso). Um hub novo fica sempre aberto até o gestor definir o horário (US09). A capacidade conta
   todas as trotinetes do hub, em qualquer estado (409 `HUB_FULL`). O código da trotinete é gerado
