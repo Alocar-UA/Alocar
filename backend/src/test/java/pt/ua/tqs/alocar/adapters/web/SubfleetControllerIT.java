@@ -1,6 +1,7 @@
 package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
@@ -8,10 +9,13 @@ import java.io.UnsupportedEncodingException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -27,6 +32,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 import pt.ua.tqs.alocar.application.SubfleetService;
+import pt.ua.tqs.alocar.domain.Franchise;
+import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.Subfleet;
+import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /** US10 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchise. */
 @SpringBootTest
@@ -50,6 +59,12 @@ class SubfleetControllerIT {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private FranchiseRepository franchiseRepository;
+
+    @Autowired
+    private SubfleetRepository subfleetRepository;
 
     private long valeDaRia;
 
@@ -140,6 +155,25 @@ class SubfleetControllerIT {
 
         assertThat(result).hasStatus(409);
         assertThat(result).bodyJson().extractingPath("$.rule").isEqualTo("SUBFLEET_NAME_TAKEN");
+    }
+
+    /**
+     * When two requests pass the name check together, the database refuses the second insert. The
+     * service only reports SUBFLEET_NAME_TAKEN for this constraint, so its name must match.
+     */
+    @Test
+    @Requirement("SCRUM-98")
+    void databaseRefusesADuplicateNameWithTheNameConstraint() {
+        Franchise franchise = franchiseRepository.findById(valeDaRia).orElseThrow();
+        subfleetRepository.saveAndFlush(new Subfleet(franchise, TEST_NAME));
+
+        Throwable refused = catchThrowable(() -> subfleetRepository.saveAndFlush(new Subfleet(franchise, TEST_NAME)));
+
+        assertThat(refused).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(Stream.iterate(refused, Objects::nonNull, Throwable::getCause))
+                .filteredOn(ConstraintViolationException.class::isInstance)
+                .map(cause -> ((ConstraintViolationException) cause).getConstraintName())
+                .containsExactly("subfleets_franchise_name_key");
     }
 
     @Test
