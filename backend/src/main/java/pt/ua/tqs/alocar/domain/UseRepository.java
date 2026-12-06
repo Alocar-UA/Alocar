@@ -20,6 +20,9 @@ public interface UseRepository extends JpaRepository<Use, Long> {
     @EntityGraph(attributePaths = "scooter")
     List<Use> findByResidentIdOrderByStartedAtDesc(Long residentId);
 
+    /** UC6: the uses in progress at a hub, to warn them when its hours change. */
+    List<Use> findByHubIdAndEndedAtIsNull(Long hubId);
+
     /** Locks the row so two returns of the same use run one after the other (one fine, one charge). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Use u join fetch u.scooter where u.id = :id")

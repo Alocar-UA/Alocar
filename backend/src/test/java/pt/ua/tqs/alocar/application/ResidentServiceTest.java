@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
+import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
@@ -39,7 +40,7 @@ class ResidentServiceTest {
 
     @BeforeEach
     void setUp() {
-        riaNova = new Subfleet("Residência Ria Nova");
+        riaNova = new Subfleet(new Franchise("Vale da Ria"), "Residência Ria Nova");
         lenient().when(subfleetRepository.findByJoinToken(riaNova.getJoinToken())).thenReturn(Optional.of(riaNova));
         lenient().when(residentRepository.saveAndFlush(any(Resident.class))).thenAnswer(call -> call.getArgument(0));
     }
