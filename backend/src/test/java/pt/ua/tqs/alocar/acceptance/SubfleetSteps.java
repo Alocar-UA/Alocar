@@ -72,7 +72,7 @@ public class SubfleetSteps {
         lastResult = mvc.post()
                 .uri("/api/v1/subfleets/{subfleetId}/join-link", subfleetIdByName.get(subfleet))
                 .exchange();
-        assertThat(lastResult).hasStatus(201);
+        assertThat(lastResult).hasStatus(200);
         previousJoinTokenBySubfleet.put(subfleet, joinTokenBySubfleet.get(subfleet));
         joinTokenBySubfleet.put(subfleet, json("$.token"));
     }
@@ -110,6 +110,13 @@ public class SubfleetSteps {
     @Então("a subfrota não é criada porque o nome já existe na franquia")
     public void refusedBecauseNameTaken() {
         assertThat(lastResult).hasStatus(409);
+        assertThat(lastResult).bodyJson().extractingPath("$.rule").isEqualTo("SUBFLEET_NAME_TAKEN");
+    }
+
+    @Então("a franquia de {string} tem uma só subfrota {string}")
+    public void onlyOneSubfleetWithThatName(String city, String name) {
+        List<String> names = JsonPath.read(listSubfleets(city), "$[*].name");
+        assertThat(names).containsOnlyOnce(name);
     }
 
     @Então("{string} consegue criar conta pelo link da {string}")

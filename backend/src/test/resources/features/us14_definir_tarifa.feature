@@ -1,5 +1,5 @@
 # language: pt
-@US14
+@US14 @REQ_SCRUM-102
 Funcionalidade: Definir a tarifa por minuto e a coima por atraso (US14, UC8)
   Como franqueado, quero definir a tarifa por minuto e a coima por atraso da minha cidade.
 

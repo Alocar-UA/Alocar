@@ -22,11 +22,15 @@ public class SubfleetController {
         this.subfleetService = subfleetService;
     }
 
-    /** Creates the subfleet of a client residence in the franchise; it starts with an active join link. */
+    /**
+     * Creates the subfleet of a client residence in the franchise; it starts with an active join
+     * link, whose token is only returned here and when the link is replaced.
+     */
     @PostMapping("/api/v1/franchises/{franchiseId}/subfleets")
-    public ResponseEntity<SubfleetResponse> create(
+    public ResponseEntity<CreatedSubfleetResponse> create(
             @PathVariable Long franchiseId, @Valid @RequestBody CreateSubfleetRequest request) {
-        SubfleetResponse subfleet = SubfleetResponse.from(subfleetService.create(franchiseId, request.name()));
+        CreatedSubfleetResponse subfleet =
+                CreatedSubfleetResponse.from(subfleetService.create(franchiseId, request.name()));
         return ResponseEntity.created(URI.create("/api/v1/subfleets/" + subfleet.id())).body(subfleet);
     }
 
@@ -41,12 +45,13 @@ public class SubfleetController {
         return SubfleetResponse.from(subfleetService.get(subfleetId));
     }
 
-    /** Replaces the join link with a new, active one; the previous link stops working. */
+    /**
+     * Replaces the join link with a new, active one; the previous link stops working. The link has no
+     * URL of its own, so the answer is 200 with the new token and no Location.
+     */
     @PostMapping("/api/v1/subfleets/{subfleetId}/join-link")
-    public ResponseEntity<JoinLinkResponse> generateJoinLink(@PathVariable Long subfleetId) {
-        JoinLinkResponse link = JoinLinkResponse.from(subfleetService.generateJoinLink(subfleetId));
-        return ResponseEntity.created(URI.create("/api/v1/subfleets/" + subfleetId + "/join-link"))
-                .body(link);
+    public JoinLinkResponse generateJoinLink(@PathVariable Long subfleetId) {
+        return JoinLinkResponse.from(subfleetService.generateJoinLink(subfleetId));
     }
 
     /** Refuses new accounts through the join link; residents who already joined keep their account. */
