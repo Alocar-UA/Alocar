@@ -45,12 +45,13 @@ public class SubfleetController {
         return SubfleetResponse.from(subfleetService.get(subfleetId));
     }
 
-    /** Replaces the join link with a new, active one; the previous link stops working. */
+    /**
+     * Replaces the join link with a new, active one; the previous link stops working. The link has no
+     * URL of its own, so the answer is 200 with the new token and no Location.
+     */
     @PostMapping("/api/v1/subfleets/{subfleetId}/join-link")
-    public ResponseEntity<JoinLinkResponse> generateJoinLink(@PathVariable Long subfleetId) {
-        JoinLinkResponse link = JoinLinkResponse.from(subfleetService.generateJoinLink(subfleetId));
-        return ResponseEntity.created(URI.create("/api/v1/subfleets/" + subfleetId + "/join-link"))
-                .body(link);
+    public JoinLinkResponse generateJoinLink(@PathVariable Long subfleetId) {
+        return JoinLinkResponse.from(subfleetService.generateJoinLink(subfleetId));
     }
 
     /** Refuses new accounts through the join link; residents who already joined keep their account. */
