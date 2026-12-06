@@ -16,6 +16,7 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
+| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API; BR12 por fazer) | `us10_criar_subfrota.feature` (6 cenários) | `SubfleetControllerIT` |
 
 ## Regras de negócio
 
@@ -28,7 +29,7 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed` | `@BR8` em US04 e US06 |
-| BR1, BR9–BR12 | Transferências, telemetria, alerta de roubo, avarias, âmbito por papel | — | Por implementar |
+| BR1, BR9–BR12 | Transferências, telemetria, alerta de roubo, avarias, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar) |
 
 ## Ainda em aberto
 
@@ -36,9 +37,17 @@ JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer es
   localização enviada pelo simulador de frota.
 - Valores «proposta» em `application.properties` (`alocar.pricing.*`): 0,05 €/min, coima 0,20 € por
   minuto de atraso a partir de 10 min, duração entre 10 e 480 min. Confirmar com o grupo.
-- US01: ainda sem autenticação (palavra-passe/login fica para a história de autenticação); o
-  franqueado ainda não tem endpoint para gerar ou desativar o link (US10). Códigos: link inexistente
-  404, link desativado 410, email já registado 409 (BR2).
+- US01: ainda sem autenticação (palavra-passe/login fica para a história de autenticação). Códigos:
+  link inexistente 404, link desativado 410, email já registado 409 (BR2).
+- US10: a franquia existe na base de dados (V8, com a franquia de seed «Vale da Ria») mas ainda não se
+  regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
+  abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro
+  da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`), com até 100 caracteres. O token do link só é
+  devolvido ao criar a subfrota e ao gerar um link novo, nunca nos `GET`. Gerar e desativar o link leem a
+  subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das alterações.
+  Falta a BR12: hoje qualquer pedido pode criar subfrotas e mudar os links de qualquer franquia; os
+  endpoints ficam abertos até haver autenticação. Por decidir com o PO: nomes que só diferem em
+  maiúsculas («Residência Central» e «RESIDÊNCIA CENTRAL») contam como duas subfrotas.
 - Pagamento: `SandboxPaymentGateway` aprova tudo. Desde a US06 cada cobrança fica em `payments`
   (duração paga no levantamento e coima cobrada na devolução); uma coima recusada termina na mesma a
   utilização e fica registada como `DECLINED` (em dívida); o mesmo se o serviço de pagamentos falhar. Falta decidir com o grupo o que acontece a
