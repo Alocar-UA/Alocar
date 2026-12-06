@@ -118,7 +118,7 @@ class SubfleetServiceTest {
     void generatingAJoinLinkReplacesTheToken() {
         Subfleet riaNova = new Subfleet(valeDaRia, "Residência Ria Nova");
         String previous = riaNova.getJoinToken();
-        when(subfleetRepository.findById(RIA_NOVA)).thenReturn(Optional.of(riaNova));
+        when(subfleetRepository.findByIdForUpdate(RIA_NOVA)).thenReturn(Optional.of(riaNova));
 
         Subfleet result = service.generateJoinLink(RIA_NOVA);
 
@@ -130,7 +130,7 @@ class SubfleetServiceTest {
     @Requirement("SCRUM-98")
     void disablingTheJoinLinkClosesSignUp() {
         Subfleet riaNova = new Subfleet(valeDaRia, "Residência Ria Nova");
-        when(subfleetRepository.findById(RIA_NOVA)).thenReturn(Optional.of(riaNova));
+        when(subfleetRepository.findByIdForUpdate(RIA_NOVA)).thenReturn(Optional.of(riaNova));
 
         service.disableJoinLink(RIA_NOVA);
 
@@ -140,7 +140,7 @@ class SubfleetServiceTest {
     @Test
     @Requirement("SCRUM-98")
     void joinLinkOfAnUnknownSubfleetIsNotFound() {
-        when(subfleetRepository.findById(99L)).thenReturn(Optional.empty());
+        when(subfleetRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.generateJoinLink(99L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.disableJoinLink(99L)).isInstanceOf(NotFoundException.class);

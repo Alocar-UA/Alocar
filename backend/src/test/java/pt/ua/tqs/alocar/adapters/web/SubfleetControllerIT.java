@@ -5,8 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +23,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.application.SubfleetService;
 
 /** US10 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchise. */
 @SpringBootTest
@@ -36,6 +44,12 @@ class SubfleetControllerIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private SubfleetService subfleetService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private long valeDaRia;
 
@@ -187,12 +201,46 @@ class SubfleetControllerIT {
         assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
     }
 
+    /**
+     * A link is replaced while a disable of the same subfleet is running. The disable must wait for
+     * the replacement instead of writing back the token it read before, which would leave the
+     * franchisee with a token that does not work.
+     */
+    @Test
+    @Requirement("SCRUM-98")
+    void disablingWaitsForALinkBeingReplacedAndKeepsTheNewToken() throws Exception {
+        long id = this.<Number>json(create(valeDaRia, TEST_NAME), "$.id").longValue();
+        String newToken = "token-us10-" + UUID.randomUUID();
+        AtomicReference<CompletableFuture<Void>> disabling = new AtomicReference<>();
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(replacing -> {
+            jdbc.queryForObject("SELECT id FROM subfleets WHERE id = ? FOR UPDATE", Long.class, id);
+            disabling.set(CompletableFuture.runAsync(() -> subfleetService.disableJoinLink(id)));
+            awaitATransactionWaitingForALock();
+            jdbc.update("UPDATE subfleets SET join_token = ? WHERE id = ?", newToken, id);
+        });
+        disabling.get().get(10, TimeUnit.SECONDS);
+
+        assertThat(jdbc.queryForMap("SELECT join_token, join_link_active FROM subfleets WHERE id = ?", id))
+                .containsEntry("join_token", newToken)
+                .containsEntry("join_link_active", false);
+    }
+
     @Test
     @Requirement("SCRUM-98")
     void joinLinkOfAnUnknownSubfleetIsNotFound() {
         assertThat(mvc.post().uri("/api/v1/subfleets/999999/join-link").exchange()).hasStatus(404);
         assertThat(mvc.delete().uri("/api/v1/subfleets/999999/join-link").exchange()).hasStatus(404);
         assertThat(mvc.get().uri("/api/v1/subfleets/999999").exchange()).hasStatus(404);
+    }
+
+    /** Waits until another transaction is blocked by a row this test holds (pg_locks is read live). */
+    private void awaitATransactionWaitingForALock() {
+        Instant deadline = Instant.now().plusSeconds(10);
+        while (jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
+            assertThat(Instant.now()).as("another transaction waits for the lock").isBefore(deadline);
+            Thread.onSpinWait();
+        }
     }
 
     private MvcTestResult create(long franchiseId, String name) {
