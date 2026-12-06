@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,6 +81,27 @@ class SubfleetControllerIT {
                 .asArray()
                 .containsSubsequence(TEST_NAME + " A", TEST_NAME + " B")
                 .contains("Residencial Quinta das Acácias");
+    }
+
+    /**
+     * Until there is authentication (BR12), anyone who reaches the API can read subfleets. The token
+     * is only returned to whoever creates the subfleet or replaces its link, so it cannot be read
+     * to join a residence.
+     */
+    @Test
+    @Requirement("SCRUM-98")
+    void readingSubfleetsDoesNotShowTheJoinToken() {
+        long id = this.<Number>json(create(valeDaRia, TEST_NAME), "$.id").longValue();
+
+        MvcTestResult one = mvc.get().uri("/api/v1/subfleets/{id}", id).exchange();
+        MvcTestResult all = mvc.get().uri("/api/v1/franchises/{id}/subfleets", valeDaRia).exchange();
+
+        assertThat(one).hasStatus(200);
+        Map<String, Object> subfleet = json(one, "$");
+        assertThat(subfleet).doesNotContainKey("joinToken").containsEntry("joinLinkActive", true);
+        assertThat(all).hasStatus(200);
+        List<Map<String, Object>> subfleets = json(all, "$");
+        assertThat(subfleets).isNotEmpty().allSatisfy(s -> assertThat(s).doesNotContainKey("joinToken"));
     }
 
     @Test
