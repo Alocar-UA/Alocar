@@ -36,7 +36,7 @@ public class UseService {
     private final ResidentRepository residentRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentGateway paymentGateway;
-    private final Tariff tariff;
+    private final Tariff networkTariff;
     private final Clock clock;
 
     public UseService(
@@ -45,14 +45,14 @@ public class UseService {
             ResidentRepository residentRepository,
             PaymentRepository paymentRepository,
             PaymentGateway paymentGateway,
-            Tariff tariff,
+            Tariff networkTariff,
             Clock clock) {
         this.useRepository = useRepository;
         this.scooterRepository = scooterRepository;
         this.residentRepository = residentRepository;
         this.paymentRepository = paymentRepository;
         this.paymentGateway = paymentGateway;
-        this.tariff = tariff;
+        this.networkTariff = networkTariff;
         this.clock = clock;
     }
 
@@ -65,6 +65,7 @@ public class UseService {
                 .findById(scooterId)
                 .orElseThrow(() -> new NotFoundException("Scooter " + scooterId + " not found"));
         Hub hub = scooter.getHub();
+        Tariff tariff = hub.getSubfleet().getFranchise().tariff(networkTariff);
 
         if (!tariff.allowsDuration(durationMinutes)) {
             throw new BusinessRuleException(
@@ -79,7 +80,7 @@ public class UseService {
             throw new BusinessRuleException("BR3", "A trotinete não está disponível");
         }
         LocalDateTime start = LocalDateTime.now(clock);
-        if (!hub.isOpenAt(start.toLocalTime())) {
+        if (!hub.isOpenAt(start)) {
             throw new BusinessRuleException("BR3", "O hub está fechado");
         }
         if (!hub.coversPeriod(start, start.plusMinutes(durationMinutes))) {
@@ -94,7 +95,8 @@ public class UseService {
             throw new PaymentDeclinedException("Pagamento recusado");
         }
         scooter.pickUp();
-        Use use = useRepository.save(new Use(resident, scooter, clock.instant(), durationMinutes, price));
+        Use use = useRepository.save(new Use(
+                resident, scooter, clock.instant(), durationMinutes, price, tariff.finePerLateMinuteCents()));
         if (price > 0) {
             paymentRepository.save(new Payment(use, PaymentKind.USE, price, PaymentStatus.PAID, use.getStartedAt()));
         }
@@ -114,7 +116,7 @@ public class UseService {
         }
         Instant now = clock.instant();
         Duration delay = use.delayAt(now);
-        long fine = tariff.fineFor(delay);
+        long fine = use.fineTariff(networkTariff).fineFor(delay);
         use.getScooter().giveBack();
         use.end(now, fine);
         if (fine > 0) {

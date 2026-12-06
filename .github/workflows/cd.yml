@@ -1,20 +1,27 @@
 name: CD
 
-# Continuous deployment (D4). After CI passes on main:
-#   1. publish: build the backend and frontend images and push them to GHCR,
-#      tagged with the commit SHA and "latest";
-#   2. deploy: on the self-hosted runner installed on the group VM (deti-tqs-04.ua.pt, reachable
+# Continuous deployment (D4), by release. The VM only gets a new version at the end of an iteration:
+# pushing a version tag (v0.4, v1.0, ...) on a commit of main runs this workflow.
+#   1. check: the tag points to a commit that is on main and whose CI checks passed;
+#   2. publish: build the backend and frontend images and push them to GHCR, tagged with the
+#      commit SHA, the version and "latest";
+#   3. deploy: on the self-hosted runner installed on the group VM (deti-tqs-04.ua.pt, reachable
 #      only from the UA network, so GitHub-hosted runners cannot reach it), pull those images and
-#      restart the stack with Docker Compose, then smoke-test it.
-# A manual run (Actions tab > CD > Run workflow, branch main) redeploys the current main.
-# Setup of the VM and of the "deti-vm" environment: docs/deployment.md.
+#      restart the stack with Docker Compose, then smoke-test it;
+#   4. release: create the GitHub release of the tag, with notes listing the merged pull requests.
+# Merges into main between releases are tested by CI but not deployed.
+# A manual run (Actions tab > CD > Run workflow, field "tag") deploys an existing tag again,
+# for example an older one to roll back. Setup and the release steps: docs/deployment.md.
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  push:
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version tag to deploy (for example v0.4)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,18 +34,54 @@ concurrency:
 env:
   # GHCR image names must be lowercase.
   IMAGE_PREFIX: ghcr.io/alocar-ua/alocar
-  # The commit CI tested (workflow_run), or the commit chosen for a manual run.
-  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  # The version tag: the pushed tag, or the one typed in a manual run.
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  check:
+    name: check the release tag
+    # Never from a fork.
+    if: github.repository == 'Alocar-UA/Alocar'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The tag is a version on main whose CI passed
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::'$RELEASE_TAG' is not a version tag (v0.4, v1.0, v1.0.1)."
+            exit 1
+          fi
+          git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG" main
+          sha=$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::Tag $RELEASE_TAG ($sha) is not on main. Tag a commit of main."
+            exit 1
+          fi
+          # The same checks that protect main must have passed on this commit (CI run of main).
+          for check in backend frontend smoke-test; do
+            ok=$(gh api "repos/${{ github.repository }}/commits/$sha/check-runs?check_name=$check&per_page=100" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$ok" -eq 0 ]; then
+              echo "::error::Check '$check' has not passed on $sha. Wait for CI on main, then tag again."
+              exit 1
+            fi
+          done
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $RELEASE_TAG = $sha"
+
   publish:
     name: publish images
-    # Only a successful CI run of a commit on main in this repository (never a fork's).
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-      || (github.event.workflow_run.conclusion == 'success'
-          && github.event.workflow_run.head_branch == 'main'
-          && github.event.workflow_run.head_repository.full_name == github.repository)
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,7 +92,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.DEPLOY_SHA }}
+          ref: ${{ needs.check.outputs.sha }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -62,7 +105,8 @@ jobs:
         with:
           images: ${{ env.IMAGE_PREFIX }}-${{ matrix.component }}
           tags: |
-            type=raw,value=${{ env.DEPLOY_SHA }}
+            type=raw,value=${{ needs.check.outputs.sha }}
+            type=raw,value=${{ env.RELEASE_TAG }}
             type=raw,value=latest
       - uses: docker/build-push-action@v6
         with:
@@ -75,7 +119,7 @@ jobs:
 
   deploy:
     name: deploy to deti-tqs-04
-    needs: publish
+    needs: [check, publish]
     runs-on: self-hosted
     permissions:
       contents: read
@@ -85,14 +129,14 @@ jobs:
       url: http://deti-tqs-04.ua.pt:${{ vars.FRONTEND_PORT || '80' }}
     env:
       COMPOSE: docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml
-      IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+      IMAGE_TAG: ${{ needs.check.outputs.sha }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       FRONTEND_PORT: ${{ vars.FRONTEND_PORT || '80' }}
       BACKEND_PORT: ${{ vars.BACKEND_PORT || '8080' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.DEPLOY_SHA }}
+          ref: ${{ needs.check.outputs.sha }}
       - name: Check the environment secret
         run: |
           if [ -z "$DB_PASSWORD" ]; then
@@ -113,7 +157,7 @@ jobs:
         run: |
           for i in $(seq 1 30); do
             curl -fs "http://localhost:${FRONTEND_PORT}/api/v1/hubs" > /dev/null \
-              && echo "Deployed ${IMAGE_TAG}" && exit 0
+              && echo "Deployed ${RELEASE_TAG} (${IMAGE_TAG})" && exit 0
             sleep 2
           done
           $COMPOSE ps
@@ -129,3 +173,21 @@ jobs:
       - name: Log out of GHCR
         if: always()
         run: docker logout ghcr.io
+
+  release:
+    name: GitHub release
+    needs: [check, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release of the tag (skipped if it already exists, e.g. a rollback)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists."
+          else
+            gh release create "$RELEASE_TAG" --repo "${{ github.repository }}" \
+              --verify-tag --generate-notes --title "Alocar $RELEASE_TAG"
+          fi

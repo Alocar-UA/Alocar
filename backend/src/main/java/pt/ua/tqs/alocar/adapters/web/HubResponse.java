@@ -1,9 +1,14 @@
 package pt.ua.tqs.alocar.adapters.web;
 
+import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.List;
 import pt.ua.tqs.alocar.domain.Hub;
 
-/** A hub with its opening hours (null when always open) and how many scooters are free (US02). */
+/**
+ * A hub with the days it opens, its opening hours (null when open all day) and how many scooters are
+ * free (US02).
+ */
 public record HubResponse(
         Long id,
         String name,
@@ -11,6 +16,7 @@ public record HubResponse(
         int capacity,
         LocalTime openingTime,
         LocalTime closingTime,
+        List<DayOfWeek> openDays,
         long availableScooters) {
 
     static HubResponse from(Hub hub, long availableScooters) {
@@ -21,6 +27,7 @@ public record HubResponse(
                 hub.getCapacity(),
                 hub.getOpeningTime(),
                 hub.getClosingTime(),
+                hub.getOpenDays().stream().sorted().toList(),
                 availableScooters);
     }
 }
