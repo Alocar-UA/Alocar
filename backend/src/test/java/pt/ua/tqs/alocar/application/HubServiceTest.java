@@ -55,6 +55,7 @@ class HubServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void listHubsReturnsHubsOrderedByName() {
         List<Hub> hubs = List.of(new Hub("Hub Bloco A", "A", 8), new Hub("Hub Bloco B", "B", 6));
         when(hubRepository.findAllByOrderByNameAsc()).thenReturn(hubs);
@@ -63,6 +64,7 @@ class HubServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void listHubsReturnsEmptyListWhenThereAreNoHubs() {
         when(hubRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
 
@@ -70,6 +72,7 @@ class HubServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void countsOnlyAvailableScooters() {
         when(scooterRepository.countByHubIdAndStatus(1L, ScooterStatus.AVAILABLE)).thenReturn(3L);
 
@@ -77,6 +80,7 @@ class HubServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void listingScootersOfUnknownHubFails() {
         when(hubRepository.existsById(99L)).thenReturn(false);
 

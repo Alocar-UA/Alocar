@@ -67,6 +67,7 @@ class HubControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void listHubsReturnsSeededHubsOrderedByName() {
         assertThat(mvc.get().uri("/api/v1/hubs"))
                 .hasStatus(HttpStatus.OK)
@@ -77,6 +78,7 @@ class HubControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void listHubsShowsOpeningHoursAndFreeScooters() {
         assertThat(mvc.get().uri("/api/v1/hubs"))
                 .hasStatus(HttpStatus.OK)

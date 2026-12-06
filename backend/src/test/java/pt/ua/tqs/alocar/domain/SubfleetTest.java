@@ -15,6 +15,7 @@ class SubfleetTest {
     private final Franchise valeDaRia = new Franchise("Vale da Ria");
 
     @Test
+    @Requirement("SCRUM-89")
     void newSubfleetHasAnActiveJoinLink() {
         Subfleet subfleet = new Subfleet(valeDaRia, "Residência Ria Nova");
 
@@ -23,12 +24,14 @@ class SubfleetTest {
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void eachSubfleetHasItsOwnJoinToken() {
         assertThat(new Subfleet(valeDaRia, "Residência Ria Nova").getJoinToken())
                 .isNotEqualTo(new Subfleet(valeDaRia, "Residência Salinas").getJoinToken());
     }
 
     @Test
+    @Requirement("SCRUM-89")
     void disabledJoinLinkIsNoLongerActive() {
         Subfleet subfleet = new Subfleet(valeDaRia, "Residência Ria Nova");
 

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -99,6 +100,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void startChargesTheChosenDurationAndPicksUpTheScooter() {
         Use use = serviceAt(8, 35).start(100L, 1000L, 240);
 
@@ -109,6 +111,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br2ScooterOfAnotherSubfleetIsRefused() {
         Subfleet salinas = withId(new Subfleet(valeDaRia, "Residência Salinas"), 2L);
         Hub otherHub = withId(new Hub("Hub Salinas", "S", 4, salinas, null, null), 20L);
@@ -119,6 +122,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br3ScooterNotAvailableIsRefused() {
         ReflectionTestUtils.setField(scooter, "status", ScooterStatus.MAINTENANCE);
 
@@ -126,24 +130,28 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br3StartBeforeOpeningIsRefusedAndAtOpeningIsAccepted() {
         assertRefused(() -> serviceAt(6, 59).start(100L, 1000L, 60), "BR3");
         assertThat(serviceAt(7, 0).start(100L, 1000L, 60).isActive()).isTrue();
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br4DurationOutsideTheLimitsIsRefused() {
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 9), "BR4");
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 481), "BR4");
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br5UseMustEndBeforeTheHubCloses() {
         assertRefused(() -> serviceAt(22, 0).start(100L, 1000L, 61), "BR5");
         assertThat(serviceAt(22, 0).start(100L, 1000L, 60).isActive()).isTrue();
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br6SecondActiveUseIsRefused() {
         when(useRepository.existsByResidentIdAndEndedAtIsNull(100L)).thenReturn(true);
 
@@ -151,6 +159,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void declinedPaymentDoesNotStartTheUse() {
         when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(false);
 
@@ -161,6 +170,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void unknownResidentOrScooterIsNotFound() {
         when(residentRepository.findById(9L)).thenReturn(Optional.empty());
         when(scooterRepository.findById(9L)).thenReturn(Optional.empty());
@@ -170,6 +180,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-92")
     void br8ReturnLessThan10MinutesLateHasNoFine() {
         Use use = activeUseStartedAt(8, 35, 240);
 
@@ -181,6 +192,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-92")
     void br8Return14MinutesLatePaysFineFor14Minutes() {
         activeUseStartedAt(8, 35, 240);
 
@@ -191,6 +203,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-92")
     void br7ReturnAtAnotherHubIsRefused() {
         activeUseStartedAt(8, 35, 240);
 
@@ -199,6 +212,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-92")
     void endedUseCannotBeReturnedAgain() {
         activeUseStartedAt(8, 35, 60);
         serviceAt(9, 30).returnScooter(5L, 10L);
@@ -207,6 +221,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void historyOfUnknownResidentIsNotFound() {
         when(residentRepository.existsById(9L)).thenReturn(false);
 
@@ -214,6 +229,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void historyListsTheResidentsUses() {
         Use use = activeUseStartedAt(8, 35, 60);
         when(residentRepository.existsById(100L)).thenReturn(true);
@@ -224,6 +240,7 @@ class UseServiceTest {
 
     /** US06: the duration charged at pick-up shows in the resident's payments. */
     @Test
+    @Requirement({"SCRUM-91", "SCRUM-94"})
     void startRecordsThePaymentOfTheChosenDuration() {
         Use use = serviceAt(8, 35).start(100L, 1000L, 240);
 
@@ -236,6 +253,7 @@ class UseServiceTest {
 
     /** US06 + BR8: a late return charges the fine and records it as a payment. */
     @Test
+    @Requirement({"SCRUM-92", "SCRUM-94"})
     void br8LateReturnChargesTheFineAndRecordsIt() {
         Use use = activeUseStartedAt(8, 35, 240);
 
@@ -252,6 +270,7 @@ class UseServiceTest {
 
     /** BR8 boundary: exactly 10 min 00 s late already charges the fine for 10 minutes. */
     @Test
+    @Requirement({"SCRUM-92", "SCRUM-94"})
     void br8Return10MinutesLateChargesTheFine() {
         activeUseStartedAt(8, 35, 240);
 
@@ -263,6 +282,7 @@ class UseServiceTest {
 
     /** A payment service outage must not keep the use open (the fine would keep growing). */
     @Test
+    @Requirement({"SCRUM-92", "SCRUM-94"})
     void paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed() {
         Use use = activeUseStartedAt(8, 35, 240);
         when(paymentGateway.charge(anyLong(), anyLong(), anyString()))
@@ -277,6 +297,7 @@ class UseServiceTest {
 
     /** Two returns of the same use at once: the use is read with a lock, so only one ends it and pays. */
     @Test
+    @Requirement("SCRUM-92")
     void returnReadsTheUseWithALock() {
         activeUseStartedAt(8, 35, 240);
 
@@ -288,6 +309,7 @@ class UseServiceTest {
 
     /** With a tariff of 0 €/min nothing is charged, so there is no payment to record. */
     @Test
+    @Requirement("SCRUM-94")
     void freeUseRecordsNoPayment() {
         Tariff free = new Tariff(0, 20, Duration.ofMinutes(10), 10, 480);
 
@@ -297,6 +319,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement({"SCRUM-92", "SCRUM-94"})
     void br8ReturnLessThan10MinutesLateChargesNothing() {
         activeUseStartedAt(8, 35, 240);
 
@@ -308,6 +331,7 @@ class UseServiceTest {
 
     /** A declined fine does not keep the scooter: the use ends and the fine stays owed. */
     @Test
+    @Requirement({"SCRUM-92", "SCRUM-94"})
     void declinedFineEndsTheUseAndIsRecordedAsDeclined() {
         Use use = activeUseStartedAt(8, 35, 240);
         when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(false);
@@ -320,6 +344,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void paymentsOfUnknownResidentAreNotFound() {
         when(residentRepository.existsById(9L)).thenReturn(false);
 
@@ -327,6 +352,7 @@ class UseServiceTest {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void paymentsListsTheResidentsPayments() {
         Use use = activeUseStartedAt(8, 35, 60);
         Payment payment = new Payment(use, PaymentKind.USE, 300, PaymentStatus.PAID, use.getStartedAt());

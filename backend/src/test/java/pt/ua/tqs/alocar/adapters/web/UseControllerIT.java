@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,7 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement({"SCRUM-92", "SCRUM-94"})
     void residentPicksUpReturnsLateAndSeesTheFineInTheHistory() {
         MvcTestResult started = startUse(tiago, tr001, 240);
         assertThat(started)
@@ -98,6 +100,7 @@ class UseControllerIT {
 
     /** US06: the duration paid at pick-up and the late fine charged at return, most recent first. */
     @Test
+    @Requirement("SCRUM-94")
     void residentSeesTheDurationAndTheFineInThePayments() {
         assertThat(startUse(tiago, tr001, 240)).hasStatus(HttpStatus.CREATED);
         long useId = id("SELECT id FROM uses WHERE resident_id = " + tiago);
@@ -123,11 +126,13 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-94")
     void paymentsOfUnknownResidentAreNotFound() {
         assertThat(mvc.get().uri("/api/v1/residents/{id}/payments", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br3ScooterInMaintenanceIsRefusedWithTheRuleId() {
         assertThat(startUse(tiago, tr003InMaintenance, 60))
                 .hasStatus(HttpStatus.CONFLICT)
@@ -136,6 +141,7 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br3ScooterAlreadyInUseIsRefused() {
         assertThat(startUse(tiago, tr001, 60)).hasStatus(HttpStatus.CREATED);
 
@@ -146,6 +152,7 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void br6SecondActiveUseIsRefused() {
         long tr002 = id("SELECT id FROM scooters WHERE code = 'TR-002'");
         assertThat(startUse(tiago, tr001, 60)).hasStatus(HttpStatus.CREATED);
@@ -157,6 +164,7 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-92")
     void br7ReturnAtAnotherHubIsRefused() {
         assertThat(startUse(tiago, tr001, 60)).hasStatus(HttpStatus.CREATED);
         long useId = id("SELECT id FROM uses WHERE resident_id = " + tiago);
@@ -171,6 +179,7 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-91")
     void invalidRequestIsBadRequest() {
         assertThat(mvc.post()
                         .uri("/api/v1/uses")
@@ -180,11 +189,13 @@ class UseControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-92")
     void unknownUseIsNotFound() {
         assertThat(mvc.get().uri("/api/v1/uses/{id}", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
+    @Requirement("SCRUM-90")
     void hubListsItsScootersWithStatus() {
         assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", hubA))
                 .hasStatus(HttpStatus.OK)

@@ -4,8 +4,10 @@ Liga as histórias e regras de negócio do Product Specs (secções 2.3 e 3.2) a
 Atualizar no mesmo PR que adiciona ou altera um teste. Os cenários Gherkin têm as mesmas tags
 (`@US03`, `@BR6`, …), por isso `grep -r "@BR6" backend/src/test/resources/features` encontra-os.
 
-Quando as histórias existirem no Jira (projeto SCRUM), juntar a chave a cada linha e anotar os testes
-JUnit com `@Requirement("SCRUM-n")` (xray-junit-extensions) para o Xray fazer esta ligação sozinho.
+Cada método de teste JUnit tem `@Requirement("SCRUM-n")` (xray-junit-extensions) com a chave da história
+que cobre, para o Xray ligar o Test à história quando o CI importa os resultados. A anotação vai no método:
+a biblioteca não a lê na classe. Exceção: `OpenApiDocsIT`, que não cobre nenhuma história. Os cenários
+Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM-n` em cada cenário, ainda por fazer.
 
 ## Histórias
 
