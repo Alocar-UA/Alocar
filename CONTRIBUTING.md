@@ -10,6 +10,9 @@
 5. CI must be green (build, tests, SonarQube quality gate) and one other team member must approve.
 6. Merge with a merge commit (keeps the test-first commits as TDD evidence); the branch is deleted.
 
+7. Merging into `main` does not deploy. At the end of an iteration a version tag (`v0.4`, `v1.0`)
+   on `main` releases it to the VM; see [docs/deployment.md](docs/deployment.md#making-a-release).
+
 `main` is protected: no direct pushes, merges only through pull requests with passing checks
 (`backend`, `frontend`, `smoke-test`, `dependency-scan`) and one approval.
 
