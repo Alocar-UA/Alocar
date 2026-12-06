@@ -146,6 +146,19 @@ class SubfleetControllerIT {
         assertThat(create(valeDaRia, " ")).hasStatus(400);
     }
 
+    /** The name holds up to 100 characters (the column size); 101 is refused before reaching it. */
+    @Test
+    @Requirement("SCRUM-98")
+    void nameHoldsUpTo100Characters() {
+        String name100 = TEST_NAME + " " + "x".repeat(100 - TEST_NAME.length() - 1);
+        assertThat(name100).hasSize(100);
+
+        assertThat(create(valeDaRia, name100 + "y")).hasStatus(400);
+        MvcTestResult accepted = create(valeDaRia, name100);
+        assertThat(accepted).hasStatus(201);
+        assertThat(accepted).bodyJson().extractingPath("$.name").isEqualTo(name100);
+    }
+
     @Test
     @Requirement("SCRUM-98")
     void nameAlreadyUsedInTheFranchiseIsRefused() {

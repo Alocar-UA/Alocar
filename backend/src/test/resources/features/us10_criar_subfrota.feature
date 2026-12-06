@@ -19,6 +19,7 @@ Funcionalidade: Criar subfrota e gerar o link de adesão (US10, UC8)
     Dado que o franqueado de "Vale da Ria" criou a subfrota "Residência Ria Nova"
     Quando o franqueado de "Vale da Ria" cria a subfrota "Residência Ria Nova"
     Então a subfrota não é criada porque o nome já existe na franquia
+    E a franquia de "Vale da Ria" tem uma só subfrota "Residência Ria Nova"
 
   @SCRUM-98
   Cenário: Franquias diferentes podem ter subfrotas com o mesmo nome
