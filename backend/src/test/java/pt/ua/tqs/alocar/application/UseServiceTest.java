@@ -38,6 +38,7 @@ import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.Tariff;
 import pt.ua.tqs.alocar.domain.Use;
@@ -64,6 +65,7 @@ class UseServiceTest {
     @Mock
     private PaymentRepository paymentRepository;
 
+    private final Franchise valeDaRia = new Franchise("Vale da Ria");
     private Subfleet acacias;
     private Hub hubA;
     private Resident tiago;
@@ -71,7 +73,7 @@ class UseServiceTest {
 
     @BeforeEach
     void setUp() {
-        acacias = withId(new Subfleet("Residencial Quinta das Acácias"), 1L);
+        acacias = withId(new Subfleet(valeDaRia, "Residencial Quinta das Acácias"), 1L);
         hubA = withId(new Hub("Hub Bloco A", "A", 8, acacias, LocalTime.of(7, 0), LocalTime.of(23, 0)), 10L);
         tiago = withId(new Resident("Tiago Mendes", "tiago.mendes@exemplo.pt", acacias), 100L);
         scooter = withId(new Scooter("TR-001", hubA, ScooterStatus.AVAILABLE), 1000L);
@@ -111,7 +113,7 @@ class UseServiceTest {
     @Test
     @Requirement("SCRUM-91")
     void br2ScooterOfAnotherSubfleetIsRefused() {
-        Subfleet salinas = withId(new Subfleet("Residência Salinas"), 2L);
+        Subfleet salinas = withId(new Subfleet(valeDaRia, "Residência Salinas"), 2L);
         Hub otherHub = withId(new Hub("Hub Salinas", "S", 4, salinas, null, null), 20L);
         Scooter other = withId(new Scooter("TR-100", otherHub, ScooterStatus.AVAILABLE), 2000L);
         when(scooterRepository.findById(2000L)).thenReturn(Optional.of(other));

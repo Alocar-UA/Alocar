@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class ResidentTest {
 
-    private final Subfleet riaNova = new Subfleet("Residência Ria Nova");
+    private final Subfleet riaNova = new Subfleet(new Franchise("Vale da Ria"), "Residência Ria Nova");
 
     @Test
     @Requirement("SCRUM-89")

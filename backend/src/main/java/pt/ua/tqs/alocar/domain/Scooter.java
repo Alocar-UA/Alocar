@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.time.Instant;
 
 @Entity
 @Table(name = "scooters")
@@ -62,6 +63,26 @@ public class Scooter {
             throw new IllegalStateException("Scooter " + code + " is not in use");
         }
         status = ScooterStatus.AVAILABLE;
+    }
+
+    /**
+     * US11 (UC8): moves an available scooter to a hub of another subfleet of the same franchise
+     * (BR1) and returns the record of the transfer. The target hub's capacity is checked by the
+     * caller, who knows how many scooters are there.
+     */
+    public ScooterTransfer transferTo(Hub target, Instant at) {
+        if (target == hub || (target.getId() != null && target.getId().equals(hub.getId()))) {
+            throw new IllegalArgumentException("Scooter " + code + " is already at this hub");
+        }
+        if (!hub.isInSameFranchiseAs(target)) {
+            throw new IllegalArgumentException("BR1: scooter " + code + " can only move within its franchise");
+        }
+        if (!isAvailable()) {
+            throw new IllegalStateException("Scooter " + code + " is not available");
+        }
+        Hub from = hub;
+        hub = target;
+        return new ScooterTransfer(this, from, target, at);
     }
 
     public Long getId() {
