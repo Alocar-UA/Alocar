@@ -238,7 +238,7 @@ class UseServiceTest {
 
     /** US06: the duration charged at pick-up shows in the resident's payments. */
     @Test
-    @Requirement("SCRUM-94")
+    @Requirement({"SCRUM-91", "SCRUM-94"})
     void startRecordsThePaymentOfTheChosenDuration() {
         Use use = serviceAt(8, 35).start(100L, 1000L, 240);
 

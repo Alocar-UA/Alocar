@@ -21,7 +21,7 @@ class HubOpeningHoursTest {
     }
 
     @Test
-    @Requirement("SCRUM-97")
+    @Requirement({"SCRUM-91", "SCRUM-97"})
     void hubIsClosedFromClosingTime() {
         assertThat(hub.isOpenAt(LocalTime.of(22, 59))).isTrue();
         assertThat(hub.isOpenAt(LocalTime.of(23, 0))).isFalse();
@@ -43,7 +43,7 @@ class HubOpeningHoursTest {
     }
 
     @Test
-    @Requirement("SCRUM-97")
+    @Requirement({"SCRUM-91", "SCRUM-97"})
     void hubWithoutHoursIsAlwaysOpen() {
         Hub garage = new Hub("Hub Garagem", "Garagem", 12);
         LocalDateTime start = LocalDateTime.of(2026, 11, 23, 23, 30);

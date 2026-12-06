@@ -18,13 +18,16 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
+| US09 Definir o horário do hub | SCRUM-97 | Por implementar (só testes de domínio: `HubOpeningHoursTest.hubIsClosedFromClosingTime`, `hubWithoutHoursIsAlwaysOpen`, `hoursMustHaveBothEndsAndOpenBeforeClosing`) | — | — |
+| US11 Registar hubs e trotinetes e transferir | SCRUM-99 | Por implementar (só testes de domínio: `HubTest`) | — | — |
+| US14 Definir a tarifa por minuto e a coima | SCRUM-102 | Por implementar (só testes de domínio: `TariffTest.invalidTariffsAreRejected`) | — | — |
 
 ## Regras de negócio
 
 | Regra | Resumo | Testes unitários | Aceitação / integração |
 | ----- | ------ | ---------------- | ---------------------- |
 | BR2 | Fica na subfrota do link de adesão (uma conta por email, uma subfrota) e só usa trotinetes dessa subfrota | `ResidentServiceTest.br2EmailAlreadyRegisteredIsRefused`, `ResidentServiceTest.br2ConcurrentSignUpWithTheSameEmailIsRefused`, `ResidentTest`, `SubfleetTest`, `UseServiceTest.br2ScooterOfAnotherSubfleetIsRefused` | `@BR2` em US01 e US03, `ResidentControllerIT.br2SecondAccountWithTheSameEmailIsRefused` |
-| BR3 | Trotinete disponível, hub aberto (6:59 recusado, 7:00 aceite) | `HubOpeningHoursTest.br3StartAt659IsRefusedAndAt700IsAccepted`, `UseServiceTest.br3*` | `@BR3` em US03, `UseControllerIT.br3*` |
+| BR3 | Trotinete disponível, hub aberto (6:59 recusado, 7:00 aceite; fechado a partir das 23:00) | `HubOpeningHoursTest.br3StartAt659IsRefusedAndAt700IsAccepted`, `HubOpeningHoursTest.hubIsClosedFromClosingTime`, `UseServiceTest.br3*` | `@BR3` em US03, `UseControllerIT.br3*` |
 | BR4 | Paga duração × tarifa; duração entre o mínimo e o máximo | `TariffTest.br4*`, `UseServiceTest.br4DurationOutsideTheLimitsIsRefused` | `@BR4` em US03 |
 | BR5 | A utilização acaba antes de o hub fechar (22:00 + 60 aceite, 61 recusado) | `HubOpeningHoursTest.br5*`, `UseServiceTest.br5UseMustEndBeforeTheHubCloses` | `@BR5` em US03 |
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
