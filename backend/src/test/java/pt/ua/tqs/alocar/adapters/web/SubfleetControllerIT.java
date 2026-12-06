@@ -147,8 +147,8 @@ class SubfleetControllerIT {
 
         MvcTestResult result = mvc.post().uri("/api/v1/subfleets/{id}/join-link", id).exchange();
 
-        assertThat(result).hasStatus(201);
-        assertThat(result).headers().hasValue("Location", "/api/v1/subfleets/" + id + "/join-link");
+        assertThat(result).hasStatus(200);
+        assertThat(result).headers().doesNotContainHeader("Location");
         assertThat(result).bodyJson().extractingPath("$.subfleetId").asNumber().isEqualTo((int) id);
         assertThat(result).bodyJson().extractingPath("$.active").isEqualTo(true);
         String token = json(result, "$.token");

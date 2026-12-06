@@ -72,7 +72,7 @@ public class SubfleetSteps {
         lastResult = mvc.post()
                 .uri("/api/v1/subfleets/{subfleetId}/join-link", subfleetIdByName.get(subfleet))
                 .exchange();
-        assertThat(lastResult).hasStatus(201);
+        assertThat(lastResult).hasStatus(200);
         previousJoinTokenBySubfleet.put(subfleet, joinTokenBySubfleet.get(subfleet));
         joinTokenBySubfleet.put(subfleet, json("$.token"));
     }
