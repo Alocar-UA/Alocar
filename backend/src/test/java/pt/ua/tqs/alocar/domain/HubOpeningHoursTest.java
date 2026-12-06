@@ -63,9 +63,9 @@ class HubOpeningHoursTest {
     @Test
     void hoursMustHaveBothEndsAndOpenBeforeClosing() {
         assertThatThrownBy(() -> new Hub("H", "H", 1, null, LocalTime.of(7, 0), null))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> new Hub("H", "H", 1, null, LocalTime.of(23, 0), LocalTime.of(7, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
     }
 
     @Test
@@ -159,11 +159,11 @@ class HubOpeningHoursTest {
     @Requirement("SCRUM-97")
     void hoursMustBeInBlocksOf15Minutes() {
         assertThatThrownBy(() -> hub.changeOpeningHours(WEEKDAYS, LocalTime.of(7, 10), LocalTime.of(20, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> hub.changeOpeningHours(WEEKDAYS, LocalTime.of(8, 0), LocalTime.of(19, 50)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> hub.changeOpeningHours(WEEKDAYS, LocalTime.of(8, 0, 30), LocalTime.of(20, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
 
         hub.changeOpeningHours(WEEKDAYS, LocalTime.of(7, 15), LocalTime.of(19, 45));
         assertThat(hub.getOpeningTime()).isEqualTo(LocalTime.of(7, 15));
@@ -175,15 +175,15 @@ class HubOpeningHoursTest {
     void invalidNewHoursAreRefusedAndTheOldOnesKept() {
         assertThatThrownBy(() -> hub.changeOpeningHours(EnumSet.noneOf(DayOfWeek.class), LocalTime.of(8, 0),
                         LocalTime.of(20, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> hub.changeOpeningHours(null, LocalTime.of(8, 0), LocalTime.of(20, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> hub.changeOpeningHours(WEEKDAYS, LocalTime.of(8, 0), null))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> hub.changeOpeningHours(WEEKDAYS, LocalTime.of(20, 0), LocalTime.of(8, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThatThrownBy(() -> hub.changeOpeningHours(WEEKDAYS, LocalTime.of(8, 0), LocalTime.of(8, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
 
         assertThat(hub.getOpenDays()).containsExactlyInAnyOrder(DayOfWeek.values());
         assertThat(hub.getOpeningTime()).isEqualTo(LocalTime.of(7, 0));
@@ -194,6 +194,6 @@ class HubOpeningHoursTest {
     @Requirement("SCRUM-97")
     void hubCreatedWithHoursOutsideTheBlocksIsRefused() {
         assertThatThrownBy(() -> new Hub("H", "H", 1, null, LocalTime.of(7, 5), LocalTime.of(23, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
     }
 }

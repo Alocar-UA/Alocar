@@ -23,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
+import pt.ua.tqs.alocar.domain.InvalidOpeningHoursException;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
@@ -128,7 +129,7 @@ class HubServiceTest {
         when(hubRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(hub));
 
         assertThatThrownBy(() -> hubService.changeOpeningHours(1L, EVERY_DAY, LocalTime.of(7, 10), LocalTime.of(20, 0)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidOpeningHoursException.class);
         assertThat(hub.getOpeningTime()).isEqualTo(LocalTime.of(7, 0));
         verifyNoInteractions(useRepository);
     }
