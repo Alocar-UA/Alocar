@@ -62,20 +62,30 @@ public class SubfleetService {
 
     /** Replaces the join link with a new, active one; the previous link stops working. */
     public Subfleet generateJoinLink(Long subfleetId) {
-        Subfleet subfleet = get(subfleetId);
+        Subfleet subfleet = lockedSubfleet(subfleetId);
         subfleet.generateJoinLink();
         return subfleet;
     }
 
     /** Refuses new accounts through the join link; residents who already joined keep their account. */
     public void disableJoinLink(Long subfleetId) {
-        get(subfleetId).disableJoinLink();
+        lockedSubfleet(subfleetId).disableJoinLink();
     }
 
     @Transactional(readOnly = true)
     public Subfleet get(Long subfleetId) {
-        return subfleetRepository
-                .findById(subfleetId)
-                .orElseThrow(() -> new NotFoundException("Subfleet " + subfleetId + " not found"));
+        return subfleetRepository.findById(subfleetId).orElseThrow(() -> subfleetNotFound(subfleetId));
+    }
+
+    /**
+     * Reads the subfleet with a row lock, so a second change to its join link waits for the first and
+     * starts from what it saved (otherwise a disable could write back the token a new link replaced).
+     */
+    private Subfleet lockedSubfleet(Long subfleetId) {
+        return subfleetRepository.findByIdForUpdate(subfleetId).orElseThrow(() -> subfleetNotFound(subfleetId));
+    }
+
+    private static NotFoundException subfleetNotFound(Long subfleetId) {
+        return new NotFoundException("Subfleet " + subfleetId + " not found");
     }
 }
