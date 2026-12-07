@@ -50,3 +50,12 @@ test('markdown: missing metric gives Falhou with sem dados', () => {
   const md = markdown(d, meta);
   assert.match(md, /\| SLO5 .*sem dados.*Falhou \|/);
 });
+
+test('markdown: a metric with no samples (k6 reports zeros) gives sem dados, not OK', () => {
+  const d = load();
+  // What k6 2.4.0 writes when setup() fails and no tagged request ran: zero values, thresholds ok.
+  d.metrics['http_req_duration{endpoint:hub_scooters}'].values = { avg: 0, min: 0, med: 0, max: 0, 'p(90)': 0, 'p(95)': 0 };
+  const md = markdown(d, meta);
+  assert.match(md, /\| SLO2 .*sem dados.*Falhou \|/);
+  assert.match(md, /\| SLO1 .*OK \|/);
+});

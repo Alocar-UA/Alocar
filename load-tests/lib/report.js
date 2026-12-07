@@ -16,7 +16,8 @@ function evaluateSlo(data, slo) {
   let target = `p95 < ${slo.p95Ms} ms`;
   if (slo.maxErrorRate !== undefined) target += `; erros < ${(slo.maxErrorRate * 100).toFixed(0)} %`;
   const row = { id: slo.id, title: slo.title, target, measured: 'sem dados', ok: false };
-  if (!dur || (slo.maxErrorRate !== undefined && !fail)) return row;
+  // k6 reports an empty trend as all zeros with its thresholds ok; no request takes 0 ms.
+  if (!dur || !(dur.values?.max > 0) || (slo.maxErrorRate !== undefined && !fail)) return row;
   const parts = [`p95 = ${ms(dur.values['p(95)'])}`];
   if (fail) parts.push(`erros = ${(fail.values.rate * 100).toFixed(2)} %`);
   row.measured = parts.join('; ');
