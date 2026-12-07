@@ -1,3 +1,61 @@
+# Fleet telemetry simulator (in Alocar)
+
+> **In this repository.** This folder is the fleet telemetry simulator that the teaching team
+> asked us to use, imported with `git subtree` from
+> [o-reis/tqs-telemetry-simulator](https://github.com/o-reis/tqs-telemetry-simulator), release
+> **v1.0.1** (commit `122e3b8`, contract 1.0.0). Everything below "Fleet telemetry simulator" is
+> its original README. Alocar changes to this folder, kept small so upstream releases still merge:
+>
+> - removed `.github/` (its workflows do not run inside a subfolder; Alocar's CI builds it);
+> - added the Alocar scenarios in `src/main/resources/scenarios/alocar*.yml` and
+>   `AlocarScenariosTest`, which checks them.
+>
+> **Update to a newer release** (from the repository root, clean working tree):
+>
+> ```bash
+> git subtree pull --prefix simulator https://github.com/o-reis/tqs-telemetry-simulator.git vX.Y.Z --squash
+> ```
+>
+> Then run `./mvnw verify` here and check the CHANGELOG for contract changes the backend adapter
+> must follow.
+
+## Running it with Alocar
+
+`docker compose up --build` at the repository root starts the broker (`mqtt`) and the simulator
+with the `alocar.yml` scenario. To watch the readings:
+
+```bash
+docker compose exec mqtt mosquitto_sub -v -t 'fleet/alocar/#'
+```
+
+The broker is also published on `localhost:${MQTT_PORT:-1883}` (loopback only), for a backend
+run from the IDE.
+
+| Scenario (`SIMULATOR_SCENARIO_FILE=classpath:scenarios/<file>`) | What it does |
+| --- | --- |
+| `alocar.yml` (default) | The three hubs of the seeded condominium in Aveiro and scooters TR-001 to TR-005, parked, one reading every 5 s (BR9). No automatic trips and no random faults |
+| `alocar-faults.yml` | The same, with a `BRAKE_WEAR` fault on TR-004 60 s after the start (a `FAULT_RAISED` event) |
+| `alocar-speeding.yml` | Only TR-006, riding at 60 km/h between its hub and a point about 2 km away. Runs as the `simulator-speeding` service of the `demo` profile: `docker compose --profile demo up -d` |
+| `alocar-load.yml` | 200 generated scooters, `LOAD-0001` to `LOAD-0200`, one reading every 5 s (about 40 readings/s), for SLO3 |
+
+Rules the Alocar scenarios follow:
+
+- `fleetId` is `alocar` and each `vehicleId` is the scooter code in the Alocar database, so the
+  backend matches readings to scooters by code. Readings of unknown codes are ignored.
+- No automatic trips (`tripProbability: 0`): a simulator trip always ends at another hub, while an
+  Alocar scooter leaves its hub only when a resident picks it up and returns to the same hub (BR7).
+  Moving the simulated scooter on pick-up (`unlock`/`lock` commands) is not done yet.
+- The hub coordinates are the ones the backend uses for the hubs of the seeded condominium; keep
+  them in step if either side changes.
+
+<!-- TODO(SCRUM-358, k6 load tests): alocar-load.yml publishes LOAD-0001 to LOAD-0200, but the
+     backend ignores codes it does not know. The k6 seed must register these 200 scooters (in the
+     hubs of the seeded condominium) before measuring SLO3; then start the simulator with
+     SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-load.yml. For another fleet size, copy the
+     file and change generatedVehicles.count, keeping fleetId "alocar" and the 5 s interval. -->
+
+---
+
 # Fleet telemetry simulator
 
 A separate service that simulates a fleet of light vehicles, publishes their telemetry over MQTT and

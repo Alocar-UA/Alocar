@@ -1,6 +1,7 @@
 # Alocar load scenario for SLO3 (telemetry lag under 5 s with 200 scooters sending every 5 s, about
 # 40 readings/s): the hubs of alocar.yml and 200 generated scooters, LOAD-0001 to LOAD-0200.
-# Alocar ignores readings of unknown scooters, so the load test must register these codes first.
+# TODO(SCRUM-358, k6 load tests): Alocar ignores readings of unknown scooters, so the k6 seed must
+# register LOAD-0001 to LOAD-0200 (in the hubs below) before measuring SLO3.
 # Run it with SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-load.yml; for another fleet size,
 # copy this file and change generatedVehicles.count.
 # All names are fictional and the coordinates are approximate (Aveiro).
