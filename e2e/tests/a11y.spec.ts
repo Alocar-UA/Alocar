@@ -50,6 +50,7 @@ test('the fleet page has no axe violations', story('SCRUM-359'), async ({ page }
   await signIn(page, DEMO.franchisee.email);
   await expect(page).toHaveURL(/\/franqueado\/frota$/);
   await expect(new AppShell(page).heading('Frota da franquia')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Registar hub' })).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });
