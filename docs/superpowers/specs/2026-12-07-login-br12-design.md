@@ -4,6 +4,7 @@
 - Jira: [SCRUM-361](https://ua-tqs-project.atlassian.net/browse/SCRUM-361) (épico SCRUM-83 «Adesão e contas"), sprint I4
 - Inclui a parte mínima da US16 (SCRUM-104: o franqueador regista uma franquia e o seu titular)
 - Estado: rascunho para aprovação do benny
+- Prioridade (benny, 7 Dez): a BR12 no backend primeiro, para a equipa poder construir por cima; o frontend vem num PR a seguir
 
 ## 1. Intenção
 
@@ -105,8 +106,9 @@ conta escolher a password inicial (rejeitado: o criador ficaria a saber a passwo
 | `GET /hubs/{id}/scooters` | | hub próprio | hub próprio | hub próprio | sim |
 | `PUT /hubs/{id}/opening-hours` | | | hub próprio | hub próprio | |
 | `POST /uses` | | sim (residente vem do token) | | | |
-| `GET /uses/{id}`, `POST /uses/{id}/return` | | utilização própria | | | |
-| `GET /residents/{id}/uses`, `/payments` | | só o próprio id | | | |
+| `GET /uses/{id}` | | utilização própria | | utilização na franquia | |
+| `POST /uses/{id}/return` | | utilização própria | | | |
+| `GET /residents/{id}/uses`, `/payments` | | só o próprio id | | residente da franquia | |
 | `GET /franchises` | | | | só a sua | todas |
 | `POST /franchises` (US16 mínima), `POST /franchises/{id}/holder` | | | | | sim |
 | `GET /franchises/{id}/subfleets`, `/hubs`, `/tariff` | | | | franquia própria | sim (leitura) |
@@ -120,8 +122,11 @@ conta escolher a password inicial (rejeitado: o criador ficaria a saber a passwo
 
 Notas:
 
-- O gestor pode mudar o horário (US09) e o franqueado também, porque o hub é da sua frota. Os dois
-  ficam registados como permitidos; se o benny preferir só o gestor, é uma linha na matriz.
+- **O franqueado é o administrador da sua franquia** (decisão do benny, 7 Dez: como um franqueado de
+  uma cadeia de restaurantes, que opera tudo no seu território dentro das regras da rede). Pode fazer
+  tudo o que o gestor faz nas subfrotas da sua franquia (incluindo mudar horários) e lê as utilizações e
+  os pagamentos dos residentes da franquia, porque é quem recebe os pagamentos. Não pode agir em nome
+  de um residente (iniciar ou devolver utilizações).
 - O franqueador só lê dentro das franquias (BR12: «vê a rede») e só escreve ao registar franquias.
 
 ## 6. Design
@@ -256,7 +261,7 @@ Todos os nomes e emails fictícios (AGENTS.md).
 ## 8. Deixado para quem constrói
 
 - Nomes exatos de classes, pacotes e DTOs; formato do corpo de erro 401/403 dentro do padrão já usado.
-- Divisão em PRs (proposta: um PR de backend e um de frontend, para a revisão ser possível).
+- Divisão em PRs: um PR de backend (login, contas, ativação, BR12, testes, deploy) primeiro; um PR de frontend (secção 6.3) a seguir.
 - Como o ajudante de teste emite tokens (encoder com a chave de teste ou login real).
 - Branch: as instruções do repositório pedem `SCRUM-361-...`; o PR leva SCRUM-361 no título e nos commits.
 - Se o PR #37 entrar depois deste trabalho, quem o atualizar acrescenta a proteção aos endpoints de
