@@ -58,7 +58,7 @@ Práticas oficiais seguidas (Playwright docs):
 
 Xray (documentação do reporter oficial da Xray, `@xray-app/playwright-junit-reporter`): desde o
 Playwright 1.34 o suporte Xray saiu do reporter JUnit de origem para este pacote. Com
-`embedAnnotationsAsProperty: true`, cada anotação do teste vira uma `<property>` no JUnit; a anotação
+`embedAnnotationsAsProperties: true`, cada anotação do teste vira uma `<property>` no JUnit; a anotação
 `requirements` com a chave da história liga o Test do Xray à história. É o mesmo mecanismo que o
 backend já usa com `@Requirement("SCRUM-n")` (xray-junit-extensions), por isso a importação no CI
 usa a mesma action (`mikepenz/xray-action@v4`, formato `junit`).

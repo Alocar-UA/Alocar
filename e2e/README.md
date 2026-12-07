@@ -1,0 +1,52 @@
+# Testes end-to-end (Playwright)
+
+Testes no browser sobre a aplicação completa (frontend + backend + PostgreSQL), SCRUM-359.
+Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
+
+## Estrutura
+
+- `tests/` — um ficheiro por fluxo (`login`, `hubs`, `hub-hours`, `fleet`, `franchises`, `manager`, `a11y`).
+- `pages/` — Page Objects: só sabem encontrar e usar os elementos de um ecrã, pelos papéis e nomes
+  acessíveis (`getByRole`, `getByLabel`), com os textos copiados de `frontend/src`.
+- `support/` — contas de demonstração (`accounts.ts`), password do ambiente (`env.ts`), sufixos
+  únicos (`unique.ts`), preparação de dados pela API (`api.ts`), ativação de conta noutro browser
+  (`activation.ts`) e a ligação à história no Jira (`story.ts`).
+
+## Regras
+
+- Cada `test()` recebe `story('SCRUM-n')`: dá a etiqueta `@SCRUM-n` (filtrar com
+  `npx playwright test --grep @SCRUM-99`) e a anotação `requirements`, que o reporter da Xray põe no
+  `test-results/junit.xml` para o Xray ligar o teste à história.
+- Os testes são independentes e podem correr várias vezes na mesma base: tudo o que criam tem um
+  sufixo de `unique()`, e nunca mudam dados de demonstração que outros testes leem.
+- Sem `waitForTimeout` nem seletores CSS; só asserções com espera automática (`await expect(...)`).
+- Sem passwords no código: a das contas de demonstração vem de `E2E_DEMO_PASSWORD`.
+- Cada história nova com ecrã (US01, US03, US04, US06, …) traz o seu teste E2E no mesmo PR.
+
+## Correr
+
+Com o `docker compose` (como no CI):
+
+```
+cp .env.example .env            # definir DB_PASSWORD, JWT_SECRET e DEMO_PASSWORD
+docker compose up --build -d --wait
+cd e2e
+npm ci
+npx playwright install chromium
+E2E_DEMO_PASSWORD=<o DEMO_PASSWORD do .env> npx playwright test
+docker compose down -v          # repõe a base
+```
+
+Sem imagens (backend com `java -jar`, Postgres num container, frontend com `npm run dev`):
+`E2E_BASE_URL=http://localhost:5173`. Se o Chromium instalado for de outra versão do Playwright,
+`PW_CHROMIUM_PATH=/caminho/para/chrome` usa esse executável.
+
+Relatório: `npx playwright show-report`. Trace de um teste que falhou:
+`npx playwright show-trace test-results/<teste>/trace.zip`.
+
+## CI
+
+Job `e2e` em `.github/workflows/ci.yml`: lint, formatação e tipos de `e2e/`, `docker compose up`,
+`npx playwright test` (falha o pipeline se um teste falhar), relatório HTML e traces como artefacto
+`playwright-report` quando há falhas, e importação do `junit.xml` no Xray (Test Plan SCRUM-106) em
+pull requests e na `main`.
