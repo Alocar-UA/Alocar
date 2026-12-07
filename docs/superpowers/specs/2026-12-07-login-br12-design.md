@@ -30,7 +30,7 @@ Queremos:
   login, ativação de conta, `/actuator/health`, `/v3/api-docs/**` e Swagger UI.
 - Sem token ou com token inválido/expirado: **401**. Com token mas sem permissão (papel errado ou
   recurso fora do âmbito): **403**.
-- Passwords guardadas só como hash BCrypt.
+- Passwords guardadas só como hash BCrypt (custo 10) e validadas segundo o NIST (secção 6.2).
 - Contas de demonstração criadas por migração Flyway, uma por papel (ver secção 6).
 - Criação de contas novas na aplicação:
   - o franqueador regista uma franquia (cidade + email do titular) e recebe um **link de ativação**
@@ -169,18 +169,23 @@ Todos os nomes e emails fictícios (AGENTS.md).
 
 ### 6.2 Backend
 
-- Dependências: `spring-boot-starter-security`, `spring-boot-starter-oauth2-resource-server` (valida o
-  JWT) e o `NimbusJwtEncoder` para o emitir; `spring-security-test` nos testes.
-- JWT assinado com HS256 e a chave `alocar.security.jwt-secret` (variável `JWT_SECRET`). Sem valor
-  por omissão em produção: a app não arranca sem a chave. Os testes usam uma chave fixa só de teste.
+- Dependências: `spring-boot-starter-security-oauth2-resource-server` (valida o JWT; no Spring Boot 4
+  o antigo `spring-boot-starter-oauth2-resource-server` está deprecado a favor deste [S9]) e o
+  `NimbusJwtEncoder` para o emitir; `spring-boot-starter-security-test` nos testes.
+- JWT assinado com HS256 e a chave `alocar.security.jwt-secret` (variável `JWT_SECRET`), com **pelo
+  menos 256 bits aleatórios** (RFC 7518 §3.2 «MUST» [S5]; OWASP [S6]); a app recusa arrancar com uma
+  chave mais curta ou sem chave. Os testes usam uma chave fixa só de teste.
 - Claims: `sub` = id da conta, `role`, e o id do âmbito (`residentId`, `subfleetId` ou
-  `franchiseId`). Validade 8 h («proposta»).
+  `franchiseId`). **Validade 8 h**, sem renovação: dentro do NIST para AAL1 (reautenticação no máximo
+  a cada 30 dias [S2]) e no intervalo de 4 a 8 h que a OWASP dá como exemplo para um dia de trabalho
+  [S7]. Sem timeout de inatividade (o NIST não o exige em AAL1 [S2]).
 - `POST /api/v1/auth/login` `{email, password}` → `200 {token, expiresAt, role, residentId|subfleetId|franchiseId}`.
   Email inexistente, conta por ativar ou password errada dão todos o mesmo **401** com a mesma
-  mensagem (não revelar que emails existem).
+  mensagem genérica, «Email ou password inválidos» (OWASP [S3]).
 - `GET /api/v1/me` → a conta do token (papel, email, âmbito, e nome da cidade/subfrota para o frontend).
-- `POST /api/v1/activations` `{token, password}` → define a password; token inválido, usado ou
-  expirado → 400/410 («proposta»: 410 Gone para expirado/usado, 404 para desconhecido).
+- `POST /api/v1/activations` `{token, password}` → define a password. Token desconhecido, usado ou
+  expirado → a mesma resposta **410** (sugestão nossa, igual ao link de adesão desativado que já
+  devolve 410; a OWASP não define o código [S8]).
 - `POST /api/v1/franchises` (FRANCHISOR) `{city, holderEmail}` → `201 {franchise, activationLink}`.
   Cidade repetida ou email já usado → 409.
 - `POST /api/v1/subfleets/{id}/manager` (FRANCHISEE da franquia) `{email}` → `201 {activationLink}`.
@@ -189,13 +194,26 @@ Todos os nomes e emails fictícios (AGENTS.md).
   ou expirou (decisão minha, depois da revisão: sem isto, uma franquia com o link perdido ficava sem
   dono, porque a cidade é única). Mesmas regras do reconvite do gestor: link novo invalida o anterior;
   conta já ativa → 409.
-- `POST /api/v1/residents` passa a exigir `password`. Regras de password: 8 a 72 caracteres
-  («proposta»; 72 é o limite do BCrypt).
+- `POST /api/v1/residents` passa a exigir `password`.
+- **Regras de password** (adesão e ativação), segundo NIST SP 800-63B rev. 4 [S1] e OWASP [S3][S4]:
+  - **15 a 64 caracteres**, contando cada code point Unicode como um caractere. 15 é o mínimo do NIST
+    quando a password é o único fator (é o nosso caso); 64 é o máximo que o NIST e a OWASP mandam
+    aceitar, no mínimo.
+  - **No máximo 72 bytes em UTF-8**: o BCrypt só usa 72 bytes e o Spring Security lança erro acima
+    disso [S4][S9]. Uma password com acentos pode ter menos de 64 caracteres e mais de 72 bytes: é
+    recusada com 400 e mensagem clara, nunca cortada (o NIST proíbe truncar [S1]).
+  - **Sem regras de composição** (maiúsculas, símbolos): o NIST proíbe-as [S1].
+  - **Lista de passwords comuns**: a password é comparada, inteira e sem distinguir maiúsculas,
+    com uma lista local de passwords comuns ou expostas; se estiver na lista, é recusada com o motivo
+    (NIST «SHALL» [S1]). A lista é um ficheiro de recursos (sem chamadas a serviços externos); qual
+    lista usar fica para quem constrói, desde que a licença o permita.
 - `POST /api/v1/uses` deixa de aceitar `residentId` no corpo: o residente vem do token. **É uma
   mudança de contrato** (docs, Cucumber e OpenAPI atualizados).
 - `GET /api/v1/hubs` e `GET /api/v1/franchises` devolvem só o âmbito do token.
-- Validade do link de ativação: 7 dias («proposta»). O link aponta para a página
-  `/ativar?token=...` do frontend.
+- **Link de ativação**: uso único, gerado com `SecureRandom` (32 bytes), guardado só como hash, válido
+  **24 horas**. A OWASP pede uso único, gerador seguro e validade «adequada» sem dar número [S8]; as 24 h
+  vêm, por analogia, do NIST para códigos de registo enviados por email [S10]. Se expirar, gera-se outro
+  com o reconvite. O link aponta para a página `/ativar?token=...` do frontend.
 
 **Onde vive a autorização**
 
@@ -210,8 +228,11 @@ Todos os nomes e emails fictícios (AGENTS.md).
 
 ### 6.3 Frontend
 
-- Página **Entrar** (`/entrar`): email + password; guarda o token (`localStorage`, «proposta») e o
-  resultado de `/me`.
+- Página **Entrar** (`/entrar`): email + password; guarda o token e o resultado de `/me` em
+  **`sessionStorage`** (fechar o separador termina a sessão). A OWASP diz para não guardar
+  identificadores de sessão em `localStorage` e para usar `sessionStorage` quando não é preciso
+  persistir [S11]. Só um cookie `HttpOnly` tiraria o token do alcance do JavaScript, mas obriga a
+  proteção CSRF; fica como evolução.
 - Página **Ativar conta** (`/ativar?token=`): escolher password e confirmar; depois vai para Entrar.
 - `request()` em `api.ts` junta `Authorization: Bearer <token>`; em 401 apaga o token e vai para
   Entrar; em 403 mostra «Sem permissão».
@@ -225,7 +246,7 @@ Todos os nomes e emails fictícios (AGENTS.md).
 
 ### 6.4 Testes
 
-- **Unitários**: emissão/validação do token; regras de password; bean de âmbito (cada papel, dentro e
+- **Unitários**: emissão/validação do token; regras de password com valores-limite (14/15 e 64/65 caracteres, 72/73 bytes, password da lista); bean de âmbito (cada papel, dentro e
   fora do âmbito); ativação (válida, expirada, usada).
 - **Integração (`*IT`)**:
   - `AuthControllerIT`: login certo/errado/conta por ativar, `/me`, ativação.
@@ -267,3 +288,34 @@ Todos os nomes e emails fictícios (AGENTS.md).
 - Se o PR #37 entrar depois deste trabalho, quem o atualizar acrescenta a proteção aos endpoints de
   indicadores, seguindo a matriz (franqueado: franquia própria; franqueador: leitura).
 - Textos da interface, dentro do PT-PT já usado.
+
+## 9. Fontes dos valores (verificadas a 7 Dez 2026)
+
+«Oficial» = o que a fonte diz; o resto do documento marca o que é sugestão nossa.
+
+- [S1] NIST SP 800-63B rev. 4, Authenticators (passwords): mínimo 15 caracteres se for o único fator
+  (8 com MFA), aceitar pelo menos 64, code point = 1 caractere, sem regras de composição, lista de
+  bloqueio obrigatória, não truncar. https://pages.nist.gov/800-63-4/sp800-63b/authenticators/
+- [S2] NIST SP 800-63B rev. 4, AAL: AAL1 reautenticação no máximo a cada 30 dias, inatividade opcional;
+  AAL2 24 h e 1 h. https://pages.nist.gov/800-63-4/sp800-63b/aal
+- [S3] OWASP Authentication Cheat Sheet: mensagem de erro genérica no login; sem MFA, menos de 15
+  caracteres é fraco; máximo de pelo menos 64; bloquear passwords comuns e expostas.
+  https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+- [S4] OWASP Password Storage Cheat Sheet: BCrypt com fator de trabalho mínimo 10; limitar a 72 bytes.
+  https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+  (O `BCryptPasswordEncoder` do Spring Security 7.2 usa 10 por omissão; confirmado no código-fonte.)
+- [S5] RFC 7518 §3.2: chave HS256 com pelo menos 256 bits («MUST»). https://www.rfc-editor.org/rfc/rfc7518#section-3.2
+- [S6] OWASP JSON Web Token Cheat Sheet: segredo com pelo menos o tamanho da saída (256 bits) e 160 bits
+  de entropia; validade curta. https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html
+- [S7] OWASP Session Management Cheat Sheet: timeout absoluto de 4 a 8 h como exemplo para uma aplicação
+  usada durante o dia de trabalho. https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+- [S8] OWASP Forgot Password Cheat Sheet: tokens de uso único, gerador seguro, validade «adequada»
+  (sem número), guardados de forma segura. https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+- [S9] Spring: CVE-2025-22228 (BCrypt passa a recusar mais de 72 bytes; no 7.2,
+  `IllegalArgumentException("password cannot be more than 72 bytes")`), https://spring.io/security/cve-2025-22228 ;
+  POM do `spring-boot-starter-oauth2-resource-server` 4.1.2: «deprecated in favor of
+  spring-boot-starter-security-oauth2-resource-server» (Maven Central).
+- [S10] NIST SP 800-63A (rev. 3, recursos de implementação), códigos de registo: 24 h por email,
+  10 min por telefone, 10 dias por correio. https://pages.nist.gov/800-63-3-Implementation-Resources/63A/enrollment
+- [S11] OWASP HTML5 Security Cheat Sheet: não guardar identificadores de sessão em `localStorage`; usar
+  `sessionStorage` se não for preciso persistir. https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html
