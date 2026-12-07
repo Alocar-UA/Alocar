@@ -2,6 +2,7 @@ import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { ActivatePage } from './ActivatePage';
 import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
+import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { LoginPage } from './LoginPage';
 import { RequireRole, SessionProvider, useSession } from './SessionContext';
@@ -105,6 +106,7 @@ export default function App() {
             element={
               <RequireRole roles={['FRANCHISOR']}>
                 <h2>Franquias</h2>
+                <FranchisesPage />
               </RequireRole>
             }
           />

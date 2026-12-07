@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { ActivationLink } from './ActivationLink';
 import { inviteManager, type Invitation, type Subfleet } from './api';
 
 /** BR12: the franchisee invites the manager of one of its subfleets and hands over the link. */
@@ -20,15 +21,11 @@ export function InviteManager({ subfleets }: { subfleets: Subfleet[] }) {
     }
   }
 
-  const link = invitation
-    ? `${window.location.origin}/ativar?token=${invitation.activationToken}`
-    : '';
-
   return (
     <section aria-label="Convidar gestor">
       <h3>Convidar gestor</h3>
       <form onSubmit={submit}>
-        <label htmlFor="invite-subfleet">Subfrota</label>{' '}
+        <label htmlFor="invite-subfleet">Subfrota do gestor</label>{' '}
         <select
           id="invite-subfleet"
           value={subfleetId}
@@ -52,19 +49,11 @@ export function InviteManager({ subfleets }: { subfleets: Subfleet[] }) {
       </form>
       {error && <p role="alert">{error}</p>}
       {invitation && (
-        <>
-          <p role="status">
-            Envie este link a {invitation.email}. É válido até{' '}
-            {new Date(invitation.activationExpiresAt).toLocaleString('pt-PT')}.
-          </p>
-          <label htmlFor="invite-link">Link de ativação</label>{' '}
-          <input id="invite-link" readOnly value={link} size={60} />{' '}
-          {navigator.clipboard && (
-            <button type="button" onClick={() => navigator.clipboard.writeText(link)}>
-              Copiar
-            </button>
-          )}
-        </>
+        <ActivationLink
+          email={invitation.email}
+          token={invitation.activationToken}
+          expiresAt={invitation.activationExpiresAt}
+        />
       )}
     </section>
   );

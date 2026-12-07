@@ -15,7 +15,10 @@ function reply(status: number, body: unknown) {
 }
 
 async function invite() {
-  await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Condomínio Jardim do Rio');
+  await userEvent.selectOptions(
+    screen.getByLabelText('Subfrota do gestor'),
+    'Condomínio Jardim do Rio',
+  );
   await userEvent.type(screen.getByLabelText('Email do gestor'), 'novo@alocar.demo');
   await userEvent.click(screen.getByRole('button', { name: 'Convidar' }));
 }

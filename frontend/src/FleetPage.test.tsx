@@ -170,9 +170,8 @@ async function renderPage() {
   await screen.findByRole('region', { name: 'Hub Ria Nova' });
 }
 
-/** The fleet's selector comes first; the "Convidar gestor" form has its own "Subfrota" select. */
 function subfleetSelect() {
-  return screen.getAllByLabelText('Subfrota')[0];
+  return screen.getByLabelText('Subfrota');
 }
 
 function lastPost() {
