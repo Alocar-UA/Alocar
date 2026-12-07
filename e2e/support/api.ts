@@ -65,3 +65,13 @@ export async function subfleetIdByName(
   }
   return found.id;
 }
+
+export async function createSubfleet(
+  api: Api,
+  franchiseId: number,
+  name: string,
+): Promise<{ id: number }> {
+  return (await api.post(`/api/v1/franchises/${franchiseId}/subfleets`, { name })) as {
+    id: number;
+  };
+}

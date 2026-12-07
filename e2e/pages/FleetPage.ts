@@ -3,9 +3,11 @@ import type { Locator, Page } from '@playwright/test';
 export class FleetPage {
   readonly status: Locator;
   readonly transferHistory: Locator;
+  readonly activationLink: Locator;
 
   constructor(private readonly page: Page) {
     this.status = page.getByRole('status');
+    this.activationLink = page.getByLabel('Link de ativação');
     this.transferHistory = page.getByRole('list', { name: 'Histórico de transferências' });
   }
 
@@ -36,5 +38,11 @@ export class FleetPage {
     await this.page.getByLabel('Trotinete', { exact: true }).selectOption({ label: scooterCode });
     await this.page.getByLabel('Hub de destino').selectOption({ label: targetHubLabel });
     await this.page.getByRole('button', { name: 'Transferir', exact: true }).click();
+  }
+
+  async inviteManager(subfleetName: string, email: string) {
+    await this.page.getByLabel('Subfrota do gestor').selectOption({ label: subfleetName });
+    await this.page.getByLabel('Email do gestor').fill(email);
+    await this.page.getByRole('button', { name: 'Convidar' }).click();
   }
 }
