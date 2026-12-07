@@ -3,7 +3,7 @@
 - Data: 7 Dez 2026
 - Jira: [SCRUM-361](https://ua-tqs-project.atlassian.net/browse/SCRUM-361) (épico SCRUM-83 «Adesão e contas"), sprint I4
 - Inclui a parte mínima da US16 (SCRUM-104: o franqueador regista uma franquia e o seu titular)
-- Estado: rascunho para aprovação do benny
+- Estado: aprovado pelo benny (7 Dez)
 - Prioridade (benny, 7 Dez): a BR12 no backend primeiro, para a equipa poder construir por cima; o frontend vem num PR a seguir
 
 ## 1. Intenção
