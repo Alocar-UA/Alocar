@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
+import pt.ua.tqs.alocar.application.InvalidPasswordException;
 import pt.ua.tqs.alocar.application.JoinLinkDisabledException;
 import pt.ua.tqs.alocar.application.NotFoundException;
 import pt.ua.tqs.alocar.application.PaymentDeclinedException;
@@ -26,6 +27,12 @@ public class ApiExceptionHandler {
     /** US09: an opening schedule the domain refuses, such as hours outside the 15-minute blocks. */
     @ExceptionHandler(InvalidOpeningHoursException.class)
     ProblemDetail invalidOpeningHours(InvalidOpeningHoursException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** BR12: a password the policy refuses. */
+    @ExceptionHandler(InvalidPasswordException.class)
+    ProblemDetail invalidPassword(InvalidPasswordException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 

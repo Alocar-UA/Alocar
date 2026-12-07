@@ -1,0 +1,71 @@
+package pt.ua.tqs.alocar.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+class AccountTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
+
+    @Test
+    void emailIsStoredLowercaseAndTrimmed() {
+        Account account = Account.resident(1L, "  Rita.Faria@Exemplo.PT ", "hash", NOW);
+        assertThat(account.getEmail()).isEqualTo("rita.faria@exemplo.pt");
+        assertThat(account.getRole()).isEqualTo(Role.RESIDENT);
+        assertThat(account.getResidentId()).isEqualTo(1L);
+    }
+
+    @Test
+    void invitedAccountIsNotActive() {
+        Account manager = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        assertThat(manager.isActive()).isFalse();
+        assertThat(manager.getRole()).isEqualTo(Role.MANAGER);
+        assertThat(manager.getSubfleetId()).isEqualTo(5L);
+        Account franchisee = Account.invitedFranchisee(6L, "franqueado@alocar.demo", NOW);
+        assertThat(franchisee.isActive()).isFalse();
+        assertThat(franchisee.getRole()).isEqualTo(Role.FRANCHISEE);
+        assertThat(franchisee.getFranchiseId()).isEqualTo(6L);
+    }
+
+    @Test
+    void activateSetsPasswordAndClearsToken() {
+        Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        account.startActivation("tokenhash", NOW.plus(Duration.ofHours(24)));
+        assertThat(account.canActivateAt(NOW)).isTrue();
+        account.activate("newhash", NOW);
+        assertThat(account.isActive()).isTrue();
+        assertThat(account.getPasswordHash()).isEqualTo("newhash");
+        assertThat(account.getActivationExpiresAt()).isNull();
+        assertThat(account.canActivateAt(NOW)).isFalse();
+    }
+
+    @Test
+    void activateAfterExpiryFails() {
+        Instant expires = NOW.plus(Duration.ofHours(24));
+        Account late = Account.invitedManager(5L, "a@alocar.demo", NOW);
+        late.startActivation("t", expires);
+        assertThatThrownBy(() -> late.activate("h", expires)).isInstanceOf(IllegalStateException.class);
+        Account ok = Account.invitedManager(5L, "b@alocar.demo", NOW);
+        ok.startActivation("t", expires);
+        assertThatCode(() -> ok.activate("h", expires.minusSeconds(1))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void activateTwiceFails() {
+        Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        account.startActivation("t", NOW.plus(Duration.ofHours(24)));
+        account.activate("h", NOW);
+        assertThatThrownBy(() -> account.activate("h2", NOW)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void activateWithoutLinkFails() {
+        Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        assertThatThrownBy(() -> account.activate("h", NOW)).isInstanceOf(IllegalStateException.class);
+    }
+}
