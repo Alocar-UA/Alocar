@@ -36,7 +36,8 @@ export function scenarios(profile) {
   return out;
 }
 
+// One resident (and scooter) per VU of the whole test: exec.vu.idInTest runs 1..sum of max VUs.
 export function residentsNeeded(profile) {
   check(profile);
-  return PEAKS[profile].utilizacoes;
+  return Object.values(PEAKS[profile]).reduce((sum, vus) => sum + vus, 0);
 }

@@ -35,10 +35,10 @@ test('full: ramping-vus to peak', () => {
   }
 });
 
-test('residentsNeeded is max VUs of utilizacoes', () => {
-  assert.equal(residentsNeeded('smoke'), 1);
-  assert.equal(residentsNeeded('short'), 50);
-  assert.equal(residentsNeeded('full'), 50);
+test('residentsNeeded is the sum of max VUs of all scenarios (one resident per VU)', () => {
+  assert.equal(residentsNeeded('smoke'), 2);
+  assert.equal(residentsNeeded('short'), 150);
+  assert.equal(residentsNeeded('full'), 150);
 });
 
 test('unknown profile throws listing valid ones', () => {

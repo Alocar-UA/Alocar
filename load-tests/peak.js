@@ -15,6 +15,7 @@ const FRANCHISEE_EMAIL = __ENV.FRANCHISEE_EMAIL || 'franqueado.valedaria@alocar.
 const DEMO_PASSWORD = __ENV.DEMO_PASSWORD;
 const RESULTS_DIR = (__ENV.RESULTS_DIR || '/results').replace(/\/+$/, '');
 const USE_MINUTES = 30;
+const HUB_CAPACITY = 50;
 
 export const options = {
   scenarios: scenarios(PROFILE),
@@ -49,47 +50,44 @@ export function setup() {
   const n = residentsNeeded(PROFILE);
   const franchisee = post(`${API}/auth/login`, { email: FRANCHISEE_EMAIL, password: DEMO_PASSWORD }, 'login franqueado', 200);
   const subfleet = post(`${API}/franchises/${franchisee.franchiseId}/subfleets`, { name: subfleetName(runId) }, 'criar subfrota', 201, franchisee.token);
-  const hub = post(`${API}/subfleets/${subfleet.id}/hubs`, { name: `Hub Carga k6 ${runId}`, block: 'K6', capacity: 50 }, 'criar hub', 201, franchisee.token);
+  // Hub capacity is at most 50 (API rule): ceil(n / 50) hubs in the same subfleet, scooters spread in order,
+  // so the first hub is full (used by SLO2) and each resident returns its scooter to its own hub.
+  const hubIds = [];
+  for (let h = 0; h < Math.ceil(n / HUB_CAPACITY); h++) {
+    const hub = post(`${API}/subfleets/${subfleet.id}/hubs`, { name: `Hub Carga k6 ${runId} ${h + 1}`, block: 'K6', capacity: HUB_CAPACITY },
+      `criar hub ${h + 1}`, 201, franchisee.token);
+    hubIds.push(hub.id);
+  }
 
   const residents = [];
   for (let i = 0; i < n; i++) {
-    const scooter = post(`${API}/hubs/${hub.id}/scooters`, undefined, `criar trotinete ${i}`, 201, franchisee.token);
+    const hubId = hubIds[Math.floor(i / HUB_CAPACITY)];
+    const scooter = post(`${API}/hubs/${hubId}/scooters`, undefined, `criar trotinete ${i}`, 201, franchisee.token);
     const email = residentEmail(runId, i);
     const pass = randomPassword();
     post(`${API}/residents`, { joinToken: subfleet.joinToken, name: `Residente Carga ${i}`, email, password: pass }, `registar residente ${i}`, 201);
-    residents.push({ token: login(email, pass, `login residente ${i}`), scooterId: scooter.id });
+    residents.push({ token: login(email, pass, `login residente ${i}`), scooterId: scooter.id, hubId });
   }
-  return { runId, hubId: hub.id, joinToken: subfleet.joinToken, residents };
+  return { runId, hubId: hubIds[0], residents };
 }
 
-// Slot (resident + scooter) owned by this VU for the whole test. VU ids are shared by both scenarios
-// and interleaved (scenario A may get VUs 2, 5, 6), so idInTest % n can give two `useScooter` VUs the
-// same resident (409 BR6). The VU claims a slot through the API instead: signing up the marker account
-// carga-<run>-slot-<r>@alocar.test succeeds (201) for exactly one VU, because emails are unique (BR2);
-// the others get 409 and try the next slot. Works for constant and ramping executors alike.
-let slot = -1;
-const CLAIM_PARAMS = { headers: JSON_HEADERS, responseCallback: http.expectedStatuses(201, 409) };
-
-function claimSlot(data) {
-  const n = data.residents.length;
-  const start = (exec.vu.idInTest - 1) % n;
-  for (let k = 0; k < n; k++) {
-    const r = (start + k) % n;
-    const body = { joinToken: data.joinToken, name: `Marcador Carga ${r}`, email: residentEmail(`${data.runId}-slot`, r), password: randomPassword() };
-    const res = http.post(`${API}/residents`, JSON.stringify(body), CLAIM_PARAMS);
-    if (res.status === 201) return r;
-    if (res.status !== 409) throw new Error(`reservar posição ${r}: recebido ${res.status}: ${res.body}`);
+// Resident (and scooter) owned by this VU for the whole test. exec.vu.idInTest is unique per VU across
+// the whole test (1..sum of max VUs of all scenarios, also with ramping-vus, where a VU keeps its id),
+// so setup() creates one resident per VU and the mapping is one-to-one: no two VUs share a resident (BR6).
+function ownResident(data) {
+  const id = exec.vu.idInTest;
+  if (id > data.residents.length) {
+    exec.test.abort(`VU ${id} sem residente: há mais VUs do que residentes criados no setup (${data.residents.length})`);
   }
-  exec.test.abort(`sem posições livres: há mais VUs de utilizações do que residentes (${n})`);
+  return data.residents[id - 1];
 }
 
 export function useScooter(data) {
-  if (slot < 0) slot = claimSlot(data);
-  const { token, scooterId } = data.residents[slot];
+  const { token, scooterId, hubId } = ownResident(data);
   const start = http.post(`${API}/uses`, JSON.stringify({ scooterId, durationMinutes: USE_MINUTES }),
     { headers: auth(token), tags: { endpoint: 'start_use' } });
   if (check(start, { 'start_use 201': (r) => r.status === 201 })) {
-    const ret = http.post(`${API}/uses/${start.json('id')}/return`, JSON.stringify({ hubId: data.hubId }),
+    const ret = http.post(`${API}/uses/${start.json('id')}/return`, JSON.stringify({ hubId }),
       { headers: auth(token), tags: { endpoint: 'return_use' } });
     check(ret, { 'return_use 200': (r) => r.status === 200 });
   }
@@ -97,8 +95,7 @@ export function useScooter(data) {
 }
 
 export function browseHub(data) {
-  const n = data.residents.length;
-  const { token } = data.residents[(exec.vu.idInTest + exec.vu.iterationInScenario) % n];
+  const { token } = ownResident(data);
   const res = http.get(`${API}/hubs/${data.hubId}/scooters`, { headers: auth(token), tags: { endpoint: 'hub_scooters' } });
   check(res, { 'hub_scooters 200': (r) => r.status === 200 });
   sleep(1);
