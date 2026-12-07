@@ -33,7 +33,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 - Related repositories: none (single repository)
 - API documentation (OpenAPI / Swagger UI): local http://localhost:8080/swagger-ui.html, deployed http://deti-tqs-04.ua.pt:8080/swagger-ui.html (UA network / VPN)
 - Static analysis dashboard (SonarCloud): _TBD_
-- Observability dashboard: _TBD_
+- Observability dashboard (Grafana): local http://localhost:3000, deployed http://deti-tqs-04.ua.pt:3000 (UA network / VPN, read-only without login); Prometheus on port 9090. See [docs/observability.md](docs/observability.md)
 - Deployed application: http://deti-tqs-04.ua.pt/ (UA network / VPN), deployed by CD from each release tag (`v0.4`, `v1.0`, ...) on `main`; see [docs/deployment.md](docs/deployment.md)
 - Reports ([`docs/`](docs/README.md)):
   - Product Specification: [PDF](docs/reports/Alocar-Product-Specs.pdf) · [DOCX](docs/reports/Alocar-Product-Specs.docx)
@@ -47,6 +47,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 | `backend/`  | Spring Boot 4 / Java 21 REST API (Maven)                    |
 | `frontend/` | React + Vite + TypeScript web UI                            |
 | `docs/`     | Our reports (`reports/`), diagrams (`diagrams/`), course material |
+| `observability/` | Prometheus scrape config and Grafana provisioning + dashboard |
 | `.github/`  | CI workflow, Dependabot, pull request template              |
 
 ## Running locally
@@ -59,10 +60,11 @@ Check them, and install what is missing, with:
 ```
 
 ```bash
-# Whole stack (PostgreSQL + backend + frontend) with Docker Compose
+# Whole stack (PostgreSQL + backend + frontend + Prometheus + Grafana) with Docker Compose
 cp .env.example .env   # then set DB_PASSWORD
 docker compose up --build
 # UI: http://localhost   API docs: http://localhost:8080/swagger-ui.html   Health: http://localhost:8080/actuator/health
+# Metrics: http://localhost:8080/actuator/prometheus   Prometheus: http://localhost:9090   Grafana: http://localhost:3000
 
 # Backend only: unit tests (Surefire) + integration and Gherkin acceptance tests with
 # Testcontainers (Failsafe) + JaCoCo. Cucumber reports: backend/target/cucumber-reports/
