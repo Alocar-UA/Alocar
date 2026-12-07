@@ -6,14 +6,14 @@ Atualizar no mesmo PR que adiciona ou altera um teste. Os cenários Gherkin têm
 
 Cada método de teste JUnit tem `@Requirement("SCRUM-n")` (xray-junit-extensions) com a chave da história
 que cobre, para o Xray ligar o Test à história quando o CI importa os resultados. A anotação vai no método:
-a biblioteca não a lê na classe. Exceção: `OpenApiDocsIT`, que não cobre nenhuma história. Os cenários
+a biblioteca não a lê na classe. Exceção: os testes de `OpenApiDocsIT` que não cobrem nenhuma história (o do esquema bearer cobre a SCRUM-361). Os cenários
 Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM-n` em cada cenário, ainda por fazer.
 
 ## Histórias
 
 | História | Jira | Estado | Testes de aceitação (Gherkin) | Testes de integração |
 | -------- | ---- | ------ | ----------------------------- | -------------------- |
-| US01 Criar conta pelo link de adesão da residência | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (4 cenários) | `ResidentControllerIT` |
+| US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`), `PasswordPolicyTest` |
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | Feito (API) | — | `HubControllerIT.listHubsShowsOpeningHoursAndFreeScooters`, `UseControllerIT.hubListsItsScootersWithStatus` |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
@@ -22,6 +22,7 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT`, `AccessControlIT` |
 
 ## Regras de negócio
 
@@ -35,7 +36,8 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
-| BR9–BR12 | Telemetria, alerta de roubo, avarias, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar; a tarifa da US14 recebe a franquia no URL) |
+| BR9–BR11 | Telemetria, alerta de roubo, avarias | — | Por implementar |
+| BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US14 e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401), `AuthControllerIT`, `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme` |
 
 ## Ainda em aberto
 
@@ -43,8 +45,15 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   localização enviada pelo simulador de frota.
 - Valores «proposta» em `application.properties` (`alocar.pricing.*`): 0,05 €/min, coima 0,20 € por
   minuto de atraso a partir de 10 min, duração entre 10 e 480 min. Confirmar com o grupo.
-- US01: ainda sem autenticação (palavra-passe/login fica para a história de autenticação). Códigos:
-  link inexistente 404, link desativado 410, email já registado 409 (BR2).
+- US01: quem adere escolhe a password com que entra (15 a 64 caracteres, sem regras de composição,
+  recusada se for comum; SCRUM-361). Códigos: link inexistente 404, link desativado 410, email já
+  registado 409 (BR2).
+- BR12 / login (SCRUM-361): toda a API pede um token JWT (`Authorization: Bearer ...`), exceto o
+  login, a ativação, a adesão, `/actuator/health` e a documentação OpenAPI; um caminho desconhecido em
+  `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
+  (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). Até o login chegar ao frontend (PR
+  separado), as páginas web que chamam a API recebem 401. US16 está só em parte: o franqueador regista
+  a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
 - US09: o horário é um conjunto de dias da semana com uma só janela de horas, igual em todos, em
   blocos de 15 min (sem horas: aberto 24 h nesses dias; os 7 dias sem horas: sempre aberto). Não há
   janelas que atravessem a meia-noite. Um horário inválido dá 400. Ao mudar o horário, as utilizações

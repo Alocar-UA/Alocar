@@ -60,7 +60,7 @@ Check them, and install what is missing, with:
 
 ```bash
 # Whole stack (PostgreSQL + backend + frontend) with Docker Compose
-cp .env.example .env   # then set DB_PASSWORD
+cp .env.example .env   # then set DB_PASSWORD, JWT_SECRET (openssl rand -base64 48) and DEMO_PASSWORD
 docker compose up --build
 # UI: http://localhost   API docs: http://localhost:8080/swagger-ui.html   Health: http://localhost:8080/actuator/health
 
@@ -71,5 +71,25 @@ cd backend && ./mvnw verify
 # Frontend only
 cd frontend && npm ci && npm run lint && npm test && npm run dev
 ```
+
+### Logging in locally
+
+The API needs a token (BR12): only login, account activation, sign-up through a join link,
+`/actuator/health` and the API docs are public. The demonstration accounts are
+`franqueador@alocar.demo` (franchisor), `franqueado.valedaria@alocar.demo` (franchisee of Vale da Ria),
+`gestor.acacias@alocar.demo` (manager of Quinta das Acácias) and the residents
+`tiago.mendes.1@exemplo.pt`, `rita.faria.2@exemplo.pt` and `hugo.pires.3@exemplo.pt`. Their password is
+whatever you set as `DEMO_PASSWORD` in `.env` (15 to 64 characters, not a common password, or the
+backend does not start; left empty, nobody can log in with them).
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email": "franqueador@alocar.demo", "password": "<your DEMO_PASSWORD>"}'
+# then: curl -H "Authorization: Bearer <token>" http://localhost:8080/api/v1/hubs
+```
+
+In Swagger UI, log in through `POST /api/v1/auth/login` and paste the token in *Authorize*. Until the
+frontend gets its login page (a separate pull request), the web pages that call the API receive 401.
+See [`docs/deployment.md`](docs/deployment.md) for the secrets on the VM.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the workflow and [`AGENTS.md`](AGENTS.md) for AI agent instructions.

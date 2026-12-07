@@ -215,7 +215,7 @@ class SubfleetControllerIT {
         long portoSereno =
                 jdbc.queryForObject("INSERT INTO franchises (city) VALUES (?) RETURNING id", Long.class, OTHER_CITY);
         Account portoSerenoFranchisee = accountRepository.save(
-                Account.invitedFranchisee(portoSereno, "franqueado@us10.teste.exemplo.pt", Instant.now()));
+                Account.invitedFranchisee(portoSereno, "franqueado." + UUID.randomUUID() + "@us10.teste.exemplo.pt", Instant.now()));
         assertThat(create(valeDaRia, TEST_NAME)).hasStatus(201);
 
         assertThat(create(portoSereno, TEST_NAME, tokens.forAccount(portoSerenoFranchisee))).hasStatus(201);

@@ -1,5 +1,6 @@
 package pt.ua.tqs.alocar.adapters.web;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +27,7 @@ public class AuthController {
      * not yet activated and wrong password all give the same 401 «Email ou password inválidos».
      */
     @PostMapping("/api/v1/auth/login")
+    @SecurityRequirements
     public LoginResponse login(@RequestBody LoginRequest request) {
         Account account = authService.login(request.email(), request.password());
         return LoginResponse.from(tokenIssuer.issue(account), account);

@@ -1,5 +1,6 @@
 package pt.ua.tqs.alocar.adapters.web;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,6 +23,7 @@ public class ActivationController {
      * leaves the link valid.
      */
     @PostMapping("/api/v1/activations")
+    @SecurityRequirements
     public ResponseEntity<Void> activate(@RequestBody ActivateRequest request) {
         accountService.activate(request.token(), request.password());
         return ResponseEntity.noContent().build();

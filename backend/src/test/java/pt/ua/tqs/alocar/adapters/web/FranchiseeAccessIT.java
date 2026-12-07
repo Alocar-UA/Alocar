@@ -187,6 +187,20 @@ class FranchiseeAccessIT {
                 .isEqualTo(acaciasHub.getId());
     }
 
+    /** The origin side of the same rule: another franchise's scooter cannot be moved into one's own hub. */
+    @Test
+    @Requirement("SCRUM-361")
+    void franchiseeCannotTransferAScooterOfAnotherFranchiseIntoTheirHub() {
+        Scooter farolScooter = scooters.save(new Scooter(
+                "BR12-" + UUID.randomUUID().toString().substring(0, 8), farolHub, ScooterStatus.AVAILABLE));
+
+        assertThat(transfer(farolScooter.getId(), jardimHub.getId(), tokens.franchisee()))
+                .hasStatus(HttpStatus.FORBIDDEN);
+
+        assertThat(jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, farolScooter.getId()))
+                .isEqualTo(farolHub.getId());
+    }
+
     @Test
     @Requirement("SCRUM-361")
     void franchiseeManagesTheirOwnFranchise() {

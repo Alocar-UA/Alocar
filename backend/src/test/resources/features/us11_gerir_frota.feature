@@ -53,7 +53,7 @@ Funcionalidade: Registar hubs e trotinetes e transferir trotinetes entre subfrot
     E o hub "Hub Ria Nova" aparece na subfrota "Residência Ria Nova" com 0 trotinetes
     E o histórico da trotinete mostra a transferência do hub "Hub Ria Nova" para o hub "Hub Jardim"
 
-  @BR1 @BR12 @SCRUM-99
+  @BR12 @SCRUM-99
   Cenário: Não se transfere uma trotinete para outra cidade
     Dado que o franqueado registou o hub "Hub Ria Nova" com capacidade 4 na subfrota "Residência Ria Nova"
     E que o franqueado registou o hub "Hub Farol" com capacidade 4 na subfrota "Residência Farol Azul"

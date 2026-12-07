@@ -8,6 +8,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -83,7 +84,7 @@ class FleetControllerIT {
         jardim = id("SELECT id FROM subfleets WHERE name = 'Condomínio Jardim do Rio'");
         farol = id("SELECT id FROM subfleets WHERE name = 'Residência Farol Azul'");
         portoSerenoFranchisee = accounts.save(
-                Account.invitedFranchisee(portoSereno, "franqueado.us11@teste.exemplo.pt", Instant.now()));
+                Account.invitedFranchisee(portoSereno, "franqueado.us11." + UUID.randomUUID() + "@teste.exemplo.pt", Instant.now()));
     }
 
     @AfterEach

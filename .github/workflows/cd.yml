@@ -159,10 +159,11 @@ jobs:
       - name: Start or update the stack
         # The database volume (alocar_db-data) is kept between deployments; Flyway migrates it.
         run: $COMPOSE up -d --no-build --remove-orphans --wait --wait-timeout 300
+      # 401 proves the backend answers through the proxy and that the API needs a token (BR12).
       - name: Smoke test through the frontend proxy
         run: |
           for i in $(seq 1 30); do
-            curl -fs "http://localhost:${FRONTEND_PORT}/api/v1/hubs" > /dev/null \
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${FRONTEND_PORT}/api/v1/hubs")" = 401 \
               && echo "Deployed ${RELEASE_TAG} (${IMAGE_TAG})" && exit 0
             sleep 2
           done

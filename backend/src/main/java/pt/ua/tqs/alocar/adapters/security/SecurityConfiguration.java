@@ -28,7 +28,9 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * BR12: stateless API secured by an HS256 JWT in the Authorization header. Authorities are
- * ROLE_&lt;role&gt;; the scope checks live in the controllers (@PreAuthorize).
+ * ROLE_&lt;role&gt;; the scope checks live in the controllers (@PreAuthorize). Only login, activation,
+ * sign-up, the health check and the API docs are public; every other request under /api needs a
+ * token (401 without one) and any other path is refused.
  */
 @Configuration
 @EnableMethodSecurity
@@ -55,13 +57,12 @@ public class SecurityConfiguration {
                         .permitAll()
                         .requestMatchers(PUBLIC_PATHS)
                         .permitAll()
-                        .requestMatchers("/api/v1/me")
-                        .authenticated()
-                        // Open until the lockdown task closes the rest of the API.
+                        // Closed by default: the rest of the API needs a token, the scope is checked
+                        // by @PreAuthorize, and anything outside the API is refused.
                         .requestMatchers("/api/**")
-                        .permitAll()
+                        .authenticated()
                         .anyRequest()
-                        .authenticated())
+                        .denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(authenticationEntryPoint)
