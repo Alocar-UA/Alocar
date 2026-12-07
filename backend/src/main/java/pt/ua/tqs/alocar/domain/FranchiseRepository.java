@@ -11,6 +11,8 @@ public interface FranchiseRepository extends JpaRepository<Franchise, Long> {
 
     List<Franchise> findAllByOrderByCityAsc();
 
+    boolean existsByCity(String city);
+
     /** Locks the franchise so two hubs with the same name cannot be registered in it at once (US11). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select f from Franchise f where f.id = :id")

@@ -78,4 +78,29 @@ class AccountTest {
         assertThatThrownBy(() -> demo.applyDemoPassword("otherhash")).isInstanceOf(IllegalStateException.class);
         assertThat(demo.getPasswordHash()).isEqualTo("demohash");
     }
+
+    @Test
+    void invitedAccountCanChangeItsEmailBeforeActivation() {
+        Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        account.changeInvitedEmail("  Outro.Gestor@Exemplo.PT ");
+        assertThat(account.getEmail()).isEqualTo("outro.gestor@exemplo.pt");
+    }
+
+    @Test
+    void activeAccountCannotChangeItsEmailByInvitation() {
+        Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        account.startActivation("t", NOW.plus(Duration.ofHours(24)));
+        account.activate("h", NOW);
+        assertThatThrownBy(() -> account.changeInvitedEmail("outro@alocar.demo"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(account.getEmail()).isEqualTo("gestor@alocar.demo");
+    }
+
+    @Test
+    void startActivationKeepsOnlyTheHashOfTheNewLink() {
+        Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
+        account.startActivation("first", NOW.plus(Duration.ofHours(24)));
+        account.startActivation("second", NOW.plus(Duration.ofHours(25)));
+        assertThat(account.getActivationTokenHash()).isEqualTo("second");
+    }
 }

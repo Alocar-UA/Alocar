@@ -86,6 +86,17 @@ public class Account {
         this.activationExpiresAt = expiresAt;
     }
 
+    /**
+     * Sends the invitation of an account not yet activated to another email (re-invitation). An
+     * active account keeps its email.
+     */
+    public void changeInvitedEmail(String email) {
+        if (isActive()) {
+            throw new IllegalStateException("An active account is not re-invited");
+        }
+        this.email = email.strip().toLowerCase(Locale.ROOT);
+    }
+
     public boolean canActivateAt(Instant now) {
         return activationTokenHash != null && activationExpiresAt != null && now.isBefore(activationExpiresAt);
     }
@@ -138,6 +149,11 @@ public class Account {
 
     public Long getFranchiseId() {
         return franchiseId;
+    }
+
+    /** SHA-256 (hex) of the current activation link; the link itself is never stored. */
+    public String getActivationTokenHash() {
+        return activationTokenHash;
     }
 
     public Instant getActivationExpiresAt() {

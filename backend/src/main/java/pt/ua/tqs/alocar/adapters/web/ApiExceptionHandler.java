@@ -8,6 +8,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pt.ua.tqs.alocar.application.ActivationLinkInvalidException;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
 import pt.ua.tqs.alocar.application.InvalidCredentialsException;
 import pt.ua.tqs.alocar.application.InvalidPasswordException;
@@ -58,6 +59,12 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setProperty("rule", e.getRule());
         return problem;
+    }
+
+    /** BR12: an activation link that is unknown, used or expired; the same answer for all three. */
+    @ExceptionHandler(ActivationLinkInvalidException.class)
+    ProblemDetail activationLinkInvalid(ActivationLinkInvalidException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.GONE, e.getMessage());
     }
 
     /** UC1: the join link existed but was disabled. */
