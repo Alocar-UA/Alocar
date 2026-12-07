@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { ActivatePage } from './ActivatePage';
 import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { HubList } from './HubList';
@@ -62,6 +63,7 @@ export default function App() {
         <Header />
         <Routes>
           <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/ativar" element={<ActivatePage />} />
           <Route
             path="/"
             element={

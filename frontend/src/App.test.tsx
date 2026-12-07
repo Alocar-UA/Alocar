@@ -56,6 +56,14 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('Ativar is reachable without a session', () => {
+    renderAt('/ativar?token=abc');
+
+    expect(screen.getByRole('heading', { name: 'Ativar conta' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('shows the resident only the hubs', async () => {
     signInAs('RESIDENT');
     renderAt('/');
