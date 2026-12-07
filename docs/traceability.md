@@ -19,9 +19,9 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
 | US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
-| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API; BR12 por fazer) | `us10_criar_subfrota.feature` (6 cenários) | `SubfleetControllerIT` |
-| US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI; BR12 por fazer) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT` |
-| US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API; BR12 por fazer) | `us14_definir_tarifa.feature` (4 cenários) | `TariffControllerIT` |
+| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
 
 ## Regras de negócio
 
@@ -59,26 +59,30 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro
   da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`), com até 100 caracteres. O token do link só é
-  devolvido ao criar a subfrota e ao gerar um link novo, nunca nos `GET`. Gerar e desativar o link leem a
-  subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das alterações.
-  Falta a BR12: hoje qualquer pedido pode criar subfrotas e mudar os links de qualquer franquia; os
-  endpoints ficam abertos até haver autenticação. Por decidir com o PO: nomes que só diferem em
+  devolvido ao criar a subfrota, ao gerar um link novo e, com o link ativo, no `GET /subfleets/{id}` do
+  gestor dessa subfrota e do franqueado (US08); nunca nas listas nem ao franqueador. Gerar e desativar o
+  link leem a subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das
+  alterações. BR12: só o franqueado da franquia cria subfrotas e gere os links (403 fora dela); o
+  franqueador só lê e o gestor só lê a sua subfrota. Por decidir com o PO: nomes que só diferem em
   maiúsculas («Residência Central» e «RESIDÊNCIA CENTRAL») contam como duas subfrotas.
 - US11: o nome do hub é único dentro da franquia, sem distinguir maiúsculas (409 `HUB_NAME_TAKEN`; a
   V11 tira a unicidade em toda a rede; não há restrição na base de dados que a substitua, porque a franquia está a dois joins: depende do bloqueio da franquia no registo, por isso seeds ou inserções manuais podem repetir um nome). A capacidade vai de 0 a 50 (400 fora disso). Um hub novo fica sempre aberto até o gestor definir o horário (US09). A capacidade conta
   todas as trotinetes do hub, em qualquer estado (409 `HUB_FULL`). O código da trotinete é gerado
   (`TR-007`, `TR-008`, …, sequência `scooter_code_seq`). Só se transferem trotinetes disponíveis (409
   `SCOOTER_NOT_AVAILABLE`, também quando um levantamento ou outra transferência mudou a trotinete
-  entretanto), para outro hub (409 `SAME_HUB`) da mesma franquia (409 `BR1`); cada
+  entretanto), para outro hub (409 `SAME_HUB`) da mesma franquia (o serviço recusa com 409 `BR1`, mas
+  pela API a BR12 já recusa antes com 403, porque a trotinete e o hub de destino têm de ser da franquia
+  do franqueado); cada
   transferência fica em `scooter_transfers`. O hub de destino é bloqueado, por isso duas transferências
   para o último lugar não passam as duas. O seed da V11 junta «Condomínio Jardim do Rio» a Vale da Ria e
   a franquia «Porto Sereno» com «Residência Farol Azul», sem hubs. Não há edição nem remoção de hubs ou
-  trotinetes. Falta a BR12, como na US10.
+  trotinetes. BR12: só o franqueado da franquia regista hubs e trotinetes e transfere; o franqueador
+  só lê (frota da franquia e histórico de transferências).
 - US14: cada franquia pode definir a tarifa por minuto e a coima por minuto de atraso
   (`PUT /api/v1/franchises/{id}/tariff`, em cêntimos inteiros, de 0 a 10000 «proposta»); sem valores próprios usa os
   de `alocar.pricing.*`. O limiar de 10 min (BR8) e os limites de duração são iguais em todas. Uma utilização já
-  começada mantém a coima que tinha no início («proposta»). Falta a BR12 (critério «Só altera a sua franquia»), que
-  precisa da história de autenticação.
+  começada mantém a coima que tinha no início («proposta»). BR12 (critério «Só altera a sua franquia»): só o
+  franqueado da franquia muda a tarifa (403 para os outros); o franqueador só a lê.
 - Pagamento: `SandboxPaymentGateway` aprova tudo. Desde a US06 cada cobrança fica em `payments`
   (duração paga no levantamento e coima cobrada na devolução); uma coima recusada termina na mesma a
   utilização e fica registada como `DECLINED` (em dívida); o mesmo se o serviço de pagamentos falhar. Falta decidir com o grupo o que acontece a

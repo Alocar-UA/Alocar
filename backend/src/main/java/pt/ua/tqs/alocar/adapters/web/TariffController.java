@@ -1,6 +1,7 @@
 package pt.ua.tqs.alocar.adapters.web;
 
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,12 +22,14 @@ public class TariffController {
     }
 
     @GetMapping
+    @PreAuthorize("@scope.readFranchise(authentication, #franchiseId)")
     public TariffResponse get(@PathVariable Long franchiseId) {
         return TariffResponse.from(franchiseId, tariffService.get(franchiseId));
     }
 
     /** Sets both rates, in euro cents; uses already started keep theirs. */
     @PutMapping
+    @PreAuthorize("@scope.franchise(authentication, #franchiseId)")
     public TariffResponse define(@PathVariable Long franchiseId, @Valid @RequestBody DefineTariffRequest request) {
         return TariffResponse.from(
                 franchiseId,

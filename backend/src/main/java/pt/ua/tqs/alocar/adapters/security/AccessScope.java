@@ -5,6 +5,7 @@ import java.util.function.Function;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
@@ -36,18 +37,21 @@ public class AccessScope {
     private final ScooterRepository scooters;
     private final UseRepository uses;
     private final ResidentRepository residents;
+    private final FranchiseRepository franchises;
 
     public AccessScope(
             HubRepository hubs,
             SubfleetRepository subfleets,
             ScooterRepository scooters,
             UseRepository uses,
-            ResidentRepository residents) {
+            ResidentRepository residents,
+            FranchiseRepository franchises) {
         this.hubs = hubs;
         this.subfleets = subfleets;
         this.scooters = scooters;
         this.uses = uses;
         this.residents = residents;
+        this.franchises = franchises;
     }
 
     public boolean isFranchisor(Authentication auth) {
@@ -55,10 +59,11 @@ public class AccessScope {
         return account != null && account.role() == Role.FRANCHISOR;
     }
 
+    /** FRANCHISEE of that franchise; a franchise that does not exist passes, so the service answers 404. */
     public boolean franchise(Authentication auth, Long franchiseId) {
         AuthenticatedAccount account = account(auth);
         return account != null && isFranchisee(account) && franchiseId != null
-                && franchiseId.equals(account.franchiseId());
+                && (franchiseId.equals(account.franchiseId()) || !franchises.existsById(franchiseId));
     }
 
     public boolean readFranchise(Authentication auth, Long franchiseId) {
@@ -207,7 +212,7 @@ public class AccessScope {
             return false;
         }
         Optional<Hub> hub = hubs.findById(hubId);
-                return hub.isEmpty() || account.franchiseId().equals(franchiseIdOf(hub.get()));
+        return hub.isEmpty() || account.franchiseId().equals(franchiseIdOf(hub.get()));
     }
 
     private boolean managesHub(AuthenticatedAccount account, Long hubId) {

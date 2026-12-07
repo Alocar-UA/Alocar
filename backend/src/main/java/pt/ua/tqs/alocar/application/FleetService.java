@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -20,10 +21,8 @@ import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /**
  * Use case UC8 (manage the fleet), US11: the franchisee registers hubs and scooters and transfers
- * scooters between the subfleets of the city (BR1).
- *
- * <p>BR12 (the franchisee only manages their own franchise) needs authentication and is left to the
- * authentication story, as in US10.
+ * scooters between the subfleets of the city (BR1). BR12 (only their own franchise) is checked by
+ * the controller with {@code AccessScope}.
  */
 @Service
 @Transactional
@@ -120,9 +119,16 @@ public class FleetService {
         return transferRepository.save(transfer);
     }
 
+    /** BR12: the franchises in the caller's scope, by city: all for the franchisor, their own for a franchisee. */
     @Transactional(readOnly = true)
-    public List<Franchise> franchises() {
-        return franchiseRepository.findAllByOrderByCityAsc();
+    public List<Franchise> franchises(AuthenticatedAccount who) {
+        return switch (who.role()) {
+            case FRANCHISOR -> franchiseRepository.findAllByOrderByCityAsc();
+            case FRANCHISEE -> who.franchiseId() == null
+                    ? List.of()
+                    : franchiseRepository.findById(who.franchiseId()).stream().toList();
+            case MANAGER, RESIDENT -> List.of();
+        };
     }
 
     @Transactional(readOnly = true)

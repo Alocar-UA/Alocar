@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.domain.Franchise;
+import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.Role;
@@ -50,7 +51,8 @@ class AccessScopeTest {
     private final ScooterRepository scooters = mock(ScooterRepository.class);
     private final UseRepository uses = mock(UseRepository.class);
     private final ResidentRepository residents = mock(ResidentRepository.class);
-    private final AccessScope scope = new AccessScope(hubs, subfleets, scooters, uses, residents);
+    private final FranchiseRepository franchises = mock(FranchiseRepository.class);
+    private final AccessScope scope = new AccessScope(hubs, subfleets, scooters, uses, residents, franchises);
 
     private final Authentication franchiseePorto = token(Role.FRANCHISEE, null, null, PORTO);
     private final Authentication franchiseeAveiro = token(Role.FRANCHISEE, null, null, AVEIRO);
@@ -86,6 +88,8 @@ class AccessScopeTest {
         when(residents.findById(RESIDENT_1)).thenReturn(Optional.of(r1));
         when(residents.findById(RESIDENT_2)).thenReturn(Optional.of(r2));
         when(uses.findById(USE_1)).thenReturn(Optional.of(use));
+        when(franchises.existsById(PORTO)).thenReturn(true);
+        when(franchises.existsById(AVEIRO)).thenReturn(true);
         when(hubs.findById(MISSING)).thenReturn(Optional.empty());
         when(subfleets.findById(MISSING)).thenReturn(Optional.empty());
         when(scooters.findById(MISSING)).thenReturn(Optional.empty());
@@ -127,6 +131,16 @@ class AccessScopeTest {
             assertThat(scope.readFranchise(franchisor, PORTO)).isTrue();
             assertThat(scope.readFranchise(franchiseeAveiro, PORTO)).isFalse();
             assertThat(scope.readFranchise(resident1, PORTO)).isFalse();
+        }
+
+        /** A franchise that does not exist passes for a franchisee, so the service answers 404. */
+        @Test
+        void missingFranchisePassesForFranchiseeOnly() {
+            assertThat(scope.franchise(franchiseePorto, MISSING)).isTrue();
+            assertThat(scope.franchise(franchisor, MISSING)).isFalse();
+            assertThat(scope.franchise(managerA, MISSING)).isFalse();
+            assertThat(scope.franchise(resident1, MISSING)).isFalse();
+            assertThat(scope.readFranchise(franchisor, MISSING)).isTrue();
         }
     }
 

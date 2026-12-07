@@ -146,10 +146,4 @@ class AuthControllerIT {
         assertThat(resident).bodyJson().extractingPath("$.email").isEqualTo("tiago.mendes.1@exemplo.pt");
         assertThat(resident).bodyJson().extractingPath("$.scopeName").isEqualTo("Tiago Mendes");
     }
-
-    @Test
-    @Requirement("SCRUM-361")
-    void restOfTheApiStaysOpenUntilTheLockdownTask() {
-        assertThat(mvc.get().uri("/api/v1/franchises").exchange()).hasStatusOk();
-    }
 }

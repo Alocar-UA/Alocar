@@ -40,7 +40,8 @@ import pt.ua.tqs.alocar.domain.SubfleetRepository;
 /**
  * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments) and US14 (tariff). Each scenario creates its own residence, hub, scooters
  * and residents (names get a unique suffix in the database), so scenarios do not depend on each other.
- * Requests go through the REST API; each resident has a login account (BR12) and calls with its own token.
+ * Requests go through the REST API; each resident has a login account (BR12) and calls with its own token,
+ * and so does the franchisee of the scenario's city.
  */
 public class UseSteps {
 
@@ -83,6 +84,7 @@ public class UseSteps {
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
+    private Account franchisee;
 
     @Dado("a residência {string} com o hub {string} aberto das {hora} às {hora}")
     public void residenceWithHub(String residence, String hub, LocalTime opening, LocalTime closing) {
@@ -145,8 +147,27 @@ public class UseSteps {
     /** US14: the franchisee of the scenario's city sets its rates. */
     @Quando("o franqueado define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
     public void franchiseeDefinesTariff(int rateCents, int fineCents) {
+        defineTariffAs(franchiseeAuthorization(), rateCents, fineCents);
+    }
+
+    /** BR12: the franchisee of another city tries to set the rates of the scenario's city. */
+    @Quando("o franqueado de outra cidade define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
+    public void otherFranchiseeDefinesTariff(int rateCents, int fineCents) {
+        Franchise other = franchises.save(new Franchise("Outra cidade" + suffix));
+        Account otherFranchisee = accounts.save(Account.invitedFranchisee(
+                other.getId(), "franqueado.outra." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
+        defineTariffAs(tokens.forAccount(otherFranchisee), rateCents, fineCents);
+    }
+
+    @Então("a tarifa não é alterada por falta de permissão")
+    public void tariffRefusedForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
+    private void defineTariffAs(String authorization, int rateCents, int fineCents) {
         lastResult = mvc.put()
                 .uri("/api/v1/franchises/{id}/tariff", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ratePerMinuteCents\": %d, \"finePerLateMinuteCents\": %d}"
                         .formatted(rateCents, fineCents))
@@ -168,6 +189,7 @@ public class UseSteps {
     public void tariffIs(int rateCents, int fineCents) {
         lastResult = mvc.get()
                 .uri("/api/v1/franchises/{id}/tariff", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
                 .exchange();
         assertThat(lastResult).hasStatus(200);
         assertThat(jsonNumber("$.ratePerMinuteCents").longValue()).isEqualTo(rateCents);
@@ -276,6 +298,15 @@ public class UseSteps {
     /** BR12: the Authorization header of a resident of this scenario, issued at the scenario's clock. */
     String authorizationOf(String resident) {
         return tokens.forAccount(accountByName.get(resident));
+    }
+
+    /** BR12: the Authorization header of the franchisee of the scenario's city (account created on demand). */
+    private String franchiseeAuthorization() {
+        if (franchisee == null) {
+            franchisee = accounts.save(Account.invitedFranchisee(
+                    franchise().getId(), "franqueado." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
+        }
+        return tokens.forAccount(franchisee);
     }
 
     /** BR12: the Authorization header of the manager of a residence of this scenario (account created on demand). */

@@ -12,12 +12,9 @@ import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /**
  * Use case UC8 (manage the fleet and its subfleets), part of US10: the franchisee creates one
- * subfleet per client residence and manages its join link.
- *
- * <p>BR12 (the franchisee only manages subfleets of their own franchise) needs authentication and
- * is left to the authentication story. Creating and listing get the franchise in the URL; reading a
- * subfleet and changing its join link only get the subfleet, so there the check has to load the
- * subfleet and compare its franchise with the signed-in franchisee.
+ * subfleet per client residence and manages its join link. BR12 (only subfleets of their own
+ * franchise) is checked by the controller with {@code AccessScope}, which loads the subfleet when the
+ * URL only names the subfleet.
  */
 @Service
 @Transactional

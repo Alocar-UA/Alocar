@@ -24,23 +24,30 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 import pt.ua.tqs.alocar.application.SubfleetService;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
-/** US10 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchise. */
+/**
+ * US10 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchise. BR12:
+ * requests are made by the franchisee of the franchise (the demonstration one for «Vale da Ria»).
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestTokens.class})
 class SubfleetControllerIT {
 
     /** Names of the subfleets these tests create, so they can be removed afterwards. */
@@ -65,6 +72,12 @@ class SubfleetControllerIT {
 
     @Autowired
     private SubfleetRepository subfleetRepository;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private TestTokens tokens;
 
     private long valeDaRia;
 
@@ -93,7 +106,7 @@ class SubfleetControllerIT {
         assertThat(result).bodyJson().extractingPath("$.franchiseId").asNumber().isEqualTo((int) valeDaRia);
         assertThat(result).bodyJson().extractingPath("$.joinLinkActive").isEqualTo(true);
         assertThat(this.<String>json(result, "$.joinToken")).isNotBlank();
-        assertThat(mvc.get().uri("/api/v1/subfleets/{id}", id).exchange()).hasStatus(200);
+        assertThat(asFranchisee(mvc.get().uri("/api/v1/subfleets/{id}", id))).hasStatus(200);
     }
 
     @Test
@@ -102,7 +115,7 @@ class SubfleetControllerIT {
         create(valeDaRia, TEST_NAME + " B");
         create(valeDaRia, TEST_NAME + " A");
 
-        MvcTestResult result = mvc.get().uri("/api/v1/franchises/{id}/subfleets", valeDaRia).exchange();
+        MvcTestResult result = asFranchisee(mvc.get().uri("/api/v1/franchises/{id}/subfleets", valeDaRia));
 
         assertThat(result).hasStatus(200);
         assertThat(result)
@@ -114,17 +127,23 @@ class SubfleetControllerIT {
     }
 
     /**
-     * Until there is authentication (BR12), anyone who reaches the API can read subfleets. The token
-     * is only returned to whoever creates the subfleet or replaces its link, so it cannot be read
-     * to join a residence.
+     * The token is only returned to whoever creates the subfleet or replaces its link, and to who
+     * shares it (the subfleet's manager and franchisee, US08). Lists never show it, and the
+     * franchisor, who only reads (BR12), does not get it either.
      */
     @Test
     @Requirement("SCRUM-98")
     void readingSubfleetsDoesNotShowTheJoinToken() {
         long id = this.<Number>json(create(valeDaRia, TEST_NAME), "$.id").longValue();
 
-        MvcTestResult one = mvc.get().uri("/api/v1/subfleets/{id}", id).exchange();
-        MvcTestResult all = mvc.get().uri("/api/v1/franchises/{id}/subfleets", valeDaRia).exchange();
+        MvcTestResult one = mvc.get()
+                .uri("/api/v1/subfleets/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisor())
+                .exchange();
+        MvcTestResult all = mvc.get()
+                .uri("/api/v1/franchises/{id}/subfleets", valeDaRia)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisor())
+                .exchange();
 
         assertThat(one).hasStatus(200);
         Map<String, Object> subfleet = json(one, "$");
@@ -138,7 +157,7 @@ class SubfleetControllerIT {
     @Requirement("SCRUM-98")
     void unknownFranchiseIsNotFound() {
         assertThat(create(999_999L, TEST_NAME)).hasStatus(404);
-        assertThat(mvc.get().uri("/api/v1/franchises/999999/subfleets").exchange()).hasStatus(404);
+        assertThat(asFranchisee(mvc.get().uri("/api/v1/franchises/999999/subfleets"))).hasStatus(404);
     }
 
     @Test
@@ -195,9 +214,11 @@ class SubfleetControllerIT {
     void anotherFranchiseCanUseTheSameName() {
         long portoSereno =
                 jdbc.queryForObject("INSERT INTO franchises (city) VALUES (?) RETURNING id", Long.class, OTHER_CITY);
+        Account portoSerenoFranchisee = accountRepository.save(
+                Account.invitedFranchisee(portoSereno, "franqueado@us10.teste.exemplo.pt", Instant.now()));
         assertThat(create(valeDaRia, TEST_NAME)).hasStatus(201);
 
-        assertThat(create(portoSereno, TEST_NAME)).hasStatus(201);
+        assertThat(create(portoSereno, TEST_NAME, tokens.forAccount(portoSerenoFranchisee))).hasStatus(201);
     }
 
     @Test
@@ -207,7 +228,7 @@ class SubfleetControllerIT {
         long id = this.<Number>json(created, "$.id").longValue();
         String previous = json(created, "$.joinToken");
 
-        MvcTestResult result = mvc.post().uri("/api/v1/subfleets/{id}/join-link", id).exchange();
+        MvcTestResult result = asFranchisee(mvc.post().uri("/api/v1/subfleets/{id}/join-link", id));
 
         assertThat(result).hasStatus(200);
         assertThat(result).headers().doesNotContainHeader("Location");
@@ -227,13 +248,13 @@ class SubfleetControllerIT {
         String token = json(created, "$.joinToken");
         assertThat(signUp(token, "antes")).hasStatus(201);
 
-        assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
+        assertThat(asFranchisee(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id))).hasStatus(204);
 
         assertThat(signUp(token, "depois")).hasStatus(410);
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM residents WHERE subfleet_id = ?", Integer.class, id))
                 .isEqualTo(1);
-        assertThat(mvc.get().uri("/api/v1/subfleets/{id}", id).exchange())
+        assertThat(asFranchisee(mvc.get().uri("/api/v1/subfleets/{id}", id)))
                 .bodyJson()
                 .extractingPath("$.joinLinkActive")
                 .isEqualTo(false);
@@ -245,8 +266,8 @@ class SubfleetControllerIT {
     void disablingTwiceIsAccepted() {
         long id = this.<Number>json(create(valeDaRia, TEST_NAME), "$.id").longValue();
 
-        assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
-        assertThat(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id).exchange()).hasStatus(204);
+        assertThat(asFranchisee(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id))).hasStatus(204);
+        assertThat(asFranchisee(mvc.delete().uri("/api/v1/subfleets/{id}/join-link", id))).hasStatus(204);
     }
 
     /**
@@ -277,9 +298,9 @@ class SubfleetControllerIT {
     @Test
     @Requirement("SCRUM-98")
     void joinLinkOfAnUnknownSubfleetIsNotFound() {
-        assertThat(mvc.post().uri("/api/v1/subfleets/999999/join-link").exchange()).hasStatus(404);
-        assertThat(mvc.delete().uri("/api/v1/subfleets/999999/join-link").exchange()).hasStatus(404);
-        assertThat(mvc.get().uri("/api/v1/subfleets/999999").exchange()).hasStatus(404);
+        assertThat(asFranchisee(mvc.post().uri("/api/v1/subfleets/999999/join-link"))).hasStatus(404);
+        assertThat(asFranchisee(mvc.delete().uri("/api/v1/subfleets/999999/join-link"))).hasStatus(404);
+        assertThat(asFranchisee(mvc.get().uri("/api/v1/subfleets/999999"))).hasStatus(404);
     }
 
     /** Waits until another transaction is blocked by a row this test holds (pg_locks is read live). */
@@ -292,11 +313,21 @@ class SubfleetControllerIT {
     }
 
     private MvcTestResult create(long franchiseId, String name) {
+        return create(franchiseId, name, tokens.franchisee());
+    }
+
+    private MvcTestResult create(long franchiseId, String name, String authorization) {
         return mvc.post()
                 .uri("/api/v1/franchises/{id}/subfleets", franchiseId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"%s\"}".formatted(name))
                 .exchange();
+    }
+
+    /** BR12: the request as the franchisee of «Vale da Ria». */
+    private MvcTestResult asFranchisee(MockMvcTester.MockMvcRequestBuilder request) {
+        return request.header(HttpHeaders.AUTHORIZATION, tokens.franchisee()).exchange();
     }
 
     private MvcTestResult signUp(String joinToken, String who) {
