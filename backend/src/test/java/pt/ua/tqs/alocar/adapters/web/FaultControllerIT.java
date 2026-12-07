@@ -54,6 +54,8 @@ class FaultControllerIT {
     void cleanUp() {
         jdbc.update("DELETE FROM payments");
         jdbc.update("DELETE FROM uses");
+        // US13 (SCRUM-101): tickets are kept in the database now, so the ones opened here are removed.
+        jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id = (SELECT id FROM scooters WHERE code = 'TR-002')");
         jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE code = 'TR-002'");
     }
 
