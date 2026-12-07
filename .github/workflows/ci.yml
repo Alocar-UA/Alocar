@@ -149,6 +149,24 @@ jobs:
             simulator/target/surefire-reports/
             simulator/target/failsafe-reports/
 
+  # The simulator's MQTT interface contract: every valid example passes its JSON Schema and every
+  # invalid one fails. The backend's telemetry adapter follows this contract.
+  contract:
+    name: contract
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: simulator/contract
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: simulator/contract/package-lock.json
+      - run: npm ci
+      - run: npm run validate
+
   dependency-scan:
     name: dependency-scan
     runs-on: ubuntu-latest
