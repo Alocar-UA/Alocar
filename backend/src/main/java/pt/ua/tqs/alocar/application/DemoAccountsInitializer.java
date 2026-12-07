@@ -1,7 +1,6 @@
 package pt.ua.tqs.alocar.application;
 
 import java.util.List;
-import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,19 +10,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import pt.ua.tqs.alocar.domain.Account;
 import pt.ua.tqs.alocar.domain.AccountRepository;
-import pt.ua.tqs.alocar.domain.Role;
 
 /**
  * BR12: the repository is public, so V13 seeds the demonstration accounts without a password. When
  * alocar.demo.password (env DEMO_PASSWORD) is set, this gives it to them at startup. Demonstration
- * accounts are those still without a password whose email is in the demo domain, plus the residents
- * seeded by V13 (residents who sign up always have one). Invited managers and franchisees outside the
- * demo domain never get it.
+ * accounts are exactly the six that V13 marks with {@code demo = true} (franchisor, franchisee of Vale
+ * da Ria, manager of Quinta das Acácias and the residents Tiago Mendes, Rita Faria and Hugo Pires);
+ * no other account ever gets it, whatever its email.
  */
 @Component
 public class DemoAccountsInitializer implements ApplicationRunner {
-
-    static final String DEMO_DOMAIN = "@alocar.demo";
 
     private static final Logger LOG = LoggerFactory.getLogger(DemoAccountsInitializer.class);
 
@@ -49,16 +45,12 @@ public class DemoAccountsInitializer implements ApplicationRunner {
             return;
         }
         passwordPolicy.check(demoPassword);
-        List<Account> demoAccounts = accounts.findByPasswordHashIsNull().stream()
+        List<Account> demoAccounts = accounts.findByDemoTrueAndPasswordHashIsNull().stream()
+                .filter(Account::isDemo)
                 .filter(account -> !account.isActive())
-                .filter(DemoAccountsInitializer::isDemoAccount)
                 .toList();
         demoAccounts.forEach(account -> account.applyDemoPassword(passwordEncoder.encode(demoPassword)));
         accounts.saveAll(demoAccounts);
         LOG.info("Demo password applied to {} demonstration account(s)", demoAccounts.size());
-    }
-
-    private static boolean isDemoAccount(Account account) {
-        return account.getEmail().toLowerCase(Locale.ROOT).endsWith(DEMO_DOMAIN) || account.getRole() == Role.RESIDENT;
     }
 }

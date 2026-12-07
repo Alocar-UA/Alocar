@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.Locale;
 
@@ -50,6 +51,14 @@ public class Account {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** One of the documented demonstration accounts seeded by V13; never set by the application. */
+    @Column(nullable = false, updatable = false)
+    private boolean demo;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     protected Account() {
         // required by JPA
@@ -101,8 +110,11 @@ public class Account {
         return activationTokenHash != null && activationExpiresAt != null && now.isBefore(activationExpiresAt);
     }
 
-    /** Sets the first password and consumes the activation link. */
+    /** Sets the first password and consumes the activation link; an active account is not activated again. */
     public void activate(String passwordHash, Instant now) {
+        if (isActive()) {
+            throw new IllegalStateException("The account is already active");
+        }
         if (!canActivateAt(now)) {
             throw new IllegalStateException("The activation link is missing or expired");
         }
@@ -111,12 +123,21 @@ public class Account {
         this.activationExpiresAt = null;
     }
 
-    /** Gives a demonstration account seeded without password the configured demo password. */
+    /**
+     * Gives a demonstration account seeded without password the configured demo password. Any pending
+     * activation link stops working, since the account is now active.
+     */
     public void applyDemoPassword(String passwordHash) {
         if (isActive()) {
             throw new IllegalStateException("The account already has a password");
         }
         this.passwordHash = passwordHash;
+        this.activationTokenHash = null;
+        this.activationExpiresAt = null;
+    }
+
+    public boolean isDemo() {
+        return demo;
     }
 
     public boolean isActive() {

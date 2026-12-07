@@ -80,7 +80,9 @@ The API needs a token (BR12): only login, account activation, sign-up through a 
 `gestor.acacias@alocar.demo` (manager of Quinta das Acácias) and the residents
 `tiago.mendes.1@exemplo.pt`, `rita.faria.2@exemplo.pt` and `hugo.pires.3@exemplo.pt`. Their password is
 whatever you set as `DEMO_PASSWORD` in `.env` (15 to 64 characters, not a common password, or the
-backend does not start; left empty, nobody can log in with them).
+backend does not start; left empty, nobody can log in with them). Only these six accounts get it.
+Other residents that existed before this deployment get an account without a password and cannot
+log in until a password-reset flow exists (the data is synthetic).
 
 ```bash
 curl -s -X POST http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \

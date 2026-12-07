@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.OptimisticLockException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.domain.Account;
@@ -137,6 +139,49 @@ class AccountServiceTest {
         assertThatThrownBy(() -> service.activate(invitation.activationToken(), "outra frase longa e secreta"))
                 .isInstanceOf(ActivationLinkInvalidException.class);
         assertThat(invitation.account().getPasswordHash()).isEqualTo("hash:" + PASSWORD);
+    }
+
+    @Test
+    void activatingAnAccountThatIsAlreadyActiveIsAnInvalidLink() {
+        Account active = Account.resident(1L, "rita.faria.2@exemplo.pt", "existing-hash", NOW);
+        String token = new ActivationTokens().newToken();
+        active.startActivation(ActivationTokens.hash(token), NOW.plus(Duration.ofHours(24)));
+        stored.add(active);
+
+        assertThatThrownBy(() -> service.activate(token, PASSWORD))
+                .isInstanceOf(ActivationLinkInvalidException.class)
+                .hasMessage("O link de ativação é inválido ou expirou");
+        assertThat(active.getPasswordHash()).isEqualTo("existing-hash");
+    }
+
+    @Test
+    void anActivationThatLosesARaceIsAnInvalidLink() {
+        Invitation invitation = service.inviteManager(SUBFLEET_ID, "gestor.mare@exemplo.pt");
+        when(accounts.saveAndFlush(any(Account.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Account.class, 1L))
+                .thenThrow(new OptimisticLockException("stale"));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> service.activate(invitation.activationToken(), PASSWORD))
+                    .isInstanceOf(ActivationLinkInvalidException.class)
+                    .hasMessage("O link de ativação é inválido ou expirou");
+        }
+    }
+
+    @Test
+    void anInvitationThatLosesARaceAsksToTryAgain() {
+        service.inviteManager(SUBFLEET_ID, "gestor.mare@exemplo.pt");
+        when(accounts.saveAndFlush(any(Account.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Account.class, 1L))
+                .thenThrow(new OptimisticLockException("stale"));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> service.inviteManager(SUBFLEET_ID, "outro.gestor@exemplo.pt"))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessage("A conta foi alterada entretanto; tente de novo")
+                    .extracting(e -> ((BusinessRuleException) e).getRule())
+                    .isEqualTo("ACCOUNT_CHANGED");
+        }
     }
 
     @Test

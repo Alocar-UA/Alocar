@@ -3,6 +3,8 @@ package pt.ua.tqs.alocar.adapters.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
@@ -20,6 +22,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.TestClockConfiguration;
@@ -324,14 +327,28 @@ class AccessControlIT {
         return "{\"ratePerMinuteCents\": 9, \"finePerLateMinuteCents\": 99}";
     }
 
+    /** 403 from @PreAuthorize, as application/problem+json with the same detail everywhere. */
     private void assertForbidden(String authorization, List<Endpoint> endpoints) {
         SoftAssertions softly = new SoftAssertions();
         for (Endpoint endpoint : endpoints) {
-            softly.assertThat(call(endpoint, authorization).getResponse().getStatus())
-                    .as(endpoint.toString())
-                    .isEqualTo(HttpStatus.FORBIDDEN.value());
+            MockHttpServletResponse response = call(endpoint, authorization).getResponse();
+            softly.assertThat(response.getStatus()).as(endpoint.toString()).isEqualTo(HttpStatus.FORBIDDEN.value());
+            softly.assertThat(response.getContentType())
+                    .as(endpoint + " content type")
+                    .startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            softly.assertThat(contentOf(response))
+                    .as(endpoint + " detail")
+                    .contains("\"detail\":\"Sem permissão para este recurso\"");
         }
         softly.assertAll();
+    }
+
+    private static String contentOf(MockHttpServletResponse response) {
+        try {
+            return response.getContentAsString(StandardCharsets.UTF_8);
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private MvcTestResult call(Endpoint endpoint, String authorization) {

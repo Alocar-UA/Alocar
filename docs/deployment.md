@@ -96,10 +96,11 @@ ever added to this repository, give this one a dedicated label and use it in `cd
     them. It is only given to demonstration accounts that have no password yet, so changing the
     secret later does not change the password of accounts that already got one. Share it with the
     team outside the repository; it is never written in this repository.
-  - Optional repository variables `FRONTEND_PORT` (default 80) and `BACKEND_PORT` (default 8080),
-    if a port is already taken on the VM.
-  - The `deti-vm` environment (Deployments tab, with the app URL) is created by GitHub on the first
-    run. Only version tags on `main` are deployed because the **check** job verifies them.
+- **Optional repository variables** `FRONTEND_PORT` (default 80) and `BACKEND_PORT` (default 8080),
+  if a port is already taken on the VM.
+- The `deti-vm` environment (Deployments tab, with the app URL) already exists from earlier
+  deployments; create the two secrets above in it. Only version tags on `main` are deployed because
+  the **check** job verifies them.
 - **Actions > General > Fork pull request workflows from outside collaborators**: *Require approval
   for all external contributors*. The repository is public and has a self-hosted runner, so a
   fork must not be able to run its own workflow on the VM without approval.
@@ -118,6 +119,11 @@ token it returns).
 | `tiago.mendes.1@exemplo.pt` | `RESIDENT` | resident Tiago Mendes (Quinta das Acácias) |
 | `rita.faria.2@exemplo.pt` | `RESIDENT` | resident Rita Faria (Quinta das Acácias) |
 | `hugo.pires.3@exemplo.pt` | `RESIDENT` | resident Hugo Pires (Quinta das Acácias) |
+
+These six are the only demonstration accounts (marked `demo` by the migration); no other account
+ever gets `DEMO_PASSWORD`, whatever its email. The migration also gives an account to every other
+resident that already existed before this deployment, but without a password: they cannot log in
+until a password-reset flow exists (the data on the VM is synthetic).
 
 Until the frontend gets its login page (a separate pull request), the web pages that call the API
 receive 401.

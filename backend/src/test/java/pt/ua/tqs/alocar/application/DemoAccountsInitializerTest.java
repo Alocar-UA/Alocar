@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.domain.Account;
 import pt.ua.tqs.alocar.domain.AccountRepository;
 
@@ -31,16 +32,22 @@ class DemoAccountsInitializerTest {
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    /** Only V13 marks demonstration accounts; the application never does. */
+    private static Account seededDemo(Account account) {
+        ReflectionTestUtils.setField(account, "demo", true);
+        return account;
+    }
+
     private DemoAccountsInitializer initializer(String demoPassword) {
         return new DemoAccountsInitializer(accounts, passwordEncoder, new PasswordPolicy(), demoPassword);
     }
 
     @Test
     void demoAccountsWithoutPasswordGetABcryptHashOfTheDemoPassword() {
-        Account manager = Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW);
-        Account franchisee = Account.invitedFranchisee(9L, "franqueado.valedaria@alocar.demo", NOW);
-        Account resident = Account.resident(1L, "tiago.mendes.1@exemplo.pt", null, NOW);
-        when(accounts.findByPasswordHashIsNull()).thenReturn(List.of(manager, franchisee, resident));
+        Account manager = seededDemo(Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW));
+        Account franchisee = seededDemo(Account.invitedFranchisee(9L, "franqueado.valedaria@alocar.demo", NOW));
+        Account resident = seededDemo(Account.resident(1L, "tiago.mendes.1@exemplo.pt", null, NOW));
+        when(accounts.findByDemoTrueAndPasswordHashIsNull()).thenReturn(List.of(manager, franchisee, resident));
 
         initializer(DEMO_PASSWORD).run(null);
 
@@ -52,23 +59,42 @@ class DemoAccountsInitializerTest {
     }
 
     @Test
-    void invitedAccountsOutsideTheDemoDomainNeverGetTheDemoPassword() {
+    void accountsNotMarkedAsDemoNeverGetTheDemoPasswordWhateverTheirEmail() {
+        // Even if the query returned them: invited accounts, in the demo domain or not, and residents
+        // that existed before V13 other than the three seeded ones are not demonstration accounts.
         Account invitedManager = Account.invitedManager(7L, "novo.gestor@exemplo.pt", NOW);
         Account invitedFranchisee = Account.invitedFranchisee(8L, "nova.franqueada@exemplo.pt", NOW);
-        when(accounts.findByPasswordHashIsNull()).thenReturn(List.of(invitedManager, invitedFranchisee));
+        Account invitedInDemoDomain = Account.invitedManager(6L, "x@alocar.demo", NOW);
+        Account otherResident = Account.resident(4L, "outro.residente@exemplo.pt", null, NOW);
+        when(accounts.findByDemoTrueAndPasswordHashIsNull())
+                .thenReturn(List.of(invitedManager, invitedFranchisee, invitedInDemoDomain, otherResident));
 
         initializer(DEMO_PASSWORD).run(null);
 
-        assertThat(invitedManager.getPasswordHash()).isNull();
-        assertThat(invitedFranchisee.getPasswordHash()).isNull();
+        for (Account account : List.of(invitedManager, invitedFranchisee, invitedInDemoDomain, otherResident)) {
+            assertThat(account.getPasswordHash()).isNull();
+        }
         verify(accounts).saveAll(List.of());
+    }
+
+    @Test
+    void theDemoPasswordReplacesAPendingActivationLink() {
+        Account manager = seededDemo(Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW));
+        manager.startActivation("tokenhash", NOW.plusSeconds(3600));
+        when(accounts.findByDemoTrueAndPasswordHashIsNull()).thenReturn(List.of(manager));
+
+        initializer(DEMO_PASSWORD).run(null);
+
+        assertThat(manager.isActive()).isTrue();
+        assertThat(manager.getActivationTokenHash()).isNull();
+        assertThat(manager.getActivationExpiresAt()).isNull();
     }
 
     @Test
     void accountsThatAlreadyHaveAPasswordAreLeftAlone() {
         // the query only returns accounts without a hash; the domain also refuses to overwrite one
-        Account active = Account.resident(1L, "tiago.mendes.1@exemplo.pt", "existing-hash", NOW);
-        when(accounts.findByPasswordHashIsNull()).thenReturn(List.of(active));
+        Account active = seededDemo(Account.resident(1L, "tiago.mendes.1@exemplo.pt", "existing-hash", NOW));
+        when(accounts.findByDemoTrueAndPasswordHashIsNull()).thenReturn(List.of(active));
 
         initializer(DEMO_PASSWORD).run(null);
 

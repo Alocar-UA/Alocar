@@ -1,5 +1,6 @@
 package pt.ua.tqs.alocar.application;
 
+import jakarta.persistence.OptimisticLockException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -7,6 +8,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,10 +36,12 @@ public class AccountService {
     public static final String CITY_TAKEN = "CITY_TAKEN";
     public static final String EMAIL_TAKEN = "EMAIL_TAKEN";
     public static final String ACCOUNT_ALREADY_ACTIVE = "ACCOUNT_ALREADY_ACTIVE";
+    public static final String ACCOUNT_CHANGED = "ACCOUNT_CHANGED";
 
     private static final String CITY_TAKEN_MESSAGE = "Já existe uma franquia nesta cidade";
     private static final String EMAIL_TAKEN_MESSAGE = "Já existe uma conta com este email";
     private static final String ALREADY_ACTIVE_MESSAGE = "A conta já foi ativada";
+    private static final String ACCOUNT_CHANGED_MESSAGE = "A conta foi alterada entretanto; tente de novo";
 
     /** A new franchise and the invitation of its holder (franchisee). */
     public record RegisteredFranchise(Franchise franchise, Invitation invitation) {}
@@ -111,8 +115,9 @@ public class AccountService {
     }
 
     /**
-     * Sets the first password with the activation link. An unknown, used or expired link gives the
-     * same {@link ActivationLinkInvalidException}; a password the policy refuses leaves the link valid.
+     * Sets the first password with the activation link. An unknown, used or expired link, an account
+     * already active, or a concurrent activation of the same account give the same {@link
+     * ActivationLinkInvalidException}; a password the policy refuses leaves the link valid.
      */
     public void activate(String token, String password) {
         Instant now = clock.instant();
@@ -121,8 +126,17 @@ public class AccountService {
                 .filter(a -> a.canActivateAt(now))
                 .orElseThrow(ActivationLinkInvalidException::new);
         passwordPolicy.check(password);
-        account.activate(passwordEncoder.encode(password), now);
-        accounts.save(account);
+        try {
+            account.activate(passwordEncoder.encode(password), now);
+        } catch (IllegalStateException e) {
+            throw new ActivationLinkInvalidException();
+        }
+        try {
+            // Flushed here so a concurrent change of the account (@Version) is caught in this method.
+            accounts.saveAndFlush(account);
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException e) {
+            throw new ActivationLinkInvalidException();
+        }
     }
 
     private Invitation invite(Optional<Account> existing, String email, Supplier<Account> newAccount) {
@@ -145,6 +159,9 @@ public class AccountService {
         account.startActivation(ActivationTokens.hash(token), clock.instant().plus(ACTIVATION_VALIDITY));
         try {
             return new Invitation(accounts.saveAndFlush(account), token);
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException e) {
+            // The account was activated or re-invited by another request since it was read (@Version).
+            throw new BusinessRuleException(ACCOUNT_CHANGED, ACCOUNT_CHANGED_MESSAGE);
         } catch (DataIntegrityViolationException e) {
             // Another account took this email between the check and the insert.
             throw new BusinessRuleException(EMAIL_TAKEN, EMAIL_TAKEN_MESSAGE);

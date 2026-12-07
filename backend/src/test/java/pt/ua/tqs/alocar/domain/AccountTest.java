@@ -80,6 +80,31 @@ class AccountTest {
     }
 
     @Test
+    void demoPasswordConsumesAPendingActivationLink() {
+        Account demo = Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW);
+        demo.startActivation("tokenhash", NOW.plus(Duration.ofHours(24)));
+        demo.applyDemoPassword("demohash");
+        assertThat(demo.getActivationTokenHash()).isNull();
+        assertThat(demo.getActivationExpiresAt()).isNull();
+        assertThat(demo.canActivateAt(NOW)).isFalse();
+    }
+
+    @Test
+    void anActiveAccountIsNotActivatedAgainEvenWithAValidLink() {
+        Account account = Account.resident(1L, "rita.faria@exemplo.pt", "hash", NOW);
+        account.startActivation("t", NOW.plus(Duration.ofHours(24)));
+        assertThatThrownBy(() -> account.activate("h2", NOW)).isInstanceOf(IllegalStateException.class);
+        assertThat(account.getPasswordHash()).isEqualTo("hash");
+    }
+
+    @Test
+    void accountsCreatedByTheApplicationAreNeverDemoAccounts() {
+        assertThat(Account.resident(1L, "r@alocar.demo", "hash", NOW).isDemo()).isFalse();
+        assertThat(Account.invitedManager(5L, "g@alocar.demo", NOW).isDemo()).isFalse();
+        assertThat(Account.invitedFranchisee(6L, "f@alocar.demo", NOW).isDemo()).isFalse();
+    }
+
+    @Test
     void invitedAccountCanChangeItsEmailBeforeActivation() {
         Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
         account.changeInvitedEmail("  Outro.Gestor@Exemplo.PT ");

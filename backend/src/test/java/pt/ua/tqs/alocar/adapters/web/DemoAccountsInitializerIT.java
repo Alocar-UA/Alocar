@@ -35,4 +35,18 @@ class DemoAccountsInitializerIT {
                         "rita.faria.2@exemplo.pt",
                         "hugo.pires.3@exemplo.pt");
     }
+
+    @Test
+    void onlyTheSixDocumentedAccountsAreMarkedAsDemo() {
+        List<String> demo = jdbc.queryForList("SELECT email FROM accounts WHERE demo", String.class);
+
+        assertThat(demo)
+                .containsExactlyInAnyOrder(
+                        "franqueador@alocar.demo",
+                        "franqueado.valedaria@alocar.demo",
+                        "gestor.acacias@alocar.demo",
+                        "tiago.mendes.1@exemplo.pt",
+                        "rita.faria.2@exemplo.pt",
+                        "hugo.pires.3@exemplo.pt");
+    }
 }

@@ -11,8 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import pt.ua.tqs.alocar.TestClockConfiguration;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.application.DemoAccountsInitializer;
 import pt.ua.tqs.alocar.domain.Account;
 import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Role;
@@ -27,6 +29,47 @@ class AccountRepositoryIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private DemoAccountsInitializer demoAccountsInitializer;
+
+    private Long newSubfleet(String name) {
+        return jdbc.queryForObject(
+                "INSERT INTO subfleets (name, join_token, franchise_id) VALUES (?, gen_random_uuid()::text,"
+                        + " (SELECT id FROM franchises WHERE city = 'Vale da Ria')) RETURNING id",
+                Long.class,
+                name);
+    }
+
+    @Test
+    void anInvitedAccountInTheDemoDomainNeverGetsTheDemoPassword() {
+        // The test context sets alocar.demo.password; running the initializer again must not touch it.
+        Long subfleetId = newSubfleet("Residência Domínio Demo");
+        Account invited = accounts.saveAndFlush(Account.invitedManager(subfleetId, "x@alocar.demo", Instant.now()));
+
+        demoAccountsInitializer.run(null);
+
+        Account reloaded = accounts.findById(invited.getId()).orElseThrow();
+        assertThat(reloaded.isDemo()).isFalse();
+        assertThat(reloaded.getPasswordHash()).isNull();
+    }
+
+    @Test
+    void aStaleCopyOfAnAccountIsNotSavedOverANewerOne() {
+        Long subfleetId = newSubfleet("Residência Versão");
+        Long id = accounts.saveAndFlush(Account.invitedManager(subfleetId, "versao@exemplo.pt", Instant.now()))
+                .getId();
+        Account first = accounts.findById(id).orElseThrow();
+        Account stale = accounts.findById(id).orElseThrow();
+
+        first.startActivation("a".repeat(64), Instant.now().plusSeconds(3600));
+        accounts.saveAndFlush(first);
+        stale.startActivation("b".repeat(64), Instant.now().plusSeconds(3600));
+
+        assertThatThrownBy(() -> accounts.saveAndFlush(stale))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        assertThat(accounts.findById(id).orElseThrow().getActivationTokenHash()).isEqualTo("a".repeat(64));
+    }
 
     @Test
     void demoAccountsExistWithTheirRoleAndScope() {
