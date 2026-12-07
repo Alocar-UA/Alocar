@@ -27,7 +27,7 @@ test(
 
     const fleet = new FleetPage(page);
     await fleet.inviteManager(subfleetName, managerEmail);
-    await expect(fleet.status).toContainText(`Envie este link a ${managerEmail}`);
+    await expect(fleet.invitationStatus).toContainText(`Envie este link a ${managerEmail}`);
     const link = await fleet.activationLink.inputValue();
 
     await activateAndSignIn(browser, link, managerEmail, async (managerPage) => {

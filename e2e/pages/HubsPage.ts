@@ -8,6 +8,8 @@ export class HubsPage {
   }
 
   hub(name: string) {
-    return this.list.getByRole('listitem').filter({ hasText: name });
+    return this.list
+      .getByRole('listitem')
+      .filter({ has: this.page.getByText(name, { exact: true }) });
   }
 }

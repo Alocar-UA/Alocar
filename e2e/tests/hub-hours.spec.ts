@@ -55,12 +55,15 @@ test(
     await expect(hours.status).toHaveText(`Horário guardado: ${schedule}`);
 
     const residentContext = await browser.newContext();
-    const residentPage = await residentContext.newPage();
-    const login = new LoginPage(residentPage);
-    await login.goto();
-    await login.signIn(DEMO.resident.email, demoPassword());
-    await expect(new HubsPage(residentPage).hub(hubName)).toContainText(schedule);
-    await residentContext.close();
+    try {
+      const residentPage = await residentContext.newPage();
+      const login = new LoginPage(residentPage);
+      await login.goto();
+      await login.signIn(DEMO.resident.email, demoPassword());
+      await expect(new HubsPage(residentPage).hub(hubName)).toContainText(schedule);
+    } finally {
+      await residentContext.close();
+    }
   },
 );
 

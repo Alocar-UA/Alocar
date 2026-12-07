@@ -97,7 +97,7 @@ password `DEMO_PASSWORD` do ambiente.
   subfrota nova para o convite de gestor; não há ecrã de US10). Fica num módulo `e2e/support/api.ts`
   que entra com `POST /api/v1/auth/login` e usa o token.
 - Nenhuma password escrita no código: a dos testes vem de `E2E_DEMO_PASSWORD`; a das contas novas é
-  gerada em cada teste (`e2e-${sufixo}-password-longa`, 15–64 caracteres).
+  gerada em cada teste (`e2e-password-<sufixo>`, 15–64 caracteres).
 
 ## 6. Estrutura
 

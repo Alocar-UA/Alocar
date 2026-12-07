@@ -2,11 +2,14 @@ import type { Locator, Page } from '@playwright/test';
 
 export class FleetPage {
   readonly status: Locator;
+  readonly invitationStatus: Locator;
   readonly transferHistory: Locator;
   readonly activationLink: Locator;
 
   constructor(private readonly page: Page) {
-    this.status = page.getByRole('status');
+    // The activation link also renders a role=status paragraph; keep the two apart.
+    this.status = page.getByRole('status').filter({ hasNotText: 'Envie este link' });
+    this.invitationStatus = page.getByRole('status').filter({ hasText: 'Envie este link' });
     this.activationLink = page.getByLabel('Link de ativação');
     this.transferHistory = page.getByRole('list', { name: 'Histórico de transferências' });
   }
