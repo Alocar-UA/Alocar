@@ -74,7 +74,7 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-90")
     void listHubsReturnsSeededHubsOrderedByName() {
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$[*].name")
@@ -85,7 +85,7 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-90")
     void listHubsShowsOpeningHoursAndFreeScooters() {
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .hasPathSatisfying("$[0].openingTime", v -> assertThat(v).asString().isEqualTo("07:00:00"))
@@ -97,7 +97,7 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-97")
     void seededHubsOpenEveryDay() {
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$[0].openDays")
@@ -116,7 +116,7 @@ class HubControllerIT {
                 .hasPathSatisfying("$.openDays.length()", v -> assertThat(v).asNumber().isEqualTo(5))
                 .hasPathSatisfying("$.availableScooters", v -> assertThat(v).asNumber().isEqualTo(2));
 
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .bodyJson()
                 .extractingPath("$[0].openDays")
                 .asArray()
@@ -239,6 +239,7 @@ class HubControllerIT {
         return mvc.put()
                 .uri("/api/v1/hubs/{id}/opening-hours", hubId)
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, tokens.manager())
                 .content(body)
                 .exchange();
     }

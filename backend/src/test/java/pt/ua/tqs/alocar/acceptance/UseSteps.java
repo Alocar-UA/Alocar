@@ -79,6 +79,7 @@ public class UseSteps {
     private final Map<String, Scooter> scooterByCode = new HashMap<>();
     private final Map<String, Resident> residentByName = new HashMap<>();
     private final Map<String, Account> accountByName = new HashMap<>();
+    private final Map<String, Account> managerByResidence = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
@@ -275,6 +276,23 @@ public class UseSteps {
     /** BR12: the Authorization header of a resident of this scenario, issued at the scenario's clock. */
     String authorizationOf(String resident) {
         return tokens.forAccount(accountByName.get(resident));
+    }
+
+    /** BR12: the Authorization header of the manager of a residence of this scenario (account created on demand). */
+    String managerAuthorizationOf(String residence) {
+        Account manager = managerByResidence.computeIfAbsent(residence, r -> accounts.save(Account.invitedManager(
+                subfleetByName.get(r).getId(), "gestor." + suffix.replace(" #", "") + "." + r.hashCode() + "@exemplo.pt",
+                clock.instant())));
+        return tokens.forAccount(manager);
+    }
+
+    /** The residence a hub of this scenario belongs to. */
+    String residenceOfHub(String hub) {
+        return subfleetByName.entrySet().stream()
+                .filter(e -> e.getValue().getId().equals(hubByName.get(hub).getSubfleet().getId()))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow();
     }
 
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */

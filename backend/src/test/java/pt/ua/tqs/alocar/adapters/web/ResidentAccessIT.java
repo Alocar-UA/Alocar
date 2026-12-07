@@ -154,6 +154,8 @@ class ResidentAccessIT {
     @Test
     @Requirement("SCRUM-361")
     void residentTokenWithoutResidentIdCannotStartAUse() {
+        // Other tests share this database, so compare before and after instead of expecting none.
+        int usesBefore = jdbc.queryForObject("SELECT count(*) FROM uses", Integer.class);
         Instant now = clock.instant();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject("999999")
@@ -166,7 +168,7 @@ class ResidentAccessIT {
                 .getTokenValue();
 
         assertThat(startUse("Bearer " + token)).hasStatus(HttpStatus.FORBIDDEN);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM uses", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM uses", Integer.class)).isEqualTo(usesBefore);
     }
 
     private long useOfTiago() {

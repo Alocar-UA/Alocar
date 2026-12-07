@@ -7,11 +7,15 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
+import pt.ua.tqs.alocar.domain.Resident;
+import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
@@ -22,21 +26,44 @@ public class HubService {
     private final HubRepository hubRepository;
     private final ScooterRepository scooterRepository;
     private final UseRepository useRepository;
+    private final ResidentRepository residentRepository;
     private final Clock clock;
 
     public HubService(
             HubRepository hubRepository,
             ScooterRepository scooterRepository,
             UseRepository useRepository,
+            ResidentRepository residentRepository,
             Clock clock) {
         this.hubRepository = hubRepository;
         this.scooterRepository = scooterRepository;
         this.useRepository = useRepository;
+        this.residentRepository = residentRepository;
         this.clock = clock;
     }
 
-    public List<Hub> listHubs() {
-        return hubRepository.findAllByOrderByNameAsc();
+    /**
+     * BR12: the hubs in the caller's scope: all for the franchisor, the franchise's for a franchisee,
+     * and the residence's for a manager or a resident.
+     */
+    public List<Hub> listHubs(AuthenticatedAccount who) {
+        return switch (who.role()) {
+            case FRANCHISOR -> hubRepository.findAllByOrderByNameAsc();
+            case FRANCHISEE -> who.franchiseId() == null
+                    ? List.of()
+                    : hubRepository.findBySubfleetFranchiseIdOrderByNameAsc(who.franchiseId());
+            case MANAGER -> hubsOfSubfleet(who.subfleetId());
+            case RESIDENT -> hubsOfSubfleet(who.residentId() == null
+                    ? null
+                    : residentRepository.findById(who.residentId())
+                            .map(Resident::getSubfleet)
+                            .map(Subfleet::getId)
+                            .orElse(null));
+        };
+    }
+
+    private List<Hub> hubsOfSubfleet(Long subfleetId) {
+        return subfleetId == null ? List.of() : hubRepository.findBySubfleetIdOrderByNameAsc(subfleetId);
     }
 
     /** US02: how many scooters are free at the hub right now. */

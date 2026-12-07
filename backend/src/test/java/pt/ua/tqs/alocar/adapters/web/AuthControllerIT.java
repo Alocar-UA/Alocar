@@ -150,6 +150,6 @@ class AuthControllerIT {
     @Test
     @Requirement("SCRUM-361")
     void restOfTheApiStaysOpenUntilTheLockdownTask() {
-        assertThat(mvc.get().uri("/api/v1/hubs").exchange()).hasStatusOk();
+        assertThat(mvc.get().uri("/api/v1/franchises").exchange()).hasStatusOk();
     }
 }

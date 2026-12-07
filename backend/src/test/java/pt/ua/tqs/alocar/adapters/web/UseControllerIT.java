@@ -217,13 +217,13 @@ class UseControllerIT {
     @Test
     @Requirement("SCRUM-90")
     void hubListsItsScootersWithStatus() {
-        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", hubA))
+        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", hubA).header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$[*].code")
                 .asArray()
                 .containsExactly("TR-001", "TR-002", "TR-003");
-        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", 999_999).header(HttpHeaders.AUTHORIZATION, asResident(tiago))).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     private MvcTestResult startUse(long residentId, long scooterId, int durationMinutes) {
