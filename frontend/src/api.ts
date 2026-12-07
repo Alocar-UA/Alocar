@@ -39,9 +39,10 @@ interface RequestOptions {
 async function request<T>(url: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const anonymous = options?.anonymous === true;
   const session = anonymous ? null : loadSession();
+  // An Authorization header given by the caller wins over the stored session's token.
   const headers = {
-    ...(init?.headers as Record<string, string> | undefined),
     ...(session && { Authorization: `Bearer ${session.token}` }),
+    ...(init?.headers as Record<string, string> | undefined),
   };
   const response = await fetch(url, { ...init, headers });
   if (!response.ok) {

@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activateAccount, fetchHubs, inviteManager, login, setUnauthorizedHandler } from './api';
+import {
+  activateAccount,
+  fetchHubs,
+  fetchMe,
+  inviteManager,
+  login,
+  setUnauthorizedHandler,
+} from './api';
 import { loadSession, saveSession } from './session';
 
 const fetchMock = vi.fn();
@@ -49,6 +56,13 @@ describe('api client', () => {
     fetchMock.mockResolvedValue(reply(200, []));
     await fetchHubs();
     expect(headersOfCall().Authorization).toBe('Bearer token-123');
+  });
+
+  it('lets the token given to fetchMe win over the stored session', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(200, {}));
+    await fetchMe('token-novo');
+    expect(headersOfCall().Authorization).toBe('Bearer token-novo');
   });
 
   it('sends no Authorization header without a session', async () => {

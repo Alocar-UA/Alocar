@@ -1,46 +1,104 @@
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { HubList } from './HubList';
+import { LoginPage } from './LoginPage';
+import { RequireRole, SessionProvider, useSession } from './SessionContext';
+import type { Role } from './session';
+
+const MENU: Record<Role, { to: string; label: string }[]> = {
+  RESIDENT: [{ to: '/', label: 'Hubs' }],
+  MANAGER: [
+    { to: '/', label: 'Hubs' },
+    { to: '/gestor/horario', label: 'Horário do hub' },
+  ],
+  FRANCHISEE: [
+    { to: '/', label: 'Hubs' },
+    { to: '/gestor/horario', label: 'Horário do hub' },
+    { to: '/franqueado/frota', label: 'Frota' },
+  ],
+  FRANCHISOR: [{ to: '/franqueador/franquias', label: 'Franquias' }],
+};
+
+function Header() {
+  const { session, signOut } = useSession();
+  const navigate = useNavigate();
+  if (session === null) {
+    return null;
+  }
+  const { me } = session;
+  return (
+    <>
+      <p>
+        {me.email} · {me.scopeName}{' '}
+        <button
+          type="button"
+          onClick={() => {
+            signOut();
+            navigate('/entrar');
+          }}
+        >
+          Sair
+        </button>
+      </p>
+      <nav aria-label="Páginas">
+        {MENU[me.role].map(({ to, label }, index) => (
+          <span key={to}>
+            {index > 0 && ' | '}
+            <NavLink to={to}>{label}</NavLink>
+          </span>
+        ))}
+      </nav>
+    </>
+  );
+}
 
 export default function App() {
   return (
-    <main>
-      <h1>Alocar</h1>
-      <p>Veículos partilhados do condomínio</p>
-      <nav aria-label="Páginas">
-        <NavLink to="/">Hubs</NavLink> | <NavLink to="/gestor/horario">Horário do hub</NavLink> |{' '}
-        <NavLink to="/franqueado/frota">Frota</NavLink>
-      </nav>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <>
-              <h2>Hubs</h2>
-              <HubList />
-            </>
-          }
-        />
-        <Route
-          path="/gestor/horario"
-          element={
-            <>
-              <h2>Horário do hub</h2>
-              <HubHoursPage />
-            </>
-          }
-        />
-        <Route
-          path="/franqueado/frota"
-          element={
-            <>
-              <h2>Frota da franquia</h2>
-              <FleetPage />
-            </>
-          }
-        />
-      </Routes>
-    </main>
+    <SessionProvider>
+      <main>
+        <h1>Alocar</h1>
+        <p>Veículos partilhados do condomínio</p>
+        <Header />
+        <Routes>
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route
+            path="/"
+            element={
+              <RequireRole roles={['RESIDENT', 'MANAGER', 'FRANCHISEE']}>
+                <h2>Hubs</h2>
+                <HubList />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/horario"
+            element={
+              <RequireRole roles={['MANAGER', 'FRANCHISEE']}>
+                <h2>Horário do hub</h2>
+                <HubHoursPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/frota"
+            element={
+              <RequireRole roles={['FRANCHISEE']}>
+                <h2>Frota da franquia</h2>
+                <FleetPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueador/franquias"
+            element={
+              <RequireRole roles={['FRANCHISOR']}>
+                <h2>Franquias</h2>
+              </RequireRole>
+            }
+          />
+        </Routes>
+      </main>
+    </SessionProvider>
   );
 }
