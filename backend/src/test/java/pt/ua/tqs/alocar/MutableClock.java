@@ -24,6 +24,10 @@ public class MutableClock extends Clock {
         this.instant = instant.plusSeconds(minutes * 60);
     }
 
+    public void advanceSeconds(long seconds) {
+        this.instant = instant.plusSeconds(seconds);
+    }
+
     @Override
     public ZoneId getZone() {
         return zone;
