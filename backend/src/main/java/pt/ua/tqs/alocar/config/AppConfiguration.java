@@ -6,10 +6,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 import pt.ua.tqs.alocar.domain.Tariff;
 
 @Configuration
-@EnableConfigurationProperties(PricingProperties.class)
+@EnableConfigurationProperties({PricingProperties.class, MaintenanceProperties.class})
 public class AppConfiguration {
 
     /** Hub opening hours are local times in the franchise's time zone. */
@@ -21,5 +22,10 @@ public class AppConfiguration {
     @Bean
     Tariff tariff(PricingProperties pricing) {
         return pricing.toTariff();
+    }
+
+    @Bean
+    MaintenancePolicy maintenancePolicy(MaintenanceProperties maintenance) {
+        return maintenance.toPolicy();
     }
 }

@@ -1,0 +1,23 @@
+package pt.ua.tqs.alocar.domain;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTicket, Long> {
+
+    /** A ticket with its scooter and hub, so they can be shown after the transaction. */
+    @EntityGraph(attributePaths = {"scooter", "scooter.hub"})
+    @Query("SELECT t FROM MaintenanceTicket t WHERE t.id = :id")
+    Optional<MaintenanceTicket> findWithScooterById(Long id);
+
+    /** US13: the open tickets of a franchise, the most urgent first. */
+    @EntityGraph(attributePaths = {"scooter", "scooter.hub"})
+    @Query("""
+            SELECT t FROM MaintenanceTicket t
+            WHERE t.scooter.hub.subfleet.franchise.id = :franchiseId AND t.closedAt IS NULL
+            ORDER BY t.deadline, t.id""")
+    List<MaintenanceTicket> findOpenOfFranchise(Long franchiseId);
+}
