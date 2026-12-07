@@ -40,6 +40,19 @@ services:
       - "127.0.0.1:${MQTT_PORT:-1883}:1883"
     restart: unless-stopped
 
+  # Fleet telemetry simulator (simulator/, imported from o-reis/tqs-telemetry-simulator v1.0.1).
+  # Publishes one reading per scooter every 5 s (BR9) on fleet/alocar/vehicles/{code}/telemetry.
+  # Scenarios: simulator/src/main/resources/scenarios/alocar*.yml (see simulator/README.md).
+  simulator:
+    build: ./simulator
+    environment:
+      SIMULATOR_MQTT_HOST: mqtt
+      SIMULATOR_MQTT_CLIENT_ID: alocar-simulator
+      SIMULATOR_SCENARIO_FILE: ${SIMULATOR_SCENARIO_FILE:-classpath:scenarios/alocar.yml}
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     depends_on:
