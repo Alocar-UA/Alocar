@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-07-login-br12-design.md` §6.3 (frontend) e §6.4 (testes de frontend). O backend está no branch `claude/project-thread-l6up0m` (PR #41).
 
-**Branch:** `claude/project-thread-l6up0m-frontend`, criado a partir de f2dd338 (cabeça do #41). O PR aponta para `main` e só faz merge depois do #41.
+**Branch:** `SCRUM-361-login-frontend`, criado a partir de f2dd338 (cabeça do #41). O PR aponta para `main` e só faz merge depois do #41.
 
 ## Âmbito (vertical slices, decisão do benny a 7 Dez)
 
