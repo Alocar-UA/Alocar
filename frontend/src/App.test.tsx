@@ -7,7 +7,12 @@ import { saveSession, type Role } from './session';
 
 const fetchMock = vi.fn();
 
-function signInAs(role: Role, email = 'conta@alocar.demo', scopeName = 'Aveiro') {
+function signInAs(
+  role: Role,
+  email = 'conta@alocar.demo',
+  scopeName = 'Aveiro',
+  franchiseId: number | null = null,
+) {
   saveSession({
     token: 'token-123',
     expiresAt: new Date(Date.now() + 3600_000).toISOString(),
@@ -17,7 +22,7 @@ function signInAs(role: Role, email = 'conta@alocar.demo', scopeName = 'Aveiro')
       role,
       residentId: null,
       subfleetId: null,
-      franchiseId: null,
+      franchiseId,
       scopeName,
     },
   });
@@ -87,13 +92,22 @@ describe('App', () => {
   });
 
   it('shows the franchisee hubs, hub hours and fleet', async () => {
-    signInAs('FRANCHISEE');
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
     renderAt('/');
 
     expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Frota']);
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
-    expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/hubs');
+  });
+
+  it('says Sem permissão to a franchisee without a franchise', () => {
+    signInAs('FRANCHISEE');
+    renderAt('/franqueado/frota');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows the franchisor only the franchises', () => {

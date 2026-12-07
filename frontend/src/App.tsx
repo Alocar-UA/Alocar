@@ -21,6 +21,15 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   FRANCHISOR: [{ to: '/franqueador/franquias', label: 'Franquias' }],
 };
 
+function FranchiseFleet() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <FleetPage franchiseId={franchiseId} />;
+}
+
 function Header() {
   const { session, signOut } = useSession();
   const navigate = useNavigate();
@@ -87,7 +96,7 @@ export default function App() {
             element={
               <RequireRole roles={['FRANCHISEE']}>
                 <h2>Frota da franquia</h2>
-                <FleetPage />
+                <FranchiseFleet />
               </RequireRole>
             }
           />
