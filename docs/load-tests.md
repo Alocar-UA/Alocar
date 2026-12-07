@@ -69,7 +69,7 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
 
 - O runner `ubuntu-latest` de um repositório público tem 4 CPUs e 16 GB de RAM
   ([GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)),
-  partilhados pelo k6, backend, frontend e PostgreSQL. Os números são indicativos, não os da VM.
+  partilhados pelo k6, pelo backend e pelo PostgreSQL. Os números são indicativos, não os da VM.
 - Não corre contra a VM (`deti-tqs-04`) pelas razões acima.
 - SLO3, SLO4 e SLO6 não são medidos aqui.
 
@@ -88,7 +88,9 @@ Execução local de 7 Dez 2026: contentor de desenvolvimento na cloud (4 vCPU, 1
 12 456 pedidos, 0 erros; 3000 utilizações iniciadas e devolvidas. O perfil `smoke` também passou.
 Teste negativo: com um threshold impossível o k6 sai com código 99.
 
-- Primeiro run do CI (`short`): a preencher com o primeiro run do CI.
+- Primeiro run do CI (`short`, runner `ubuntu-latest`, stack em Docker Compose, 7 Dez 2026,
+  [run 47934333863](https://github.com/Alocar-UA/Alocar/actions/runs/47934333863)): p95 SLO1 26,8 ms
+  (erros 0 %), SLO2 13,1 ms, SLO5 21,3 ms; todos OK.
 - Perfil `full`: só corre depois do merge no `main` (noturno às 03:17 UTC ou «Run workflow»); ainda não foi corrido.
 
 ## Próximos passos
