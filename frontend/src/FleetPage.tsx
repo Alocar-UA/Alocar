@@ -51,11 +51,12 @@ export function FleetPage({ franchiseId }: { franchiseId: number }) {
   useEffect(() => {
     // A stale response (e.g. Strict Mode's second run in development) must not reset the chosen subfleet.
     let ignore = false;
-    Promise.all([fetchSubfleets(franchiseId), reloadHubs(franchiseId)])
-      .then(([loadedSubfleets]) => {
+    Promise.all([fetchSubfleets(franchiseId), fetchFranchiseHubs(franchiseId)])
+      .then(([loadedSubfleets, loadedHubs]) => {
         if (ignore) {
           return;
         }
+        setHubs(loadedHubs);
         setSubfleets(loadedSubfleets);
         setSubfleetId(loadedSubfleets.length > 0 ? loadedSubfleets[0].id : null);
         setLoad({ status: 'loaded' });
@@ -68,7 +69,7 @@ export function FleetPage({ franchiseId }: { franchiseId: number }) {
     return () => {
       ignore = true;
     };
-  }, [franchiseId, reloadHubs]);
+  }, [franchiseId]);
 
   if (load.status === 'loading') {
     return <p>A carregar a frota…</p>;
