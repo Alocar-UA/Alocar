@@ -134,6 +134,7 @@ jobs:
     needs: [backend, frontend]
     env:
       DB_PASSWORD: ci-only-password
+      JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
     steps:
       - uses: actions/checkout@v7
       - name: Start the stack
