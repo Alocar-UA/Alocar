@@ -52,8 +52,11 @@ public class Account {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** One of the documented demonstration accounts seeded by V13; never set by the application. */
-    @Column(nullable = false, updatable = false)
+    /**
+     * One of the documented demonstration accounts seeded by V13; the application never sets it, and
+     * clears it when the account is re-invited to another email.
+     */
+    @Column(nullable = false)
     private boolean demo;
 
     @Version
@@ -97,13 +100,15 @@ public class Account {
 
     /**
      * Sends the invitation of an account not yet activated to another email (re-invitation). An
-     * active account keeps its email.
+     * active account keeps its email. A demonstration account handed to a real person this way stops
+     * being one, so the demo password is never applied to it.
      */
     public void changeInvitedEmail(String email) {
         if (isActive()) {
             throw new IllegalStateException("An active account is not re-invited");
         }
         this.email = email.strip().toLowerCase(Locale.ROOT);
+        this.demo = false;
     }
 
     public boolean canActivateAt(Instant now) {

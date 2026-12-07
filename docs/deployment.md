@@ -93,9 +93,11 @@ ever added to this repository, give this one a dedicated label and use it in `cd
   - `DEMO_PASSWORD` (optional): the password given at startup to the demonstration accounts below.
     It must satisfy the password policy (15 to 64 characters, not a common password), otherwise the
     backend does not start. Without it the demonstration accounts exist but nobody can log in with
-    them. It is only given to demonstration accounts that have no password yet, so changing the
-    secret later does not change the password of accounts that already got one. Share it with the
-    team outside the repository; it is never written in this repository.
+    them. It is only given to demonstration accounts that have no password yet (and no pending
+    activation link), so changing the secret later has no effect on accounts that already got one.
+    To rotate it, clear those hashes (`UPDATE accounts SET password_hash = NULL WHERE demo;` in the
+    database container) and restart the backend. Share it with the team outside the repository; it
+    is never written in this repository.
 - **Optional repository variables** `FRONTEND_PORT` (default 80) and `BACKEND_PORT` (default 8080),
   if a port is already taken on the VM.
 - The `deti-vm` environment (Deployments tab, with the app URL) already exists from earlier
@@ -120,8 +122,9 @@ token it returns).
 | `rita.faria.2@exemplo.pt` | `RESIDENT` | resident Rita Faria (Quinta das Acácias) |
 | `hugo.pires.3@exemplo.pt` | `RESIDENT` | resident Hugo Pires (Quinta das Acácias) |
 
-These six are the only demonstration accounts (marked `demo` by the migration); no other account
-ever gets `DEMO_PASSWORD`, whatever its email. The migration also gives an account to every other
+These six are the only demonstration accounts (marked `demo` by the migration, the residents by
+their seeded email, not their name); no other account ever gets `DEMO_PASSWORD`, whatever its email.
+A demonstration account re-invited to another email stops being one. The migration also gives an account to every other
 resident that already existed before this deployment, but without a password: they cannot log in
 until a password-reset flow exists (the data on the VM is synthetic).
 

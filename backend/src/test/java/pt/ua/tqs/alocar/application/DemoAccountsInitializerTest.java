@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -78,16 +79,20 @@ class DemoAccountsInitializerTest {
     }
 
     @Test
-    void theDemoPasswordReplacesAPendingActivationLink() {
+    @Requirement("SCRUM-361")
+    void aDemoAccountWithAPendingActivationLinkIsLeftAlone() {
+        // Someone was invited to it (or is being re-invited): the link, not the demo password, decides.
         Account manager = seededDemo(Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW));
         manager.startActivation("tokenhash", NOW.plusSeconds(3600));
-        when(accounts.findByDemoTrueAndPasswordHashIsNull()).thenReturn(List.of(manager));
+        Account resident = seededDemo(Account.resident(1L, "tiago.mendes.1@exemplo.pt", null, NOW));
+        when(accounts.findByDemoTrueAndPasswordHashIsNull()).thenReturn(List.of(manager, resident));
 
         initializer(DEMO_PASSWORD).run(null);
 
-        assertThat(manager.isActive()).isTrue();
-        assertThat(manager.getActivationTokenHash()).isNull();
-        assertThat(manager.getActivationExpiresAt()).isNull();
+        assertThat(manager.isActive()).isFalse();
+        assertThat(manager.getActivationTokenHash()).isEqualTo("tokenhash");
+        assertThat(resident.isActive()).isTrue();
+        verify(accounts).saveAll(List.of(resident));
     }
 
     @Test

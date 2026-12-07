@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class AccountTest {
 
@@ -127,5 +129,16 @@ class AccountTest {
         account.startActivation("first", NOW.plus(Duration.ofHours(24)));
         account.startActivation("second", NOW.plus(Duration.ofHours(25)));
         assertThat(account.getActivationTokenHash()).isEqualTo("second");
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount() {
+        Account demo = Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW);
+        ReflectionTestUtils.setField(demo, "demo", true);
+
+        demo.changeInvitedEmail("gestora.real@exemplo.pt");
+
+        assertThat(demo.isDemo()).isFalse();
     }
 }
