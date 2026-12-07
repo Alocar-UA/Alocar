@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
@@ -46,7 +45,7 @@ public class HubService {
      * BR12: the hubs in the caller's scope: all for the franchisor, the franchise's for a franchisee,
      * and the residence's for a manager or a resident.
      */
-    public List<Hub> listHubs(AuthenticatedAccount who) {
+    public List<Hub> listHubs(Caller who) {
         return switch (who.role()) {
             case FRANCHISOR -> hubRepository.findAllByOrderByNameAsc();
             case FRANCHISEE -> who.franchiseId() == null

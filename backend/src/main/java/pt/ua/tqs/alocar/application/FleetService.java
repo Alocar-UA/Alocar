@@ -6,7 +6,6 @@ import java.util.List;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -121,7 +120,7 @@ public class FleetService {
 
     /** BR12: the franchises in the caller's scope, by city: all for the franchisor, their own for a franchisee. */
     @Transactional(readOnly = true)
-    public List<Franchise> franchises(AuthenticatedAccount who) {
+    public List<Franchise> franchises(Caller who) {
         return switch (who.role()) {
             case FRANCHISOR -> franchiseRepository.findAllByOrderByCityAsc();
             case FRANCHISEE -> who.franchiseId() == null

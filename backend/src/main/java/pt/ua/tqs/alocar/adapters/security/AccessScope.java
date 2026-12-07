@@ -5,6 +5,7 @@ import java.util.function.Function;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.tqs.alocar.application.Caller;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
@@ -22,8 +23,12 @@ import pt.ua.tqs.alocar.domain.UseRepository;
  * BR12: decides whether the caller's role and scope (franchise, subfleet or own id) cover a
  * resource. Used from {@code @PreAuthorize("@scope.xxx(authentication, ...)")}.
  *
- * <p>A resource that does not exist is let through when the role may use that kind of resource, so
- * the service answers 404; otherwise it is denied (403), which does not reveal that it exists.
+ * <p>For scopes resolved by looking the resource up (its franchise or subfleet), a resource that does
+ * not exist is let through when the role may use that kind of resource, so the service answers 404;
+ * otherwise it is denied (403), which does not reveal that it exists. Scopes that compare an id
+ * directly with the caller's own (a MANAGER in {@link #subfleet}, a RESIDENT in {@link #resident})
+ * give 403 for an id that does not exist, like for any id that is not theirs; {@link #isResident}
+ * also gives 403 when the token names no resident.
  */
 @Component("scope")
 @Transactional(readOnly = true)
@@ -55,13 +60,13 @@ public class AccessScope {
     }
 
     public boolean isFranchisor(Authentication auth) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && account.role() == Role.FRANCHISOR;
     }
 
     /** FRANCHISEE of that franchise; a franchise that does not exist passes, so the service answers 404. */
     public boolean franchise(Authentication auth, Long franchiseId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && isFranchisee(account) && franchiseId != null
                 && (franchiseId.equals(account.franchiseId()) || !franchises.existsById(franchiseId));
     }
@@ -71,7 +76,7 @@ public class AccessScope {
     }
 
     public boolean subfleet(Authentication auth, Long subfleetId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         if (account == null) {
             return false;
         }
@@ -83,7 +88,7 @@ public class AccessScope {
     }
 
     public boolean manageSubfleet(Authentication auth, Long subfleetId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && franchiseeOwns(account, subfleetId, id -> subfleets.findById(id)
                 .map(Subfleet::getFranchise).map(f -> f.getId()));
     }
@@ -93,7 +98,7 @@ public class AccessScope {
     }
 
     public boolean hub(Authentication auth, Long hubId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         if (account == null) {
             return false;
         }
@@ -104,7 +109,7 @@ public class AccessScope {
     }
 
     public boolean readHub(Authentication auth, Long hubId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         if (account == null) {
             return false;
         }
@@ -120,12 +125,12 @@ public class AccessScope {
     }
 
     public boolean manageHub(Authentication auth, Long hubId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && franchiseeOwnsHub(account, hubId);
     }
 
     public boolean scooter(Authentication auth, Long scooterId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && franchiseeOwns(account, scooterId, id -> scooters.findById(id)
                 .map(Scooter::getHub).map(this::franchiseIdOf));
     }
@@ -140,12 +145,12 @@ public class AccessScope {
 
     /** A RESIDENT token that names its resident; one without the residentId claim acts as nobody. */
     public boolean isResident(Authentication auth) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && account.role() == Role.RESIDENT && account.residentId() != null;
     }
 
     public boolean ownUse(Authentication auth, Long useId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         if (account == null || account.role() != Role.RESIDENT) {
             return false;
         }
@@ -158,13 +163,13 @@ public class AccessScope {
         if (ownUse(auth, useId)) {
             return true;
         }
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         return account != null && franchiseeOwns(account, useId, id -> uses.findById(id)
                 .map(Use::getHub).map(this::franchiseIdOf));
     }
 
     public boolean resident(Authentication auth, Long residentId) {
-        AuthenticatedAccount account = account(auth);
+        Caller account = account(auth);
         if (account == null) {
             return false;
         }
@@ -177,7 +182,7 @@ public class AccessScope {
 
     // --- helpers ---
 
-    private static AuthenticatedAccount account(Authentication auth) {
+    private static Caller account(Authentication auth) {
         if (auth == null || !auth.isAuthenticated()) {
             return null;
         }
@@ -188,7 +193,7 @@ public class AccessScope {
         }
     }
 
-    private static boolean isFranchisee(AuthenticatedAccount account) {
+    private static boolean isFranchisee(Caller account) {
         return account.role() == Role.FRANCHISEE && account.franchiseId() != null;
     }
 
@@ -197,7 +202,7 @@ public class AccessScope {
      * does not exist (the service answers 404).
      */
     private static boolean franchiseeOwns(
-            AuthenticatedAccount account, Long resourceId, Function<Long, Optional<Long>> franchiseOf) {
+            Caller account, Long resourceId, Function<Long, Optional<Long>> franchiseOf) {
         if (!isFranchisee(account)) {
             return false;
         }
@@ -207,7 +212,7 @@ public class AccessScope {
         return franchiseOf.apply(resourceId).map(account.franchiseId()::equals).orElseGet(() -> true);
     }
 
-    private boolean franchiseeOwnsHub(AuthenticatedAccount account, Long hubId) {
+    private boolean franchiseeOwnsHub(Caller account, Long hubId) {
         if (!isFranchisee(account) || hubId == null) {
             return false;
         }
@@ -215,7 +220,7 @@ public class AccessScope {
         return hub.isEmpty() || account.franchiseId().equals(franchiseIdOf(hub.get()));
     }
 
-    private boolean managesHub(AuthenticatedAccount account, Long hubId) {
+    private boolean managesHub(Caller account, Long hubId) {
         if (account.subfleetId() == null || hubId == null) {
             return false;
         }
@@ -223,7 +228,7 @@ public class AccessScope {
         return hub.isEmpty() || account.subfleetId().equals(subfleetIdOf(hub.get()));
     }
 
-    private boolean residentSubfleetMatches(AuthenticatedAccount account, Hub hub) {
+    private boolean residentSubfleetMatches(Caller account, Hub hub) {
         Long subfleetId = subfleetIdOf(hub);
         return account.residentId() != null && subfleetId != null && residents.findById(account.residentId())
                 .map(Resident::getSubfleet).map(Subfleet::getId).map(subfleetId::equals).orElse(false);

@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.InvalidOpeningHoursException;
@@ -53,8 +52,8 @@ class HubServiceTest {
     @Mock
     private ResidentRepository residentRepository;
 
-    private static final AuthenticatedAccount FRANCHISOR =
-            new AuthenticatedAccount(1L, Role.FRANCHISOR, null, null, null);
+    private static final Caller FRANCHISOR =
+            new Caller(1L, Role.FRANCHISOR, null, null, null);
 
     private HubService hubService;
 
@@ -89,9 +88,9 @@ class HubServiceTest {
         when(hubRepository.findBySubfleetIdOrderByNameAsc(5L)).thenReturn(List.of(hub));
         when(hubRepository.findBySubfleetFranchiseIdOrderByNameAsc(7L)).thenReturn(List.of(hub));
 
-        assertThat(hubService.listHubs(new AuthenticatedAccount(2L, Role.MANAGER, null, 5L, null)))
+        assertThat(hubService.listHubs(new Caller(2L, Role.MANAGER, null, 5L, null)))
                 .containsExactly(hub);
-        assertThat(hubService.listHubs(new AuthenticatedAccount(3L, Role.FRANCHISEE, null, null, 7L)))
+        assertThat(hubService.listHubs(new Caller(3L, Role.FRANCHISEE, null, null, 7L)))
                 .containsExactly(hub);
     }
 
@@ -104,17 +103,17 @@ class HubServiceTest {
         Hub hub = new Hub("Hub Bloco A", "A", 8);
         when(hubRepository.findBySubfleetIdOrderByNameAsc(5L)).thenReturn(List.of(hub));
 
-        assertThat(hubService.listHubs(new AuthenticatedAccount(4L, Role.RESIDENT, 9L, null, null)))
+        assertThat(hubService.listHubs(new Caller(4L, Role.RESIDENT, 9L, null, null)))
                 .containsExactly(hub);
     }
 
     @Test
     @Requirement("SCRUM-361")
     void accountWithoutScopeListsNoHubs() {
-        assertThat(hubService.listHubs(new AuthenticatedAccount(2L, Role.MANAGER, null, null, null))).isEmpty();
-        assertThat(hubService.listHubs(new AuthenticatedAccount(3L, Role.FRANCHISEE, null, null, null)))
+        assertThat(hubService.listHubs(new Caller(2L, Role.MANAGER, null, null, null))).isEmpty();
+        assertThat(hubService.listHubs(new Caller(3L, Role.FRANCHISEE, null, null, null)))
                 .isEmpty();
-        assertThat(hubService.listHubs(new AuthenticatedAccount(4L, Role.RESIDENT, null, null, null))).isEmpty();
+        assertThat(hubService.listHubs(new Caller(4L, Role.RESIDENT, null, null, null))).isEmpty();
     }
 
     @Test

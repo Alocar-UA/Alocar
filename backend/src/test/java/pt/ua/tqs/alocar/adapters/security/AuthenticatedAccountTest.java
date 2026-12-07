@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import pt.ua.tqs.alocar.application.Caller;
 import pt.ua.tqs.alocar.domain.Role;
 
 class AuthenticatedAccountTest {
@@ -24,16 +25,16 @@ class AuthenticatedAccountTest {
     void readsTheAccountRoleAndScopeFromTheJwtClaims() {
         Jwt token = jwt().subject("42").claim("role", "MANAGER").claim("subfleetId", 5L).build();
 
-        AuthenticatedAccount who = AuthenticatedAccount.from(new JwtAuthenticationToken(token, List.of()));
+        Caller who = AuthenticatedAccount.from(new JwtAuthenticationToken(token, List.of()));
 
-        assertThat(who).isEqualTo(new AuthenticatedAccount(42L, Role.MANAGER, null, 5L, null));
+        assertThat(who).isEqualTo(new Caller(42L, Role.MANAGER, null, 5L, null));
     }
 
     @Test
     void scopeClaimsMayBeIntegersOrLongs() {
         Jwt token = jwt().subject("7").claim("role", "RESIDENT").claim("residentId", 3).build();
 
-        AuthenticatedAccount who = AuthenticatedAccount.from(new JwtAuthenticationToken(token, List.of()));
+        Caller who = AuthenticatedAccount.from(new JwtAuthenticationToken(token, List.of()));
 
         assertThat(who.residentId()).isEqualTo(3L);
         assertThat(who.role()).isEqualTo(Role.RESIDENT);

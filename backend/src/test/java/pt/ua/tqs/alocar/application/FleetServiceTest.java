@@ -20,7 +20,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -278,18 +277,18 @@ class FleetServiceTest {
         when(franchiseRepository.findAllByOrderByCityAsc()).thenReturn(List.of(portoSereno, valeDaRia));
         when(franchiseRepository.findById(7L)).thenReturn(Optional.of(valeDaRia));
 
-        assertThat(service.franchises(new AuthenticatedAccount(1L, Role.FRANCHISOR, null, null, null)))
+        assertThat(service.franchises(new Caller(1L, Role.FRANCHISOR, null, null, null)))
                 .containsExactly(portoSereno, valeDaRia);
-        assertThat(service.franchises(new AuthenticatedAccount(2L, Role.FRANCHISEE, null, null, 7L)))
+        assertThat(service.franchises(new Caller(2L, Role.FRANCHISEE, null, null, 7L)))
                 .containsExactly(valeDaRia);
     }
 
     @Test
     @Requirement("SCRUM-361")
     void otherRolesOrAFranchiseeWithoutFranchiseListNoFranchises() {
-        assertThat(service.franchises(new AuthenticatedAccount(2L, Role.FRANCHISEE, null, null, null))).isEmpty();
-        assertThat(service.franchises(new AuthenticatedAccount(3L, Role.MANAGER, null, 5L, null))).isEmpty();
-        assertThat(service.franchises(new AuthenticatedAccount(4L, Role.RESIDENT, 9L, null, null))).isEmpty();
+        assertThat(service.franchises(new Caller(2L, Role.FRANCHISEE, null, null, null))).isEmpty();
+        assertThat(service.franchises(new Caller(3L, Role.MANAGER, null, 5L, null))).isEmpty();
+        assertThat(service.franchises(new Caller(4L, Role.RESIDENT, 9L, null, null))).isEmpty();
         verify(franchiseRepository, never()).findAllByOrderByCityAsc();
     }
 
