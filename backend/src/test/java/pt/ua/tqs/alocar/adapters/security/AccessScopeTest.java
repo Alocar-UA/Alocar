@@ -264,6 +264,17 @@ class AccessScopeTest {
 
     @Nested
     class Uses {
+        /** BR12: only a resident token that names its resident starts a use. */
+        @Test
+        void isResidentNeedsTheResidentRoleAndItsId() {
+            assertThat(scope.isResident(resident1)).isTrue();
+            assertThat(scope.isResident(token(Role.RESIDENT, null, null, null))).isFalse();
+            assertThat(scope.isResident(franchiseePorto)).isFalse();
+            assertThat(scope.isResident(managerA)).isFalse();
+            assertThat(scope.isResident(franchisor)).isFalse();
+            assertThat(scope.isResident(null)).isFalse();
+        }
+
         @Test
         void ownUseIsTheResidentsOnly() {
             assertThat(scope.ownUse(resident1, USE_1)).isTrue();

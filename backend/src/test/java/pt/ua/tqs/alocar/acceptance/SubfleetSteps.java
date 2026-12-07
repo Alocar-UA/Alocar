@@ -161,8 +161,8 @@ public class SubfleetSteps {
         return mvc.post()
                 .uri("/api/v1/residents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"joinToken\": \"%s\", \"name\": \"%s\", \"email\": \"%s\"}"
-                        .formatted(joinToken, name, email))
+                .content("{\"joinToken\": \"%s\", \"name\": \"%s\", \"email\": \"%s\", \"password\": \"%s\"}"
+                        .formatted(joinToken, name, email, AccountSteps.PASSWORD))
                 .exchange();
     }
 

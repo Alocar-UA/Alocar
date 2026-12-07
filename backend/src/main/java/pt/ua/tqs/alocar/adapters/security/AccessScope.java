@@ -133,6 +133,12 @@ public class AccessScope {
         return scooter(auth, scooterId) && manageHub(auth, targetHubId);
     }
 
+    /** A RESIDENT token that names its resident; one without the residentId claim acts as nobody. */
+    public boolean isResident(Authentication auth) {
+        AuthenticatedAccount account = account(auth);
+        return account != null && account.role() == Role.RESIDENT && account.residentId() != null;
+    }
+
     public boolean ownUse(Authentication auth, Long useId) {
         AuthenticatedAccount account = account(auth);
         if (account == null || account.role() != Role.RESIDENT) {

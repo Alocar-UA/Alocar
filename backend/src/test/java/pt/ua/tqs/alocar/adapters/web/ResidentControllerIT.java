@@ -22,6 +22,8 @@ import pt.ua.tqs.alocar.TestcontainersConfiguration;
 @Import(TestcontainersConfiguration.class)
 class ResidentControllerIT {
 
+    private static final String PASSWORD = "uma frase longa e secreta para o teste";
+
     @Autowired
     private MockMvcTester mvc;
 
@@ -40,6 +42,7 @@ class ResidentControllerIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM accounts WHERE email LIKE '%@teste.exemplo.pt'");
         jdbc.update("DELETE FROM residents WHERE email LIKE '%@teste.exemplo.pt'");
         jdbc.update("UPDATE subfleets SET join_link_active = TRUE");
     }
@@ -99,11 +102,77 @@ class ResidentControllerIT {
         assertThat(signUp(acaciasJoinToken, " ", "marta@teste.exemplo.pt")).hasStatus(400);
     }
 
+    /** BR12: the resident chooses the password at sign-up; it logs in with it afterwards. */
+    @Test
+    @Requirement({"SCRUM-89", "SCRUM-361"})
+    void residentWhoSignsUpLogsInWithTheirPassword() {
+        assertThat(signUp(acaciasJoinToken, "Marta Lopes", "Marta@teste.exemplo.pt")).hasStatus(201);
+
+        MvcTestResult login = mvc.post()
+                .uri("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"marta@teste.exemplo.pt\", \"password\": \"%s\"}".formatted(PASSWORD))
+                .exchange();
+
+        assertThat(login).hasStatus(200);
+        assertThat(login).bodyJson().extractingPath("$.role").isEqualTo("RESIDENT");
+        assertThat(login).bodyJson().extractingPath("$.residentId").asNumber()
+                .isEqualTo((int) residentId("marta@teste.exemplo.pt"));
+    }
+
+    @Test
+    @Requirement({"SCRUM-89", "SCRUM-361"})
+    void signUpWithoutPasswordIsABadRequest() {
+        MvcTestResult result = mvc.post()
+                .uri("/api/v1/residents")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"joinToken\": \"%s\", \"name\": \"Marta Lopes\", \"email\": \"marta@teste.exemplo.pt\"}"
+                        .formatted(acaciasJoinToken))
+                .exchange();
+
+        assertThat(result).hasStatus(400);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM residents WHERE email = 'marta@teste.exemplo.pt'", Integer.class))
+                .isZero();
+    }
+
+    /** BR12: 14 characters is one short of the minimum; the policy says why. */
+    @Test
+    @Requirement({"SCRUM-89", "SCRUM-361"})
+    void passwordShorterThanThePolicyIsABadRequestWithItsMessage() {
+        MvcTestResult result = signUp(acaciasJoinToken, "Marta Lopes", "marta@teste.exemplo.pt", "catorze-letras");
+
+        assertThat(result).hasStatus(400);
+        assertThat(result).bodyJson().extractingPath("$.detail")
+                .isEqualTo("A password tem de ter pelo menos 15 caracteres");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM residents WHERE email = 'marta@teste.exemplo.pt'", Integer.class))
+                .isZero();
+    }
+
+    /** BR12: an email already used by another account (here the demo manager) is refused. */
+    @Test
+    @Requirement({"SCRUM-89", "SCRUM-361"})
+    void emailOfAnotherAccountIsTaken() {
+        MvcTestResult result = signUp(acaciasJoinToken, "Marta Lopes", "gestor.acacias@alocar.demo");
+
+        assertThat(result).hasStatus(409);
+        assertThat(result).bodyJson().extractingPath("$.rule").isEqualTo("EMAIL_TAKEN");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM residents WHERE email = 'gestor.acacias@alocar.demo'", Integer.class))
+                .isZero();
+    }
+
     private MvcTestResult signUp(String joinToken, String name, String email) {
+        return signUp(joinToken, name, email, PASSWORD);
+    }
+
+    private MvcTestResult signUp(String joinToken, String name, String email, String password) {
         return mvc.post()
                 .uri("/api/v1/residents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"joinToken\": \"%s\", \"name\": \"%s\", \"email\": \"%s\"}".formatted(joinToken, name, email))
+                .content("{\"joinToken\": \"%s\", \"name\": \"%s\", \"email\": \"%s\", \"password\": \"%s\"}"
+                        .formatted(joinToken, name, email, password))
                 .exchange();
     }
 

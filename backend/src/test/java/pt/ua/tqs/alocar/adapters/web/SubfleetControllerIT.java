@@ -75,6 +75,7 @@ class SubfleetControllerIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM accounts WHERE email LIKE '%@us10.teste.exemplo.pt'");
         jdbc.update("DELETE FROM residents WHERE email LIKE '%@us10.teste.exemplo.pt'");
         jdbc.update("DELETE FROM subfleets WHERE name LIKE ?", TEST_NAME + "%");
         jdbc.update("DELETE FROM franchises WHERE city = ?", OTHER_CITY);
@@ -302,7 +303,8 @@ class SubfleetControllerIT {
         return mvc.post()
                 .uri("/api/v1/residents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"joinToken\": \"%s\", \"name\": \"Marta Lopes\", \"email\": \"%s@us10.teste.exemplo.pt\"}"
+                .content(("{\"joinToken\": \"%s\", \"name\": \"Marta Lopes\", \"email\": \"%s@us10.teste.exemplo.pt\","
+                                + " \"password\": \"uma frase longa e secreta para o teste\"}")
                         .formatted(joinToken, who))
                 .exchange();
     }

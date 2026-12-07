@@ -17,10 +17,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
+import pt.ua.tqs.alocar.TestTokens;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
@@ -36,7 +40,7 @@ import pt.ua.tqs.alocar.domain.SubfleetRepository;
 /**
  * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments) and US14 (tariff). Each scenario creates its own residence, hub, scooters
  * and residents (names get a unique suffix in the database), so scenarios do not depend on each other.
- * Requests go through the REST API.
+ * Requests go through the REST API; each resident has a login account (BR12) and calls with its own token.
  */
 public class UseSteps {
 
@@ -63,11 +67,18 @@ public class UseSteps {
     @Autowired
     private ResidentRepository residents;
 
+    @Autowired
+    private AccountRepository accounts;
+
+    @Autowired
+    private TestTokens tokens;
+
     private final String suffix = " #" + SCENARIO.incrementAndGet();
     private final Map<String, Subfleet> subfleetByName = new HashMap<>();
     private final Map<String, Hub> hubByName = new HashMap<>();
     private final Map<String, Scooter> scooterByCode = new HashMap<>();
     private final Map<String, Resident> residentByName = new HashMap<>();
+    private final Map<String, Account> accountByName = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
@@ -86,7 +97,11 @@ public class UseSteps {
 
     @Dado("o residente {string} da residência {string}")
     public void resident(String name, String residence) {
-        residentByName.put(name, residents.save(new Resident(name, emailOf(name), subfleetByName.get(residence))));
+        Resident resident = residents.save(new Resident(name, emailOf(name), subfleetByName.get(residence)));
+        residentByName.put(name, resident);
+        // BR12: the account that signs the resident's requests; created directly, as sign-up is US01.
+        accountByName.put(
+                name, accounts.save(Account.resident(resident.getId(), resident.getEmail(), null, clock.instant())));
     }
 
     @Dado("que são {hora} de segunda-feira")
@@ -105,9 +120,10 @@ public class UseSteps {
     public void residentPicksUp(String resident, String code, int minutes) {
         lastResult = mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": %d}"
-                        .formatted(residentByName.get(resident).getId(), scooterByCode.get(code).getId(), minutes))
+                .content("{\"scooterId\": %d, \"durationMinutes\": %d}"
+                        .formatted(scooterByCode.get(code).getId(), minutes))
                 .exchange();
         if (lastResult.getResponse().getStatus() == 201) {
             activeUseByResident.put(resident, jsonNumber("$.id").longValue());
@@ -119,6 +135,7 @@ public class UseSteps {
         timeIs(time);
         lastResult = mvc.post()
                 .uri("/api/v1/uses/{id}/return", activeUseByResident.get(resident))
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": %d}".formatted(hubByName.get(hub).getId()))
                 .exchange();
@@ -200,6 +217,7 @@ public class UseSteps {
     public void residentListsUses(String resident) {
         lastResult = mvc.get()
                 .uri("/api/v1/residents/{id}/uses", residentByName.get(resident).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .exchange();
     }
 
@@ -207,6 +225,7 @@ public class UseSteps {
     public void residentListsPayments(String resident) {
         lastResult = mvc.get()
                 .uri("/api/v1/residents/{id}/payments", residentByName.get(resident).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .exchange();
     }
 
@@ -251,6 +270,11 @@ public class UseSteps {
     /** Lets other steps of the same scenario reach the use a resident started here. */
     Long activeUseOf(String resident) {
         return activeUseByResident.get(resident);
+    }
+
+    /** BR12: the Authorization header of a resident of this scenario, issued at the scenario's clock. */
+    String authorizationOf(String resident) {
+        return tokens.forAccount(accountByName.get(resident));
     }
 
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */

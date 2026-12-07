@@ -13,6 +13,7 @@ import java.time.LocalTime;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -85,7 +86,10 @@ public class HubHoursSteps {
     }
 
     private boolean closingWarningOf(String resident) {
-        MvcTestResult use = mvc.get().uri("/api/v1/uses/{id}", uses.activeUseOf(resident)).exchange();
+        MvcTestResult use = mvc.get()
+                .uri("/api/v1/uses/{id}", uses.activeUseOf(resident))
+                .header(HttpHeaders.AUTHORIZATION, uses.authorizationOf(resident))
+                .exchange();
         assertThat(use).hasStatus(200);
         try {
             return JsonPath.read(use.getResponse().getContentAsString(), "$.hubClosesBeforeExpectedEnd");
