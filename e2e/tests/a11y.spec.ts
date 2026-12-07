@@ -1,0 +1,63 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { AppShell } from '../pages/AppShell';
+import { FranchisesPage } from '../pages/FranchisesPage';
+import { HubsPage } from '../pages/HubsPage';
+import { LoginPage } from '../pages/LoginPage';
+import { DEMO } from '../support/accounts';
+import { demoPassword } from '../support/env';
+import { story } from '../support/story';
+
+async function violationsOf(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  return results.violations;
+}
+
+async function signIn(page: Page, email: string) {
+  const login = new LoginPage(page);
+  await login.goto();
+  await login.signIn(email, demoPassword());
+}
+
+test('the sign-in page has no axe violations', story('SCRUM-359'), async ({ page }) => {
+  await new LoginPage(page).goto();
+  await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the hub list has no axe violations', story('SCRUM-359'), async ({ page }) => {
+  await signIn(page, DEMO.resident.email);
+  await expect(new AppShell(page).heading('Hubs')).toBeVisible();
+  await expect(new HubsPage(page).list).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the opening hours form has no axe violations', story('SCRUM-359'), async ({ page }) => {
+  await signIn(page, DEMO.manager.email);
+  await page
+    .getByRole('navigation', { name: 'Páginas' })
+    .getByRole('link', { name: 'Horário do hub' })
+    .click();
+  await expect(new AppShell(page).heading('Horário do hub')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar horário' })).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the fleet page has no axe violations', story('SCRUM-359'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  await expect(page).toHaveURL(/\/franqueado\/frota$/);
+  await expect(new AppShell(page).heading('Frota da franquia')).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the franchises page has no axe violations', story('SCRUM-359'), async ({ page }) => {
+  await signIn(page, DEMO.franchisor.email);
+  await expect(new AppShell(page).heading('Franquias')).toBeVisible();
+  await expect(new FranchisesPage(page).list).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
