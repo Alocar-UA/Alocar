@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Optional;
@@ -20,10 +21,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
-import pt.ua.tqs.alocar.application.port.MaintenanceTicket;
-import pt.ua.tqs.alocar.application.port.MaintenanceTickets;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.MaintenancePolicy;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -45,8 +47,9 @@ class FaultServiceTest {
     @Mock
     private ScooterRepository scooterRepository;
 
+    // US13 (SCRUM-101): the ticket is now an entity in the database, saved through its repository.
     @Mock
-    private MaintenanceTickets tickets;
+    private MaintenanceTicketRepository tickets;
 
     private FaultService service;
     private Franchise valeDaRia;
@@ -60,7 +63,11 @@ class FaultServiceTest {
         Resident tiago = withId(new Resident("Tiago Mendes", "tiago.mendes@exemplo.pt", acacias), TIAGO);
         scooter = withId(new Scooter("TR-001", hubA, ScooterStatus.AVAILABLE), TR_001);
         service = new FaultService(
-                residentRepository, scooterRepository, tickets, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
+                residentRepository,
+                scooterRepository,
+                tickets,
+                new MaintenancePolicy(Duration.ofHours(48)),
+                Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         lenient().when(residentRepository.findById(TIAGO)).thenReturn(Optional.of(tiago));
         lenient().when(scooterRepository.findById(TR_001)).thenReturn(Optional.of(scooter));
     }
@@ -68,15 +75,27 @@ class FaultServiceTest {
     @Test
     @Requirement("SCRUM-95")
     void reportPutsTheScooterInMaintenanceAndOpensATicket() {
-        MaintenanceTicket opened = new MaintenanceTicket(7L, TR_001, "Travão traseiro não trava", NOW);
-        when(tickets.open(scooter, "Travão traseiro não trava", NOW)).thenReturn(opened);
+        when(tickets.save(any(MaintenanceTicket.class))).thenAnswer(call -> call.getArgument(0));
 
         MaintenanceTicket ticket = service.report(TIAGO, TR_001, "  Travão traseiro não trava  ");
 
-        assertThat(ticket).isEqualTo(opened);
+        assertThat(ticket.getScooter()).isSameAs(scooter);
+        assertThat(ticket.getDescription()).isEqualTo("Travão traseiro não trava");
+        assertThat(ticket.getOpenedAt()).isEqualTo(NOW);
+        assertThat(ticket.isOpen()).isTrue();
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
         verify(scooterRepository).saveAndFlush(scooter);
-        verify(tickets).open(scooter, "Travão traseiro não trava", NOW);
+        verify(tickets).save(ticket);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void ticketOpenedByAReportHasTheDeadlineOfThePolicy() {
+        when(tickets.save(any(MaintenanceTicket.class))).thenAnswer(call -> call.getArgument(0));
+
+        MaintenanceTicket ticket = service.report(TIAGO, TR_001, "Pneu furado");
+
+        assertThat(ticket.getDeadline()).isEqualTo(NOW.plus(Duration.ofHours(48)));
     }
 
     @Test

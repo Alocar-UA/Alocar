@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,11 +18,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
 import pt.ua.tqs.alocar.application.FaultService;
 import pt.ua.tqs.alocar.application.NotFoundException;
-import pt.ua.tqs.alocar.application.port.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.MaintenancePolicy;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.Scooter;
+import pt.ua.tqs.alocar.domain.ScooterStatus;
 
 /** US07: the HTTP contract of a fault report, with the service mocked (no database needed). */
 @WebMvcTest(FaultController.class)
@@ -39,7 +45,7 @@ class FaultControllerTest {
     @Requirement("SCRUM-95")
     void reportAnswers201WithTheTicketAndNoLocation() {
         when(faultService.report(100L, 2L, "Pneu furado"))
-                .thenReturn(new MaintenanceTicket(7L, 2L, "Pneu furado", NOW));
+                .thenReturn(ticket(7L, 2L, "Pneu furado"));
 
         assertThat(report(2L, "{\"residentId\": 100, \"description\": \"  Pneu furado  \"}"))
                 .hasStatus(HttpStatus.CREATED)
@@ -56,7 +62,7 @@ class FaultControllerTest {
     @Requirement("SCRUM-95")
     void descriptionMustHaveTextAndAtMost500Characters() {
         when(faultService.report(anyLong(), anyLong(), anyString()))
-                .thenReturn(new MaintenanceTicket(7L, 2L, "a".repeat(500), NOW));
+                .thenReturn(ticket(7L, 2L, "a".repeat(500)));
 
         assertThat(report(2L, body("a".repeat(501)))).as("501 characters").hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(report(2L, body("   "))).as("only spaces").hasStatus(HttpStatus.BAD_REQUEST);
@@ -103,5 +109,15 @@ class FaultControllerTest {
 
     private static String body(String description) {
         return "{\"residentId\": 100, \"description\": \"%s\"}".formatted(description);
+    }
+
+    /** US13 (SCRUM-101): the ticket is the database entity now, opened as a fault report opens it. */
+    private static MaintenanceTicket ticket(long id, long scooterId, String description) {
+        Scooter scooter = new Scooter("TR-002", new Hub("Hub Bloco A", "A", 8), ScooterStatus.MAINTENANCE);
+        ReflectionTestUtils.setField(scooter, "id", scooterId);
+        MaintenanceTicket ticket =
+                MaintenanceTicket.open(scooter, description, NOW, new MaintenancePolicy(Duration.ofHours(48)));
+        ReflectionTestUtils.setField(ticket, "id", id);
+        return ticket;
     }
 }
