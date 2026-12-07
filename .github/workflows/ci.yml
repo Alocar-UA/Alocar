@@ -195,6 +195,10 @@ jobs:
           done
           docker compose logs backend
           exit 1
+      - name: The simulator publishes telemetry on the broker
+        run: >
+          docker compose exec -T mqtt mosquitto_sub -C 1 -W 60 -v -t 'fleet/alocar/vehicles/+/telemetry'
+          || { docker compose logs simulator; exit 1; }
       - name: Stop the stack
         if: always()
         run: docker compose down -v
