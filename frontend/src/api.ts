@@ -1,3 +1,5 @@
+import { clearSession, loadSession, type Me, type Role } from './session';
+
 export type DayOfWeek =
   'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
@@ -21,11 +23,40 @@ export interface OpeningHours {
   closingTime: string | null;
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+
+/** Registers what to do when an authenticated request finds the session no longer valid. */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+interface RequestOptions {
+  /** Login and activation: no Bearer token, and every error carries the server's detail. */
+  anonymous?: boolean;
+}
+
 /** Sends a request and returns the JSON body; errors carry the server's problem detail when it has one. */
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+async function request<T>(url: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
+  const anonymous = options?.anonymous === true;
+  const session = anonymous ? null : loadSession();
+  const headers = {
+    ...(init?.headers as Record<string, string> | undefined),
+    ...(session && { Authorization: `Bearer ${session.token}` }),
+  };
+  const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
+    if (!anonymous && response.status === 401) {
+      clearSession();
+      unauthorizedHandler?.();
+      throw new Error('Sessão terminada');
+    }
+    if (!anonymous && response.status === 403) {
+      throw new Error('Sem permissão');
+    }
     throw new Error(await problemDetail(response));
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return response.json();
 }
@@ -142,4 +173,60 @@ export function transferScooter(scooterId: number, hubId: number): Promise<Scoot
 
 export function fetchTransfers(scooterId: number): Promise<ScooterTransfer[]> {
   return request<ScooterTransfer[]>(`/api/v1/scooters/${scooterId}/transfers`);
+}
+
+export interface RegisteredFranchise {
+  franchiseId: number;
+  city: string;
+  holderEmail: string;
+  activationToken: string;
+  activationExpiresAt: string;
+}
+
+export interface Invitation {
+  accountId: number;
+  email: string;
+  role: Role;
+  activationToken: string;
+  activationExpiresAt: string;
+}
+
+export function login(
+  email: string,
+  password: string,
+): Promise<{ token: string; expiresAt: string }> {
+  return request(
+    '/api/v1/auth/login',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ email, password }) },
+    { anonymous: true },
+  );
+}
+
+/** Takes the token explicitly: it is not stored until the sign-in completes. */
+export function fetchMe(token: string): Promise<Me> {
+  return request<Me>('/api/v1/me', { headers: { Authorization: `Bearer ${token}` } });
+}
+
+export function activateAccount(token: string, password: string): Promise<void> {
+  return request<void>(
+    '/api/v1/activations',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ token, password }) },
+    { anonymous: true },
+  );
+}
+
+export function registerFranchise(city: string, holderEmail: string): Promise<RegisteredFranchise> {
+  return request<RegisteredFranchise>('/api/v1/franchises', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ city, holderEmail }),
+  });
+}
+
+export function inviteManager(subfleetId: number, email: string): Promise<Invitation> {
+  return request<Invitation>(`/api/v1/subfleets/${subfleetId}/manager`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ email }),
+  });
 }
