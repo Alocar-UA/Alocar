@@ -1,0 +1,85 @@
+package pt.ua.tqs.alocar.application;
+
+import java.time.Clock;
+import java.util.List;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
+import pt.ua.tqs.alocar.domain.Scooter;
+import pt.ua.tqs.alocar.domain.ScooterRepository;
+import pt.ua.tqs.alocar.domain.ScooterStatus;
+
+/**
+ * Use case UC9 / US13: the franchisee follows the open maintenance tickets of the franchise and the
+ * technician closes each one after repairing its scooter, which becomes available again (BR11).
+ *
+ * <p>TODO(SCRUM-361, BR12): no access control yet, like the other endpoints before PR #42. Decided
+ * with Pedro: when #42 is in main, the franchisee only sees and closes the tickets of their own
+ * franchise and the franchisor only reads; add the guards and authenticated tests in this PR.
+ */
+@Service
+@Transactional
+public class MaintenanceService {
+
+    public static final String TICKET_CLOSED = "TICKET_CLOSED";
+    public static final String SCOOTER_NOT_IN_MAINTENANCE = "SCOOTER_NOT_IN_MAINTENANCE";
+
+    private final MaintenanceTicketRepository tickets;
+    private final ScooterRepository scooters;
+    private final FranchiseRepository franchises;
+    private final Clock clock;
+
+    public MaintenanceService(
+            MaintenanceTicketRepository tickets,
+            ScooterRepository scooters,
+            FranchiseRepository franchises,
+            Clock clock) {
+        this.tickets = tickets;
+        this.scooters = scooters;
+        this.franchises = franchises;
+        this.clock = clock;
+    }
+
+    /** The open tickets of a franchise, the nearest deadline first. */
+    @Transactional(readOnly = true)
+    public List<MaintenanceTicket> openTickets(Long franchiseId) {
+        if (!franchises.existsById(franchiseId)) {
+            throw new NotFoundException("Franchise " + franchiseId + " not found");
+        }
+        return tickets.findOpenOfFranchise(franchiseId);
+    }
+
+    @Transactional(readOnly = true)
+    public MaintenanceTicket ticket(Long ticketId) {
+        return tickets.findWithScooterById(ticketId)
+                .orElseThrow(() -> new NotFoundException("Maintenance ticket " + ticketId + " not found"));
+    }
+
+    /**
+     * UC9: the technician repaired the scooter, so the ticket is closed and the scooter is available
+     * again. A closed ticket is not closed again, and a scooter still in use is not repaired.
+     */
+    public MaintenanceTicket close(Long ticketId) {
+        MaintenanceTicket ticket = ticket(ticketId);
+        if (!ticket.isOpen()) {
+            throw new BusinessRuleException(TICKET_CLOSED, "O ticket já está fechado");
+        }
+        Scooter scooter = ticket.getScooter();
+        if (scooter.getStatus() != ScooterStatus.MAINTENANCE) {
+            throw new BusinessRuleException(
+                    SCOOTER_NOT_IN_MAINTENANCE, "A trotinete não está em manutenção; o ticket não pode ser fechado");
+        }
+        scooter.repair();
+        ticket.close(clock.instant());
+        try {
+            // The scooter's version catches a second close of the same ticket at the same moment.
+            scooters.saveAndFlush(scooter);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new BusinessRuleException(TICKET_CLOSED, "O ticket já está fechado");
+        }
+        return ticket;
+    }
+}
