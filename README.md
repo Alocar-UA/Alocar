@@ -38,7 +38,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 - Reports ([`docs/`](docs/README.md)):
   - Product Specification: [PDF](docs/reports/Alocar-Product-Specs.pdf) · [DOCX](docs/reports/Alocar-Product-Specs.docx)
   - QA Manual v1: [PDF](docs/reports/Alocar-QA-Manual-v1.pdf) · [DOCX](docs/reports/Alocar-QA-Manual-v1.docx)
-  - Load tests (k6, SLOs): [docs/load-tests.md](docs/load-tests.md)
+  - Load tests (k6, SLOs): [docs/load-tests.md](docs/load-tests.md). With the stack running (`docker compose up -d --build`, `DEMO_PASSWORD` set), run `DEMO_PASSWORD=... load-tests/run.sh short http://localhost:8080`
   - Diagrams: [domain classes](docs/diagrams/class-diagram.png) · [scooter states](docs/diagrams/scooter-state-diagram.png)
 
 ## Repository layout
