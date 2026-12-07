@@ -1,0 +1,55 @@
+import { SLOS } from './slos.js';
+
+const NOT_MEASURED_REASONS = {
+  SLO3: ['Atraso da telemetria', 'p95 < 5 s com 200 trotinetes', 'não medido: precisa do simulador de frota (SCRUM-362)'],
+  SLO4: ['Alerta de roubo', '≤ 15 s', 'não medido: precisa do simulador de frota (SCRUM-362) e da deteção de roubo'],
+  SLO6: ['Disponibilidade do health', '≥ 99 % por semana', 'medido pelo Prometheus (SCRUM-360), não pelo k6'],
+};
+
+const ms = (v) => `${v.toFixed(1)} ms`;
+const metric = (data, name) => data?.metrics?.[name];
+const thresholdsOk = (m) => Object.values(m.thresholds ?? {}).every((t) => t.ok === true);
+
+function evaluateSlo(data, slo) {
+  const dur = metric(data, `http_req_duration{endpoint:${slo.endpoint}}`);
+  const fail = slo.maxErrorRate !== undefined ? metric(data, `http_req_failed{endpoint:${slo.endpoint}}`) : undefined;
+  let target = `p95 < ${slo.p95Ms} ms`;
+  if (slo.maxErrorRate !== undefined) target += `; erros < ${(slo.maxErrorRate * 100).toFixed(0)} %`;
+  const row = { id: slo.id, title: slo.title, target, measured: 'sem dados', ok: false };
+  if (!dur || (slo.maxErrorRate !== undefined && !fail)) return row;
+  const parts = [`p95 = ${ms(dur.values['p(95)'])}`];
+  if (fail) parts.push(`erros = ${(fail.values.rate * 100).toFixed(2)} %`);
+  row.measured = parts.join('; ');
+  row.ok = thresholdsOk(dur) && (!fail || thresholdsOk(fail));
+  return row;
+}
+
+export function evaluate(data) {
+  const measured = Object.fromEntries(SLOS.map((s) => [s.id, evaluateSlo(data, s)]));
+  return ['SLO1', 'SLO2', 'SLO3', 'SLO4', 'SLO5', 'SLO6'].map((id) => {
+    if (measured[id]) return measured[id];
+    const [title, target, measuredText] = NOT_MEASURED_REASONS[id];
+    return { id, title, target, measured: measuredText, ok: null };
+  });
+}
+
+const label = (ok) => (ok === null ? 'Não medido' : ok ? 'OK' : 'Falhou');
+
+export function markdown(data, meta) {
+  const seconds = ((data?.state?.testRunDurationMs ?? 0) / 1000).toFixed(1);
+  const lines = [
+    '# Resultados do teste de carga k6',
+    '',
+    `- Perfil: ${meta.profile}`,
+    `- URL: ${meta.baseUrl}`,
+    `- Data: ${meta.date}`,
+    `- Duração: ${seconds} s`,
+    '',
+    '| SLO | Objetivo | Meta | Medido | Resultado |',
+    '| --- | --- | --- | --- | --- |',
+  ];
+  for (const r of evaluate(data)) {
+    lines.push(`| ${r.id} | ${r.title} | ${r.target} | ${r.measured} | ${label(r.ok)} |`);
+  }
+  return lines.join('\n') + '\n';
+}
