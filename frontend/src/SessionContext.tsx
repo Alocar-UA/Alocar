@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { setUnauthorizedHandler } from './api';
+import { LoginPage } from './LoginPage';
 import { clearSession, loadSession, saveSession, type Role, type Session } from './session';
 
 interface SessionContextValue {
@@ -81,4 +82,16 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
     return <p role="alert">Sem permissão</p>;
   }
   return <>{children}</>;
+}
+
+/** Entrar: a signed-in user goes to the page that asked for login if the role may open it, else home. */
+export function EnterRoute() {
+  const { session } = useSession();
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  if (session === null) {
+    return <LoginPage />;
+  }
+  const { role } = session.me;
+  const target = from && ROUTE_ROLES[from]?.includes(role) ? from : homeFor(role);
+  return <Navigate to={target} replace />;
 }

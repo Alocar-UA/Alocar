@@ -124,4 +124,32 @@ describe('api client', () => {
     expect(JSON.parse(init.body)).toEqual({ email: 'gestor@alocar.demo' });
     expect(headersOfCall().Authorization).toBe('Bearer token-123');
   });
+
+  it('a 401 for an older token does not clear a newer session', async () => {
+    startSession();
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetchMock.mockImplementation(() => {
+      // the user signs in again while the old request is in flight
+      saveSession({
+        ...JSON.parse(sessionStorage.getItem('alocar.session')!),
+        token: 'token-novo',
+      });
+      return Promise.resolve(reply(401, { detail: 'Token inválido' }));
+    });
+    await expect(fetchHubs()).rejects.toThrow('Sessão terminada');
+    expect(loadSession()?.token).toBe('token-novo');
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('a 401 from /me during login is not a session end', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    startSession();
+    fetchMock.mockResolvedValue(reply(401, { detail: 'Token inválido' }));
+    await expect(fetchMe('token-novo')).rejects.toThrow('Token inválido');
+    expect(handler).not.toHaveBeenCalled();
+    expect(loadSession()?.token).toBe('token-123');
+    expect(headersOfCall().Authorization).toBe('Bearer token-novo');
+  });
 });

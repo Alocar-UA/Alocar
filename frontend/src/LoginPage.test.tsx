@@ -2,8 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LoginPage } from './LoginPage';
-import { SessionProvider } from './SessionContext';
+import { EnterRoute, SessionProvider } from './SessionContext';
 import type { Me } from './session';
 
 const fetchMock = vi.fn();
@@ -33,7 +32,7 @@ function renderLogin(state?: object) {
     <SessionProvider>
       <MemoryRouter initialEntries={[{ pathname: '/entrar', state }]}>
         <Routes>
-          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/franqueado/frota" element={<h2>Frota da franquia</h2>} />
           <Route path="/gestor/horario" element={<h2>Horário do hub</h2>} />
           <Route path="/franqueador/franquias" element={<h2>Franquias</h2>} />

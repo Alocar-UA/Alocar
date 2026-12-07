@@ -178,4 +178,75 @@ describe('App', () => {
       screen.getByText('gestor.acacias@alocar.demo · Residência das Acácias'),
     ).toBeInTheDocument();
   });
+
+  describe('login and logout flows', () => {
+    const PASSWORD = 'uma-password-de-teste-longa';
+
+    function meOf(role: Role, email: string, franchiseId: number | null = null) {
+      return {
+        accountId: 2,
+        email,
+        role,
+        residentId: null,
+        subfleetId: null,
+        franchiseId,
+        scopeName: 'Aveiro',
+      };
+    }
+
+    function backend(accounts: Record<string, ReturnType<typeof meOf>>) {
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        const ok = (body: unknown) =>
+          Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+        if (url === '/api/v1/auth/login') {
+          const { email } = JSON.parse(init!.body as string);
+          return ok({
+            token: `token-${email}`,
+            expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          });
+        }
+        if (url === '/api/v1/me') {
+          const auth = (init!.headers as Record<string, string>).Authorization;
+          return ok(accounts[auth.replace('Bearer token-', '')]);
+        }
+        return ok([]);
+      });
+    }
+
+    async function logIn(email: string) {
+      await userEvent.type(screen.getByLabelText('Email'), email);
+      await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
+      await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    }
+
+    it('after login a manager lands on the page that asked for it', async () => {
+      backend({ 'gestor@alocar.demo': meOf('MANAGER', 'gestor@alocar.demo') });
+      renderAt('/gestor/horario');
+
+      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      await logIn('gestor@alocar.demo');
+
+      expect(await screen.findByRole('heading', { name: 'Horário do hub' })).toBeInTheDocument();
+    });
+
+    it('after login a franchisor asked for the fleet lands on Franquias', async () => {
+      backend({ 'dono@alocar.demo': meOf('FRANCHISOR', 'dono@alocar.demo') });
+      renderAt('/franqueado/frota');
+
+      await logIn('dono@alocar.demo');
+
+      expect(await screen.findByRole('heading', { name: 'Franquias' })).toBeInTheDocument();
+    });
+
+    it('Sair does not send the next user to the previous page', async () => {
+      backend({ 'fr@alocar.demo': meOf('FRANCHISEE', 'fr@alocar.demo', 1) });
+      signInAs('MANAGER');
+      renderAt('/gestor/horario');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Sair' }));
+      await logIn('fr@alocar.demo');
+
+      expect(await screen.findByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
+    });
+  });
 });

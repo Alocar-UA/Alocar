@@ -1,11 +1,18 @@
+import { startTransition } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { ActivatePage } from './ActivatePage';
 import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
-import { LoginPage } from './LoginPage';
-import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
+import {
+  EnterRoute,
+  homeFor,
+  RequireRole,
+  ROUTE_ROLES,
+  SessionProvider,
+  useSession,
+} from './SessionContext';
 import type { Role } from './session';
 
 const MENU: Record<Role, { to: string; label: string }[]> = {
@@ -45,8 +52,12 @@ function Header() {
         <button
           type="button"
           onClick={() => {
-            signOut();
-            navigate('/entrar');
+            // Leave first, with no state, so the next user is not sent to this user's page.
+            // One transition, so no page renders signed out at the old location.
+            startTransition(() => {
+              navigate('/entrar', { replace: true, state: {} });
+              signOut();
+            });
           }}
         >
           Sair
@@ -67,11 +78,6 @@ function Header() {
 function HomeRedirect() {
   const { session } = useSession();
   return <Navigate to={session ? homeFor(session.me.role) : '/entrar'} replace />;
-}
-
-function EnterRoute() {
-  const { session } = useSession();
-  return session ? <Navigate to={homeFor(session.me.role)} replace /> : <LoginPage />;
 }
 
 export default function App() {
