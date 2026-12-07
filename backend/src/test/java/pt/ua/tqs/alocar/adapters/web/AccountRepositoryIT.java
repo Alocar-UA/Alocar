@@ -29,19 +29,36 @@ class AccountRepositoryIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void demoAccountsExistWithoutPassword() {
-        List<String> emails = jdbc.queryForList(
-                "SELECT email FROM accounts WHERE password_hash IS NULL", String.class);
-        assertThat(emails)
-                .contains("franqueador@alocar.demo", "franqueado.valedaria@alocar.demo", "gestor.acacias@alocar.demo");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM accounts", Integer.class)).isEqualTo(6);
-        assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM accounts a JOIN residents r ON r.id = a.resident_id"
-                                + " WHERE a.email = r.email AND a.role = 'RESIDENT'",
-                        Integer.class))
-                .isEqualTo(3);
-        assertThat(accounts.findByEmail("franqueador@alocar.demo").orElseThrow().getRole())
-                .isEqualTo(Role.FRANCHISOR);
+    void demoAccountsExistWithTheirRoleAndScope() {
+        // Other ITs add accounts and the test context sets the demo password at startup, so this checks
+        // the six seeded accounts by email; DemoAccountsInitializerIT checks they are seeded without password.
+        Long valeDaRia = jdbc.queryForObject("SELECT id FROM franchises WHERE city = 'Vale da Ria'", Long.class);
+        Long acacias = jdbc.queryForObject(
+                "SELECT id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'", Long.class);
+
+        Account franchisor = accounts.findByEmail("franqueador@alocar.demo").orElseThrow();
+        assertThat(franchisor.getRole()).isEqualTo(Role.FRANCHISOR);
+        assertThat(franchisor.getResidentId()).isNull();
+        assertThat(franchisor.getSubfleetId()).isNull();
+        assertThat(franchisor.getFranchiseId()).isNull();
+
+        Account franchisee = accounts.findByEmail("franqueado.valedaria@alocar.demo").orElseThrow();
+        assertThat(franchisee.getRole()).isEqualTo(Role.FRANCHISEE);
+        assertThat(franchisee.getFranchiseId()).isEqualTo(valeDaRia);
+
+        Account manager = accounts.findByEmail("gestor.acacias@alocar.demo").orElseThrow();
+        assertThat(manager.getRole()).isEqualTo(Role.MANAGER);
+        assertThat(manager.getSubfleetId()).isEqualTo(acacias);
+
+        List<Long> seededResidents = jdbc.queryForList(
+                "SELECT id FROM residents WHERE name IN ('Tiago Mendes', 'Rita Faria', 'Hugo Pires')", Long.class);
+        assertThat(seededResidents).hasSize(3);
+        for (Long residentId : seededResidents) {
+            String email = jdbc.queryForObject("SELECT email FROM residents WHERE id = ?", String.class, residentId);
+            Account resident = accounts.findByEmail(email).orElseThrow();
+            assertThat(resident.getRole()).isEqualTo(Role.RESIDENT);
+            assertThat(resident.getResidentId()).isEqualTo(residentId);
+        }
     }
 
     @Test

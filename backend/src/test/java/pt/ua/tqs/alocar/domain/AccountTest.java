@@ -68,4 +68,14 @@ class AccountTest {
         Account account = Account.invitedManager(5L, "gestor@alocar.demo", NOW);
         assertThatThrownBy(() -> account.activate("h", NOW)).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void demoPasswordIsOnlySetOnAnAccountWithoutOne() {
+        Account demo = Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW);
+        demo.applyDemoPassword("demohash");
+        assertThat(demo.isActive()).isTrue();
+        assertThat(demo.getPasswordHash()).isEqualTo("demohash");
+        assertThatThrownBy(() -> demo.applyDemoPassword("otherhash")).isInstanceOf(IllegalStateException.class);
+        assertThat(demo.getPasswordHash()).isEqualTo("demohash");
+    }
 }

@@ -100,6 +100,14 @@ public class Account {
         this.activationExpiresAt = null;
     }
 
+    /** Gives a demonstration account seeded without password the configured demo password. */
+    public void applyDemoPassword(String passwordHash) {
+        if (isActive()) {
+            throw new IllegalStateException("The account already has a password");
+        }
+        this.passwordHash = passwordHash;
+    }
+
     public boolean isActive() {
         return passwordHash != null;
     }

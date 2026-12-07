@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
+import pt.ua.tqs.alocar.application.InvalidCredentialsException;
 import pt.ua.tqs.alocar.application.InvalidPasswordException;
 import pt.ua.tqs.alocar.application.JoinLinkDisabledException;
 import pt.ua.tqs.alocar.application.NotFoundException;
@@ -34,6 +35,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPasswordException.class)
     ProblemDetail invalidPassword(InvalidPasswordException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** BR12: failed login; the same answer whatever the reason (OWASP). */
+    @ExceptionHandler(InvalidCredentialsException.class)
+    ProblemDetail invalidCredentials(InvalidCredentialsException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
     }
 
     /** A request body that breaks its bean validation constraints; the detail lists their messages. */

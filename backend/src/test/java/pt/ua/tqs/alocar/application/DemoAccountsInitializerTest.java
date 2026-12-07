@@ -1,0 +1,91 @@
+package pt.ua.tqs.alocar.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
+
+/** BR12: the demonstration accounts get alocar.demo.password at startup; no other account does. */
+@ExtendWith(MockitoExtension.class)
+class DemoAccountsInitializerTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
+    private static final String DEMO_PASSWORD = "demo-password-for-tests-only";
+
+    @Mock
+    private AccountRepository accounts;
+
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    private DemoAccountsInitializer initializer(String demoPassword) {
+        return new DemoAccountsInitializer(accounts, passwordEncoder, new PasswordPolicy(), demoPassword);
+    }
+
+    @Test
+    void demoAccountsWithoutPasswordGetABcryptHashOfTheDemoPassword() {
+        Account manager = Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW);
+        Account franchisee = Account.invitedFranchisee(9L, "franqueado.valedaria@alocar.demo", NOW);
+        Account resident = Account.resident(1L, "tiago.mendes.1@exemplo.pt", null, NOW);
+        when(accounts.findByPasswordHashIsNull()).thenReturn(List.of(manager, franchisee, resident));
+
+        initializer(DEMO_PASSWORD).run(null);
+
+        for (Account account : List.of(manager, franchisee, resident)) {
+            assertThat(account.getPasswordHash()).startsWith("$2a$10$");
+            assertThat(passwordEncoder.matches(DEMO_PASSWORD, account.getPasswordHash())).isTrue();
+        }
+        verify(accounts).saveAll(List.of(manager, franchisee, resident));
+    }
+
+    @Test
+    void invitedAccountsOutsideTheDemoDomainNeverGetTheDemoPassword() {
+        Account invitedManager = Account.invitedManager(7L, "novo.gestor@exemplo.pt", NOW);
+        Account invitedFranchisee = Account.invitedFranchisee(8L, "nova.franqueada@exemplo.pt", NOW);
+        when(accounts.findByPasswordHashIsNull()).thenReturn(List.of(invitedManager, invitedFranchisee));
+
+        initializer(DEMO_PASSWORD).run(null);
+
+        assertThat(invitedManager.getPasswordHash()).isNull();
+        assertThat(invitedFranchisee.getPasswordHash()).isNull();
+        verify(accounts).saveAll(List.of());
+    }
+
+    @Test
+    void accountsThatAlreadyHaveAPasswordAreLeftAlone() {
+        // the query only returns accounts without a hash; the domain also refuses to overwrite one
+        Account active = Account.resident(1L, "tiago.mendes.1@exemplo.pt", "existing-hash", NOW);
+        when(accounts.findByPasswordHashIsNull()).thenReturn(List.of(active));
+
+        initializer(DEMO_PASSWORD).run(null);
+
+        assertThat(active.getPasswordHash()).isEqualTo("existing-hash");
+    }
+
+    @Test
+    void withoutTheDemoPasswordNothingChanges() {
+        initializer("").run(null);
+        initializer(null).run(null);
+
+        verifyNoInteractions(accounts);
+    }
+
+    @Test
+    void demoPasswordMustFollowThePasswordPolicy() {
+        assertThatThrownBy(() -> initializer("curta").run(null)).isInstanceOf(InvalidPasswordException.class);
+        verify(accounts, never()).saveAll(any());
+    }
+}
