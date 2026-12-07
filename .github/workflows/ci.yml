@@ -172,10 +172,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Scan backend and frontend dependencies for known vulnerabilities (OSV)
+      - name: Scan backend, frontend and simulator dependencies for known vulnerabilities (OSV)
         run: >
           docker run --rm -v "$PWD":/src:ro ghcr.io/google/osv-scanner:v2.7.0
-          scan source --recursive /src/backend /src/frontend
+          scan source --recursive /src/backend /src/frontend /src/simulator
 
   smoke-test:
     name: smoke-test
