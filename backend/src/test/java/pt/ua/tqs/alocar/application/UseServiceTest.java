@@ -91,10 +91,6 @@ class UseServiceTest {
         lenient().when(scooterRepository.findById(1000L)).thenReturn(Optional.of(scooter));
         lenient().when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(useRepository.save(any(Use.class))).thenAnswer(call -> call.getArgument(0));
-    }
-
-    @BeforeEach
-    void attachLogAppender() {
         logAppender.start();
         useServiceLogger.addAppender(logAppender);
     }
