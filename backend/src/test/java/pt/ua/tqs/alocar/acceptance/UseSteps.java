@@ -34,7 +34,7 @@ import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /**
- * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments) and US14 (tariff). Each scenario creates its own residence, hub, scooters
+ * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments), US07 (fault report) and US14 (tariff). Each scenario creates its own residence, hub, scooters
  * and residents (names get a unique suffix in the database), so scenarios do not depend on each other.
  * Requests go through the REST API.
  */
@@ -122,6 +122,30 @@ public class UseSteps {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": %d}".formatted(hubByName.get(hub).getId()))
                 .exchange();
+    }
+
+    /** US07: the resident describes what is wrong with the scooter. */
+    @Quando("o residente {string} reporta uma avaria na trotinete {string}: {string}")
+    public void residentReportsFault(String resident, String code, String description) {
+        lastResult = mvc.post()
+                .uri("/api/v1/scooters/{id}/faults", scooterByCode.get(code).getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"residentId\": %d, \"description\": \"%s\"}"
+                        .formatted(residentByName.get(resident).getId(), description))
+                .exchange();
+    }
+
+    @Dado("que o residente {string} reportou uma avaria na trotinete {string}")
+    public void residentReportedFault(String resident, String code) {
+        residentReportsFault(resident, code, "Pneu furado");
+        assertThat(lastResult).hasStatus(201);
+    }
+
+    @Então("a avaria fica registada num ticket de manutenção")
+    public void faultRegisteredInATicket() {
+        assertThat(lastResult).hasStatus(201);
+        assertThat(jsonNumber("$.ticketId").longValue()).isPositive();
+        assertThat(this.<String>json("$.scooterStatus")).isEqualTo("MAINTENANCE");
     }
 
     /** US14: the franchisee of the scenario's city sets its rates. */
