@@ -23,7 +23,16 @@ describe('ActivationLink', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copiar' }));
 
     expect(writeText).toHaveBeenCalledWith(LINK);
-    expect(await screen.findByText('Link copiado.')).toBeInTheDocument();
+    const confirmation = await screen.findByText('Link copiado.');
+    expect(screen.getAllByRole('status')).toContain(confirmation);
+  });
+
+  it('URL-encodes the token in the link', () => {
+    render(<ActivationLink email="a@b.pt" token="a+b/c=" expiresAt="2026-12-10T10:00:00Z" />);
+
+    expect(screen.getByLabelText('Link de ativação')).toHaveValue(
+      `${window.location.origin}/ativar?token=a%2Bb%2Fc%3D`,
+    );
   });
 
   it('asks to copy by hand when the clipboard refuses', async () => {

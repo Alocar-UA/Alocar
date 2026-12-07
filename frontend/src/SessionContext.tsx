@@ -62,6 +62,14 @@ export function homeFor(role: Role): string {
   }
 }
 
+/** Which roles may open each protected route; shared by the router and the login redirect. */
+export const ROUTE_ROLES: Record<string, Role[]> = {
+  '/': ['RESIDENT', 'MANAGER', 'FRANCHISEE'],
+  '/gestor/horario': ['MANAGER', 'FRANCHISEE'],
+  '/franqueado/frota': ['FRANCHISEE'],
+  '/franqueador/franquias': ['FRANCHISOR'],
+};
+
 /** Renders the children only for the given roles; visitors go to Entrar. */
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { session } = useSession();

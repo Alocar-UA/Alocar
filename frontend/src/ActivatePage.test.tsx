@@ -83,6 +83,32 @@ describe('ActivatePage', () => {
     expect(screen.getByRole('heading', { name: 'Ativar conta' })).toBeInTheDocument();
   });
 
+  it('removes the token from the address bar but still activates with it', async () => {
+    window.history.replaceState(null, '', '/ativar?token=abc');
+    fetchMock.mockResolvedValue(reply(204));
+    renderAt('/ativar?token=abc');
+
+    expect(window.location.pathname).toBe('/ativar');
+    expect(window.location.search).toBe('');
+    await fill(PASSWORD, PASSWORD);
+
+    await screen.findByText('Conta ativada. Já pode entrar.');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      token: 'abc',
+      password: PASSWORD,
+    });
+  });
+
+  it('asks the password managers for a new password in both fields', () => {
+    renderAt('/ativar?token=abc');
+
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText('Confirmar password')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+  });
+
   it('without a token shows the invalid-link message and no form', () => {
     renderAt('/ativar');
 

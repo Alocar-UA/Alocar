@@ -9,7 +9,7 @@ interface Props {
 /** BR12: the activation link the inviter hands over, with a copy button where the browser allows it. */
 export function ActivationLink({ email, token, expiresAt }: Props) {
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
-  const link = `${window.location.origin}/ativar?token=${token}`;
+  const link = `${window.location.origin}/ativar?token=${encodeURIComponent(token)}`;
 
   async function copyLink() {
     try {
@@ -32,7 +32,7 @@ export function ActivationLink({ email, token, expiresAt }: Props) {
           Copiar
         </button>
       )}
-      {copy === 'done' && <span> Link copiado.</span>}
+      {copy === 'done' && <span role="status"> Link copiado.</span>}
       {copy === 'failed' && <p role="alert">Não foi possível copiar; copie o link à mão.</p>}
     </>
   );

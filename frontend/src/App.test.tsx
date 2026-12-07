@@ -126,6 +126,26 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('sends unknown paths to the role home, or to Entrar without a session', async () => {
+    renderAt('/nao-existe');
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+  });
+
+  it('sends unknown paths of a signed-in franchisor to Franquias', () => {
+    signInAs('FRANCHISOR');
+    renderAt('/nao-existe');
+
+    expect(screen.getByRole('heading', { name: 'Franquias' })).toBeInTheDocument();
+  });
+
+  it('sends a signed-in user away from Entrar to the role home', () => {
+    signInAs('MANAGER');
+    renderAt('/entrar');
+
+    expect(screen.queryByRole('heading', { name: 'Entrar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
+  });
+
   it('Sair clears the session and shows Entrar', async () => {
     signInAs('RESIDENT');
     renderAt('/');

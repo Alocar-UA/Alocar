@@ -1,11 +1,11 @@
-import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { ActivatePage } from './ActivatePage';
 import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { LoginPage } from './LoginPage';
-import { RequireRole, SessionProvider, useSession } from './SessionContext';
+import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
 const MENU: Record<Role, { to: string; label: string }[]> = {
@@ -64,6 +64,16 @@ function Header() {
   );
 }
 
+function HomeRedirect() {
+  const { session } = useSession();
+  return <Navigate to={session ? homeFor(session.me.role) : '/entrar'} replace />;
+}
+
+function EnterRoute() {
+  const { session } = useSession();
+  return session ? <Navigate to={homeFor(session.me.role)} replace /> : <LoginPage />;
+}
+
 export default function App() {
   return (
     <SessionProvider>
@@ -72,12 +82,12 @@ export default function App() {
         <p>Veículos partilhados do condomínio</p>
         <Header />
         <Routes>
-          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/ativar" element={<ActivatePage />} />
           <Route
             path="/"
             element={
-              <RequireRole roles={['RESIDENT', 'MANAGER', 'FRANCHISEE']}>
+              <RequireRole roles={ROUTE_ROLES['/']}>
                 <h2>Hubs</h2>
                 <HubList />
               </RequireRole>
@@ -86,7 +96,7 @@ export default function App() {
           <Route
             path="/gestor/horario"
             element={
-              <RequireRole roles={['MANAGER', 'FRANCHISEE']}>
+              <RequireRole roles={ROUTE_ROLES['/gestor/horario']}>
                 <h2>Horário do hub</h2>
                 <HubHoursPage />
               </RequireRole>
@@ -95,7 +105,7 @@ export default function App() {
           <Route
             path="/franqueado/frota"
             element={
-              <RequireRole roles={['FRANCHISEE']}>
+              <RequireRole roles={ROUTE_ROLES['/franqueado/frota']}>
                 <h2>Frota da franquia</h2>
                 <FranchiseFleet />
               </RequireRole>
@@ -104,12 +114,13 @@ export default function App() {
           <Route
             path="/franqueador/franquias"
             element={
-              <RequireRole roles={['FRANCHISOR']}>
+              <RequireRole roles={ROUTE_ROLES['/franqueador/franquias']}>
                 <h2>Franquias</h2>
                 <FranchisesPage />
               </RequireRole>
             }
           />
+          <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </main>
     </SessionProvider>

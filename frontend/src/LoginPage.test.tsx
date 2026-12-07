@@ -36,6 +36,7 @@ function renderLogin(state?: object) {
           <Route path="/entrar" element={<LoginPage />} />
           <Route path="/franqueado/frota" element={<h2>Frota da franquia</h2>} />
           <Route path="/gestor/horario" element={<h2>Horário do hub</h2>} />
+          <Route path="/franqueador/franquias" element={<h2>Franquias</h2>} />
           <Route path="/" element={<h2>Hubs</h2>} />
         </Routes>
       </MemoryRouter>
@@ -106,6 +107,47 @@ describe('LoginPage', () => {
     await fillAndSubmit();
 
     expect(await screen.findByRole('heading', { name: 'Horário do hub' })).toBeInTheDocument();
+  });
+
+  it('ignores a requested page the new role may not open', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply(200, {
+          token: 'token-123',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        }),
+      )
+      .mockResolvedValueOnce(reply(200, me('FRANCHISOR')));
+    renderLogin({ from: '/franqueado/frota' });
+
+    await fillAndSubmit();
+
+    expect(await screen.findByRole('heading', { name: 'Franquias' })).toBeInTheDocument();
+    expect(screen.queryByText('Sem permissão')).not.toBeInTheDocument();
+  });
+
+  it('shows the error and saves no session when /me fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply(200, {
+          token: 'token-123',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        }),
+      )
+      .mockResolvedValueOnce(reply(500, { detail: 'Erro interno' }));
+    renderLogin();
+
+    await fillAndSubmit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno');
+    expect(sessionStorage.length).toBe(0);
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+  });
+
+  it('uses the right autocomplete hints', () => {
+    renderLogin();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('autocomplete', 'username');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
   });
 
   it('tells the user the account was activated', () => {

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchMe, login } from './api';
-import { homeFor, useSession } from './SessionContext';
+import { homeFor, ROUTE_ROLES, useSession } from './SessionContext';
 
 interface LoginState {
   from?: string;
@@ -25,7 +25,9 @@ export function LoginPage() {
       const { token, expiresAt } = await login(email, password);
       const me = await fetchMe(token);
       signIn({ token, expiresAt, me });
-      navigate(state.from ?? homeFor(me.role), { replace: true });
+      const { from } = state;
+      const target = from && ROUTE_ROLES[from]?.includes(me.role) ? from : homeFor(me.role);
+      navigate(target, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível entrar');
       setBusy(false);
@@ -39,12 +41,19 @@ export function LoginPage() {
       <form onSubmit={submit}>
         <label>
           Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </label>
         <label>
           Password
           <input
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

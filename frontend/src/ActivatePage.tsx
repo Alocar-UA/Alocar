@@ -1,15 +1,21 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { activateAccount } from './api';
 import { passwordProblem } from './password';
 
 export function ActivatePage() {
-  const token = useSearchParams()[0].get('token');
+  const [searchParams] = useSearchParams();
+  const [token] = useState(() => searchParams.get('token'));
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // Keep the one-time token out of the address bar, history and later Referer/log entries.
+    window.history.replaceState(null, '', '/ativar');
+  }, []);
 
   if (!token) {
     return (
@@ -19,6 +25,8 @@ export function ActivatePage() {
       </>
     );
   }
+
+  const activationToken = token;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -32,7 +40,7 @@ export function ActivatePage() {
     setBusy(true);
     setError(null);
     try {
-      await activateAccount(token!, password);
+      await activateAccount(activationToken, password);
       navigate('/entrar', { state: { activated: true } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível ativar a conta');
@@ -48,6 +56,7 @@ export function ActivatePage() {
           Password
           <input
             type="password"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -57,6 +66,7 @@ export function ActivatePage() {
           Confirmar password
           <input
             type="password"
+            autoComplete="new-password"
             value={confirmation}
             onChange={(e) => setConfirmation(e.target.value)}
             required
