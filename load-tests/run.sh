@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the k6 load test in Docker: ./run.sh [smoke|short|full] [base-url]
-# Needs DEMO_PASSWORD (password of the demo franchisee). DOCKER may name another command (e.g. "sudo docker").
+# Needs DEMO_PASSWORD (password of the demo franchisee). DOCKER may name another command (e.g. "sudo -E docker": -E keeps DEMO_PASSWORD).
 set -euo pipefail
 
 PROFILE="${1:-${PROFILE:-smoke}}"

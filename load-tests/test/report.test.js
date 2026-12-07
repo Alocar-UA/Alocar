@@ -59,3 +59,23 @@ test('markdown: a metric with no samples (k6 reports zeros) gives sem dados, not
   assert.match(md, /\| SLO2 .*sem dados.*Falhou \|/);
   assert.match(md, /\| SLO1 .*OK \|/);
 });
+
+test('markdown: checks line with rate and OK', () => {
+  const md = markdown(load(), meta);
+  assert.match(md, /Verificações \(checks\): 100\.00 % \(meta > 99 %\): OK/);
+});
+
+test('markdown: checks line shows 2 decimals and Falhou when the threshold is not ok', () => {
+  const d = load();
+  d.metrics.checks.values.rate = 0.9812;
+  d.metrics.checks.thresholds['rate>0.99'].ok = false;
+  const md = markdown(d, meta);
+  assert.match(md, /Verificações \(checks\): 98\.12 % \(meta > 99 %\): Falhou/);
+});
+
+test('markdown: missing checks metric gives sem dados and Falhou', () => {
+  const d = load();
+  delete d.metrics.checks;
+  const md = markdown(d, meta);
+  assert.match(md, /Verificações \(checks\): sem dados \(meta > 99 %\): Falhou/);
+});

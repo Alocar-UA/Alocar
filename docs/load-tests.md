@@ -47,8 +47,13 @@ docker compose up -d --build
 load-tests/run.sh short http://localhost:8080
 ```
 
-`run.sh [smoke|short|full] [url]` usa a imagem `grafana/k6:2.4.0`; `DOCKER="sudo docker"` muda o
-comando do Docker. Os testes dos módulos auxiliares correm com `cd load-tests && node --test`.
+Crie o `.env` (cópia de `.env.example`) com `DB_PASSWORD` e `JWT_SECRET` definidos. A `DEMO_PASSWORD` só é
+aplicada às contas de demonstração que ainda não têm password (volume novo); se o volume já existir, corra
+`docker compose down -v` antes.
+
+`run.sh [smoke|short|full] [url]` usa a imagem `grafana/k6:2.4.0`; `DOCKER="sudo -E docker"` muda o
+comando do Docker (o `-E` é preciso para o `sudo` não apagar `DEMO_PASSWORD`; a alternativa é o utilizador
+estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-tests && node --test`.
 
 ## Onde ver os resultados
 
@@ -56,7 +61,9 @@ comando do Docker. Os testes dos módulos auxiliares correm com `cd load-tests &
 - CI: no resumo do job (separador «Summary» do run) e no artefacto `load-test-results`.
 - Job `load-test` em `ci.yml` (perfil `short`, depois de `backend` e `frontend`) e workflow
   `load-test.yml`: todas as noites às 03:17 UTC (perfil `full`) e a pedido (`Run workflow`, com
-  escolha do perfil).
+  escolha do perfil). O `full` só corre depois do merge no `main` (às 03:17 UTC ou em «Run workflow»),
+  porque `schedule` e `workflow_dispatch` precisam do workflow no ramo por omissão. O GitHub desativa os
+  workflows agendados de repositórios públicos após 60 dias sem atividade no repositório.
 
 ## Limitações
 
@@ -82,7 +89,7 @@ Execução local de 7 Dez 2026: contentor de desenvolvimento na cloud (4 vCPU, 1
 Teste negativo: com um threshold impossível o k6 sai com código 99.
 
 - Primeiro run do CI (`short`): a preencher com o primeiro run do CI.
-- Perfil `full`: a preencher com o primeiro run do CI (ainda não foi corrido).
+- Perfil `full`: só corre depois do merge no `main` (noturno às 03:17 UTC ou «Run workflow»); ainda não foi corrido.
 
 ## Próximos passos
 

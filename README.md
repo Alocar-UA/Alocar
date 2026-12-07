@@ -47,6 +47,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 | ----------- | ----------------------------------------------------------- |
 | `backend/`  | Spring Boot 4 / Java 21 REST API (Maven)                    |
 | `frontend/` | React + Vite + TypeScript web UI                            |
+| `load-tests/` | k6 load test against the SLOs, see [docs/load-tests.md](docs/load-tests.md) |
 | `docs/`     | Our reports (`reports/`), diagrams (`diagrams/`), course material |
 | `.github/`  | CI workflow, Dependabot, pull request template              |
 

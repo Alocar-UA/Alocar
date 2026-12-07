@@ -52,5 +52,10 @@ export function markdown(data, meta) {
   for (const r of evaluate(data)) {
     lines.push(`| ${r.id} | ${r.title} | ${r.target} | ${r.measured} | ${label(r.ok)} |`);
   }
+  const checks = metric(data, 'checks');
+  const hasChecks = typeof checks?.values?.rate === 'number';
+  const checksText = hasChecks ? `${(checks.values.rate * 100).toFixed(2)} %` : 'sem dados';
+  const checksOk = hasChecks && thresholdsOk(checks);
+  lines.push('', `Verificações (checks): ${checksText} (meta > 99 %): ${label(checksOk)}`);
   return lines.join('\n') + '\n';
 }

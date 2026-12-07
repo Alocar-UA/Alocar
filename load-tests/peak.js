@@ -27,19 +27,21 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const auth = (token) => ({ ...JSON_HEADERS, Authorization: `Bearer ${token}` });
 const randomPassword = () => password(crypto.hexEncode(crypto.randomBytes(16)));
 
-function expect(res, status, step) {
-  const ok = check(res, { [`setup: ${step} -> ${status}`]: (r) => r.status === status });
+function expect(res, status, step, checkName = step) {
+  // Constant check name per kind of step (the index stays only in the fail() message), so summary.json
+  // does not get one distinct check per resident.
+  const ok = check(res, { [`setup: ${checkName} -> ${status}`]: (r) => r.status === status });
   if (!ok) fail(`${step}: esperado ${status}, recebido ${res.status}: ${res.body}`);
   return res.status === 204 ? null : res.json();
 }
 
-function post(url, body, step, status, token) {
+function post(url, body, step, status, token, checkName = step) {
   const params = { headers: token ? auth(token) : JSON_HEADERS };
-  return expect(http.post(url, body === undefined ? null : JSON.stringify(body), params), status, step);
+  return expect(http.post(url, body === undefined ? null : JSON.stringify(body), params), status, step, checkName);
 }
 
-function login(email, pass, step) {
-  return post(`${API}/auth/login`, { email, password: pass }, step, 200).token;
+function login(email, pass, step, checkName) {
+  return post(`${API}/auth/login`, { email, password: pass }, step, 200, undefined, checkName).token;
 }
 
 export function setup() {
@@ -55,18 +57,18 @@ export function setup() {
   const hubIds = [];
   for (let h = 0; h < Math.ceil(n / HUB_CAPACITY); h++) {
     const hub = post(`${API}/subfleets/${subfleet.id}/hubs`, { name: `Hub Carga k6 ${runId} ${h + 1}`, block: 'K6', capacity: HUB_CAPACITY },
-      `criar hub ${h + 1}`, 201, franchisee.token);
+      `criar hub ${h + 1}`, 201, franchisee.token, 'criar hub');
     hubIds.push(hub.id);
   }
 
   const residents = [];
   for (let i = 0; i < n; i++) {
     const hubId = hubIds[Math.floor(i / HUB_CAPACITY)];
-    const scooter = post(`${API}/hubs/${hubId}/scooters`, undefined, `criar trotinete ${i}`, 201, franchisee.token);
+    const scooter = post(`${API}/hubs/${hubId}/scooters`, undefined, `criar trotinete ${i}`, 201, franchisee.token, 'criar trotinete');
     const email = residentEmail(runId, i);
     const pass = randomPassword();
-    post(`${API}/residents`, { joinToken: subfleet.joinToken, name: `Residente Carga ${i}`, email, password: pass }, `registar residente ${i}`, 201);
-    residents.push({ token: login(email, pass, `login residente ${i}`), scooterId: scooter.id, hubId });
+    post(`${API}/residents`, { joinToken: subfleet.joinToken, name: `Residente Carga ${i}`, email, password: pass }, `registar residente ${i}`, 201, undefined, 'registar residente');
+    residents.push({ token: login(email, pass, `login residente ${i}`, 'login residente'), scooterId: scooter.id, hubId });
   }
   return { runId, hubId: hubIds[0], residents };
 }
@@ -77,6 +79,7 @@ export function setup() {
 function ownResident(data) {
   const id = exec.vu.idInTest;
   if (id > data.residents.length) {
+    // abort() throws: the code below this call never runs.
     exec.test.abort(`VU ${id} sem residente: há mais VUs do que residentes criados no setup (${data.residents.length})`);
   }
   return data.residents[id - 1];

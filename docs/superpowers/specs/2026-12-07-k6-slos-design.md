@@ -6,6 +6,7 @@
   porque com a BR12 todos os endpoints exigem JWT e `POST /uses` deixa de levar `residentId`.
 - Relacionado: SCRUM-360 (observabilidade, Prometheus/Grafana, outra thread) e SCRUM-362 (simulador de frota, Pedro)
 - Estado: proposta do Claude, a rever pelo benny
+- Alterado durante a implementação (7 Dez): um residente por VU de todos os cenários, para dois VUs nunca partilharem residente
 
 ## 1. Intenção
 
@@ -36,8 +37,9 @@ levantar e devolver trotinetes ao mesmo tempo, enquanto outros consultam o hub.
 
 1. `GET /actuator/health` tem de dar 200 (senão o teste aborta).
 2. Login do franqueado de demonstração (`franqueado.valedaria@alocar.demo`, password em `DEMO_PASSWORD`).
-3. Cria uma subfrota nova («Residência Carga k6 <run>»), um hub com capacidade 50 e 50 trotinetes.
-4. Cria 50 residentes pelo link de adesão da subfrota (US01), cada um com password aleatória que
+3. Cria uma subfrota nova («Residência Carga k6 <run>»), com ceil(N/50) hubs de capacidade 50 e N trotinetes,
+   onde N = soma dos VUs máximos de todos os cenários (2 no `smoke`, 150 no `short` e no `full`).
+4. Cria N residentes pelo link de adesão da subfrota (US01), cada um com password aleatória que
    cumpre a política (15–64 caracteres), e faz login de cada um.
 
 Os nomes e emails são fictícios (`carga-<run>-<n>@alocar.test`; o domínio `.test` é reservado pela
@@ -45,17 +47,19 @@ RFC 2606). Cada execução cria dados novos, por isso pode correr várias vezes 
 
 **Cenários (correm em paralelo):**
 
-- `utilizacoes` (SLO1 + SLO5): cada utilizador virtual (VU) é um residente com a sua trotinete. Em
+- `utilizacoes` (SLO1 + SLO5): cada utilizador virtual (VU) é um residente com a sua trotinete, por `exec.vu.idInTest`
+  (o teste aborta se houver mais VUs do que residentes). Cada residente devolve a trotinete ao seu próprio hub. Em
   ciclo: `POST /uses` (30 min) e logo `POST /uses/{id}/return` no mesmo hub, com uma pausa curta. Uma
   trotinete por residente evita conflitos de BR3/BR6, que mediriam a regra e não o desempenho.
-- `consultas` (SLO2): 100 VUs fazem `GET /hubs/{id}/scooters` com tokens dos residentes, em ciclo.
+- `consultas` (SLO2): 100 VUs fazem `GET /hubs/{id}/scooters` do primeiro hub, cada um com o token do seu
+  próprio residente (um residente por VU, também aqui), em ciclo.
 
 **Perfis** (variável `PROFILE`):
 
 | Perfil | Uso | Forma |
 | --- | --- | --- |
 | `smoke` | validar o script | 1 VU por cenário, 15 s |
-| `short` | CI em cada PR e no `main` (QA Manual: «teste curto de 1 minuto») | 50 + 100 VUs constantes, 1 min |
+| `short` | CI em cada push e PR (QA Manual: «teste curto de 1 minuto») | 50 + 100 VUs constantes, 1 min |
 | `full` | noturno e a pedido (QA Manual: «10 minutos, rampa até 50 e 100») | rampa 2 min, 6 min no pico, descida 2 min |
 
 **Thresholds** (o k6 termina com código diferente de 0 se algum falhar; confirmado na documentação
@@ -97,7 +101,7 @@ Prometheus do compose, e o dashboard «Alocar» mostra o lado do servidor.
 **Limitação a dizer no relatório:** os runners do GitHub são máquinas partilhadas (4 vCPU no
 `ubuntu-latest` público) com o k6, o backend e o PostgreSQL na mesma máquina, por isso os números são
 indicativos, não os da VM. Correr contra a VM (`deti-tqs-04`) fica para depois, porque o teste escreve
-dados (subfrota, 50 residentes, utilizações, pagamentos) na base de dados de demonstração; precisaria
+dados (subfrota, 150 residentes, utilizações, pagamentos) na base de dados de demonstração; precisaria
 de um stack descartável na VM ou de limpeza.
 
 ## 6. Testes do próprio teste (TDD)

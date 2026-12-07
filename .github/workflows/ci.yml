@@ -138,7 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Start the stack
-        run: docker compose up --build -d --wait
+        run: docker compose up --build -d --wait db backend
       # 401 proves the backend answers through the proxy and that the API needs a token (BR12).
       - name: API is reachable through the frontend proxy and protected
         run: |
@@ -177,7 +177,16 @@ jobs:
       - name: API is reachable and protected
         run: |
           for i in $(seq 1 30); do
-            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/hubs)" = 401 && exit 0
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/hubs)" = 401 && break
+            if [ "$i" = 30 ]; then docker compose logs backend; exit 1; fi
+            sleep 2
+          done
+      - name: Demo franchisee can log in
+        run: |
+          body="$(jq -n --arg e franqueado.valedaria@alocar.demo --arg p "$DEMO_PASSWORD" '{email: $e, password: $p}')"
+          for i in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$body" http://localhost:8080/api/v1/auth/login)"
+            test "$code" = 200 && exit 0
             sleep 2
           done
           docker compose logs backend
