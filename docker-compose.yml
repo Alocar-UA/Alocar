@@ -53,6 +53,19 @@ services:
       - mqtt
     restart: unless-stopped
 
+  # Speeding and theft demo (profile "demo"): TR-006 leaves its hub without being picked up and
+  # rides at 60 km/h. Start it with: docker compose --profile demo up -d
+  simulator-speeding:
+    build: ./simulator
+    profiles: [demo]
+    environment:
+      SIMULATOR_MQTT_HOST: mqtt
+      SIMULATOR_MQTT_CLIENT_ID: alocar-simulator-speeding
+      SIMULATOR_SCENARIO_FILE: classpath:scenarios/alocar-speeding.yml
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     depends_on:
