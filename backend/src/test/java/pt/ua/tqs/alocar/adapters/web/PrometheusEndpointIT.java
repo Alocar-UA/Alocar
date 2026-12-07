@@ -46,6 +46,15 @@ class PrometheusEndpointIT {
                 .contains("le=\"0.3\"");
     }
 
+    @Test
+    void businessGaugesAreExposed() throws Exception {
+        String text = scrape();
+
+        assertThat(text)
+                .contains("alocar_uses_active{application=\"alocar\"}")
+                .contains("alocar_scooters_available{application=\"alocar\"}");
+    }
+
     private String scrape() throws Exception {
         return mvc.get().uri("/actuator/prometheus").exchange().getResponse().getContentAsString();
     }
