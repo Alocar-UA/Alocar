@@ -74,7 +74,7 @@ public class AccountService {
     /** US16: a franchise in a new city, with its holder invited as franchisee. */
     public RegisteredFranchise registerFranchise(String city, String holderEmail) {
         Franchise franchise = new Franchise(city);
-        if (franchises.existsByCity(franchise.getCity())) {
+        if (franchises.existsByCityIgnoreCase(franchise.getCity())) {
             throw new BusinessRuleException(CITY_TAKEN, CITY_TAKEN_MESSAGE);
         }
         requireEmailFree(normalise(holderEmail));

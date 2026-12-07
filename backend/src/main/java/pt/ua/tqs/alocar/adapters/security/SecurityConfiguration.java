@@ -3,6 +3,7 @@ package pt.ua.tqs.alocar.adapters.security;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -25,21 +26,33 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * BR12: stateless API secured by an HS256 JWT in the Authorization header. Authorities are
  * ROLE_&lt;role&gt;; the scope checks live in the controllers (@PreAuthorize). Only login, activation,
  * sign-up, the health check and the API docs are public; every other request under /api needs a
- * token (401 without one) and any other path is refused.
+ * token (401 without one) and any other path is refused. On the public endpoints the Authorization
+ * header is ignored, so a stale token does not make them answer 401.
  */
 @Configuration
 @EnableMethodSecurity
 @EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfiguration {
 
-    private static final String[] PUBLIC_PATHS = {
-        "/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
-    };
+    private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
+
+    /** Login, activation, sign-up, the health check and the API docs. */
+    static final RequestMatcher PUBLIC_ENDPOINTS = new OrRequestMatcher(
+            PATHS.matcher(HttpMethod.POST, "/api/v1/auth/login"),
+            PATHS.matcher(HttpMethod.POST, "/api/v1/activations"),
+            PATHS.matcher(HttpMethod.POST, "/api/v1/residents"),
+            PATHS.matcher("/actuator/health/**"),
+            PATHS.matcher("/v3/api-docs/**"),
+            PATHS.matcher("/swagger-ui/**"),
+            PATHS.matcher("/swagger-ui.html"));
 
     @Bean
     SecurityFilterChain securityFilterChain(
@@ -52,10 +65,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD)
                         .permitAll()
-                        .requestMatchers(
-                                HttpMethod.POST, "/api/v1/auth/login", "/api/v1/activations", "/api/v1/residents")
-                        .permitAll()
-                        .requestMatchers(PUBLIC_PATHS)
+                        .requestMatchers(PUBLIC_ENDPOINTS)
                         .permitAll()
                         // Closed by default: the rest of the API needs a token, the scope is checked
                         // by @PreAuthorize, and anything outside the API is refused.
@@ -64,6 +74,7 @@ public class SecurityConfiguration {
                         .anyRequest()
                         .denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
+                        .bearerTokenResolver(new PublicEndpointsBearerTokenResolver(PUBLIC_ENDPOINTS))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
@@ -80,13 +91,16 @@ public class SecurityConfiguration {
                 .build();
     }
 
-    /** Validates signature and expiry against the app's clock, the same one that issues the tokens. */
+    /**
+     * Validates signature and expiry against the app's clock, the same one that issues the tokens. No
+     * clock skew: issuer and validator share that clock, so a token is refused as soon as it expires.
+     */
     @Bean
     JwtDecoder jwtDecoder(SecurityProperties properties, Clock clock) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(properties))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        JwtTimestampValidator timestamps = new JwtTimestampValidator();
+        JwtTimestampValidator timestamps = new JwtTimestampValidator(Duration.ZERO);
         timestamps.setClock(clock);
         decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(timestamps));
         return decoder;

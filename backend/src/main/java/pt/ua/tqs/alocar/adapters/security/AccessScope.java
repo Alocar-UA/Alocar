@@ -25,7 +25,8 @@ import pt.ua.tqs.alocar.domain.UseRepository;
  *
  * <p>For scopes resolved by looking the resource up (its franchise or subfleet), a resource that does
  * not exist is let through when the role may use that kind of resource, so the service answers 404;
- * otherwise it is denied (403), which does not reveal that it exists. Scopes that compare an id
+ * a resource that exists in another franchise or subfleet is denied (403). The difference between 403
+ * and 404 therefore tells a caller whether an id exists; existence is not hidden. Scopes that compare an id
  * directly with the caller's own (a MANAGER in {@link #subfleet}, a RESIDENT in {@link #resident})
  * give 403 for an id that does not exist, like for any id that is not theirs; {@link #isResident}
  * also gives 403 when the token names no resident.
