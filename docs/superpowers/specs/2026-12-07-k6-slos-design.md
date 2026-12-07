@@ -91,7 +91,7 @@ Prometheus do compose, e o dashboard «Alocar» mostra o lado do servidor.
 ## 5. Onde corre
 
 - **CI (`ci.yml`), job `load-test`**: depois de `backend` e `frontend`, levanta o stack com
-  `docker compose up --build -d --wait` (como o `smoke-test`) e corre o perfil `short` com a imagem
+  `docker compose up --build -d --wait db backend` (como o `smoke-test`, mas sem o frontend) e corre o perfil `short` com a imagem
   oficial `grafana/k6:2.4.0` (versão estável mais recente no Docker Hub a 7 Dez 2026). Falha o job se
   um SLO falhar. Não mudamos a proteção do `main`: tornar o job obrigatório é decisão do grupo.
 - **Workflow `load-test.yml`**: `workflow_dispatch` (escolher perfil) e todas as noites (`schedule`,
