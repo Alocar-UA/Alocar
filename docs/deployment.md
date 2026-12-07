@@ -7,9 +7,10 @@ end of an iteration (or when the team wants the VM updated) someone pushes a ver
 
 1. **check**: the tag looks like `v0.4` / `v1.0` / `v1.0.1`, points to a commit that is on `main`,
    and the checks `backend`, `frontend` and `smoke-test` passed on that commit.
-2. **publish** (GitHub-hosted runner): builds the backend and frontend images and pushes them to
-   GHCR as `ghcr.io/alocar-ua/alocar-backend` and `ghcr.io/alocar-ua/alocar-frontend`, tagged with
-   the commit SHA, the version tag and `latest`.
+2. **publish** (GitHub-hosted runner): builds the backend, frontend and fleet simulator images and
+   pushes them to GHCR as `ghcr.io/alocar-ua/alocar-backend`, `ghcr.io/alocar-ua/alocar-frontend`
+   and `ghcr.io/alocar-ua/alocar-simulator`, tagged with the commit SHA, the version tag and
+   `latest`.
 3. **deploy** (the self-hosted runner on the VM, the only one in this repository): pulls the images of that commit and
    restarts the stack with `docker-compose.yml` + [`docker-compose.deploy.yml`](../docker-compose.deploy.yml)
    (Compose project `alocar`), waits until every container is healthy, smoke-tests
@@ -96,6 +97,27 @@ The organization must allow packages: organization Settings > Packages > allow m
 create packages. After the first push the packages appear under the organization and are linked
 to this repository (label `org.opencontainers.image.source`), so the deploy job can pull them
 with its `GITHUB_TOKEN`.
+
+## Fleet simulator and MQTT broker
+
+The stack also runs an MQTT broker (`mqtt`, Mosquitto 2.0.22) and the fleet simulator
+(`simulator`, [`simulator/`](../simulator/README.md)), which sends one reading per scooter every 5 s
+with the `alocar.yml` scenario. The broker accepts clients without a password, so its port is
+published on the VM's loopback interface only (`127.0.0.1:1883`; set `MQTT_PORT` in the deploy
+job's environment if that port is ever taken). Its packages need no extra setup: the
+`alocar-simulator` package is created on the first publish, like the other two (see the GHCR note
+above if it is denied).
+
+The speeding and theft demo (`simulator-speeding`, profile `demo`) does not run on the VM by
+default, because it keeps raising alerts. To show it, start it by hand and stop it afterwards:
+
+```bash
+docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo up -d simulator-speeding
+docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo stop simulator-speeding
+```
+
+A deploy runs `up --remove-orphans` without the profile, which leaves a stopped demo container
+alone; remove it with `rm` if it is no longer wanted.
 
 ## Operating the stack on the VM
 
