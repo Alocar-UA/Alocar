@@ -29,6 +29,17 @@ services:
       - "${BACKEND_PORT:-8080}:8080"
     restart: unless-stopped
 
+  # MQTT broker between the fleet simulator and the backend (SCRUM-362). The image's no-auth
+  # config listens on 1883 and accepts clients without a password, so the port is published on
+  # the loopback interface only: a backend run from the IDE reaches it at localhost:1883, and
+  # nothing outside the machine can.
+  mqtt:
+    image: eclipse-mosquitto:2.0.22
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     depends_on:
