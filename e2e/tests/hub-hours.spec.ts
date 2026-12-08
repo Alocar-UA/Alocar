@@ -81,3 +81,39 @@ test(
     );
   },
 );
+
+test(
+  'the manager sets a hub back to open 24 hours and the resident sees it',
+  story('SCRUM-97', 'SCRUM-90'),
+  async ({ page, browser }) => {
+    const hours = await openHubHours(page);
+    await hours.setHours('08:00', '20:00');
+    await hours.save();
+    await expect(hours.status).toHaveText('Horário guardado: aberto das 08:00 às 20:00');
+
+    await hours.setDays([
+      'Segunda-feira',
+      'Terça-feira',
+      'Quarta-feira',
+      'Quinta-feira',
+      'Sexta-feira',
+      'Sábado',
+      'Domingo',
+    ]);
+    await hours.allDay.check();
+    await hours.save();
+
+    await expect(hours.status).toHaveText('Horário guardado: sempre aberto');
+
+    const residentContext = await browser.newContext();
+    try {
+      const residentPage = await residentContext.newPage();
+      const login = new LoginPage(residentPage);
+      await login.goto();
+      await login.signIn(DEMO.resident.email, demoPassword());
+      await expect(new HubsPage(residentPage).hub(hubName)).toContainText('aberto 24 horas');
+    } finally {
+      await residentContext.close();
+    }
+  },
+);

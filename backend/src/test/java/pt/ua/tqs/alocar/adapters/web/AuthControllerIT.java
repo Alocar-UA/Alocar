@@ -146,4 +146,52 @@ class AuthControllerIT {
         assertThat(resident).bodyJson().extractingPath("$.email").isEqualTo("tiago.mendes.1@exemplo.pt");
         assertThat(resident).bodyJson().extractingPath("$.scopeName").isEqualTo("Tiago Mendes");
     }
+
+    /** A stale token left in the client must not stop the public endpoints from answering. */
+    @Test
+    @Requirement("SCRUM-361")
+    void loginWithAStaleBearerTokenStillLogsIn() {
+        MvcTestResult result = mvc.post()
+                .uri("/api/v1/auth/login")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer garbage")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"franqueado.valedaria@alocar.demo\", \"password\": \"%s\"}"
+                        .formatted(DEMO_PASSWORD))
+                .exchange();
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.role").isEqualTo("FRANCHISEE");
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void otherPublicEndpointsWithAStaleBearerTokenReachTheirController() {
+        MvcTestResult activation = mvc.post()
+                .uri("/api/v1/activations")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer garbage")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\": \"link-que-nao-existe\", \"password\": \"uma frase longa e secreta\"}")
+                .exchange();
+        MvcTestResult signUp = mvc.post()
+                .uri("/api/v1/residents")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer garbage")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"joinToken\": \"link-que-nao-existe\", \"name\": \"Marta Lopes\","
+                        + " \"email\": \"marta@exemplo.pt\", \"password\": \"uma frase longa e secreta\"}")
+                .exchange();
+        MvcTestResult health = mvc.get()
+                .uri("/actuator/health")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer garbage")
+                .exchange();
+
+        assertThat(activation).hasStatus(410);
+        assertThat(signUp).hasStatus(404);
+        assertThat(health).hasStatusOk();
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void aStaleBearerTokenOnAProtectedEndpointIsStillUnauthorized() {
+        assertThat(me("Bearer garbage")).hasStatus(401);
+    }
 }
