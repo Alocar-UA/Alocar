@@ -17,7 +17,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Backend ativo (up)",
+      "title": "Backend",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -88,12 +88,13 @@
         "colorMode": "value",
         "graphMode": "area",
         "textMode": "auto"
-      }
+      },
+      "description": "1 se o Prometheus conseguiu ler /actuator/prometheus no último scrape (a cada 5 s)."
     },
     {
       "id": 2,
       "type": "stat",
-      "title": "Pedidos dentro de 500 ms",
+      "title": "SLO1 (POST /uses)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -110,11 +111,12 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_requests_seconds_bucket{application=\"alocar\",uri!~\"/actuator.*\",le=\"0.5\"}[$__rate_interval])) / sum(rate(http_server_requests_seconds_count{application=\"alocar\",uri!~\"/actuator.*\"}[$__rate_interval]))",
-          "legendFormat": "≤ 500 ms",
+          "expr": "sum(increase(http_server_requests_seconds_bucket{application=\"alocar\",method=\"POST\",uri=\"/api/v1/uses\",le=\"0.5\"}[$__range])) / sum(increase(http_server_requests_seconds_count{application=\"alocar\",method=\"POST\",uri=\"/api/v1/uses\"}[$__range]))",
+          "legendFormat": "POST /uses ≤ 500 ms",
           "refId": "A",
           "editorMode": "code",
-          "range": true
+          "range": false,
+          "instant": true
         }
       ],
       "fieldConfig": {
@@ -137,7 +139,8 @@
                 "value": 0.95
               }
             ]
-          }
+          },
+          "noValue": "sem pedidos"
         },
         "overrides": []
       },
@@ -150,10 +153,10 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "auto"
       },
-      "description": "Percentagem de pedidos HTTP (sem /actuator) servidos em 500 ms ou menos (SLO1)."
+      "description": "SLO1 (p95 de POST /api/v1/uses < 500 ms): percentagem destes pedidos servidos em 500 ms ou menos no intervalo escolhido. O SLO cumpre-se com 95 % ou mais. Sem pedidos no intervalo, o painel fica sem dados."
     },
     {
       "id": 3,
@@ -266,6 +269,69 @@
         "graphMode": "area",
         "textMode": "auto"
       }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "SLO6: health (7 dias)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "avg_over_time(probe_success{job=\"alocar-health\"}[7d])",
+          "legendFormat": "disponibilidade",
+          "refId": "A",
+          "editorMode": "code",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "description": "SLO6 (≥ 99 % de pedidos de health com sucesso por semana): fração das sondas do blackbox exporter a GET /actuator/health (a cada 5 s) com resposta 2xx nos últimos 7 dias. O alerta AlocarSLO6Availability dispara abaixo de 99 %."
     },
     {
       "id": 5,
@@ -387,7 +453,13 @@
             "showPoints": "never",
             "thresholdsStyle": {
               "mode": "line"
-            }
+            },
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            },
+            "axisSoftMin": 0.001,
+            "axisSoftMax": 1.2
           }
         },
         "overrides": []
@@ -403,7 +475,7 @@
           "sort": "desc"
         }
       },
-      "description": "p95 por endpoint. Linhas: 0,3 s (SLO2: GET trotinetes do hub p95 < 300 ms), 0,5 s (SLO1: POST /uses p95 < 500 ms), 1 s (SLO5: devolução + carregamento p95 < 1 s)."
+      "description": "p95 por endpoint. Linhas: 0,3 s (SLO2: GET trotinetes do hub p95 < 300 ms), 0,5 s (SLO1: POST /uses p95 < 500 ms), 1 s (SLO5: devolução + carregamento p95 < 1 s). Eixo logarítmico até 1,2 s para as linhas dos SLOs ficarem sempre visíveis."
     },
     {
       "id": 7,

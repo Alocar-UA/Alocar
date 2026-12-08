@@ -22,16 +22,34 @@ o dashboard **Alocar — visão geral**. Tudo sobe com o `docker compose` e cheg
 
 | Painel | Métrica | Para quê |
 |---|---|---|
-| Backend ativo (up) | `up{job="alocar-backend"}` | o Prometheus consegue recolher do backend |
+| Backend | `up{job="alocar-backend"}` | o Prometheus consegue recolher do backend |
+| SLO6: health (7 dias) | `avg_over_time(probe_success{job="alocar-health"}[7d])` | fração de sondas a `/actuator/health` com 2xx (meta ≥ 99 %) |
 | Pedidos por segundo | `http_server_requests_seconds_count` | carga por endpoint |
 | Latência p95 por endpoint | `histogram_quantile(0.95, …_bucket)` | comparar com SLO1 (500 ms), SLO2 (300 ms), SLO5 (1 s) |
 | Taxa de erros 5xx | `…_count{status=~"5.."}` / total | erros do servidor |
-| Pedidos dentro de 500 ms | bucket `le="0.5"` / total | fração dentro do SLO1 |
+| SLO1 (POST /uses) | `increase` do bucket `le="0.5"` / total, só `POST /api/v1/uses`, no intervalo escolhido | SLO1 cumprido com ≥ 95 % (p95 < 500 ms) |
 | Utilizações ativas | `alocar_uses_active` | métrica de negócio |
 | Trotinetes disponíveis | `alocar_scooters_available` | métrica de negócio |
 | JVM, CPU, threads, Hikari | `jvm_*`, `process_cpu_usage`, `hikaricp_*` | saturação |
 
-Os endpoints `/actuator/*` ficam fora dos painéis HTTP.
+Os endpoints `/actuator/*` ficam fora dos painéis HTTP. O painel de latência usa eixo logarítmico até 1,2 s
+para as linhas dos SLOs (0,3 s, 0,5 s e 1 s) ficarem sempre visíveis.
+
+## Sonda de health e alertas (SLO6)
+
+O serviço `blackbox` (`prom/blackbox-exporter:v0.30.0`, configuração de origem, módulo `http_2xx`) faz
+`GET http://backend:8080/actuator/health` a cada 5 s para o Prometheus (job `alocar-health`, métrica
+`probe_success`). As regras em `observability/prometheus/alerts.yml` aparecem no Grafana em
+**Alerting → Alert rules** (regras geridas pela fonte de dados):
+
+| Regra | Dispara quando |
+|---|---|
+| `AlocarHealthDown` | o health falha durante 1 minuto |
+| `AlocarSLO6Availability` | menos de 99 % de sondas com sucesso nos últimos 7 dias, durante 5 minutos |
+| `AlocarSLO1Latency` | p95 de `POST /uses` acima de 500 ms em 5 minutos, durante 5 minutos |
+
+Ainda não há notificações (email/Slack): o alerta fica visível no Grafana e no Prometheus (`/alerts`).
+O arranque conta para o SLO6: as sondas enquanto o backend arranca falham.
 
 ## Com o teste de carga k6 (SCRUM-358)
 
@@ -52,7 +70,8 @@ docker compose logs backend | grep '"useId"'
 ## Verificação
 
 `scripts/check-observability.sh` confirma que o Prometheus vê o backend (`up == 1`) e que o Grafana tem o
-dashboard; corre no job `smoke-test` do CI.
+dashboard, e também que a sonda de health tem sucesso e que as regras de alerta foram carregadas;
+corre no job `smoke-test` do CI.
 
 ## Notas
 
