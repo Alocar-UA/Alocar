@@ -66,6 +66,18 @@ public class Scooter {
     }
 
     /**
+     * US07 (UC5): a resident reported a fault, so the scooter goes to maintenance and cannot be
+     * picked up until its ticket is closed (BR11). Only an available scooter can be reported
+     * (Product Specs §3.3).
+     */
+    public void reportFault() {
+        if (!isAvailable()) {
+            throw new IllegalStateException("Scooter " + code + " is not available");
+        }
+        status = ScooterStatus.MAINTENANCE;
+    }
+
+    /**
      * US11 (UC8): moves an available scooter to a hub of another subfleet of the same franchise
      * (BR1) and returns the record of the transfer. The target hub's capacity is checked by the
      * caller, who knows how many scooters are there.
