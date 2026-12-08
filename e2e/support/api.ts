@@ -75,3 +75,11 @@ export async function createSubfleet(
     id: number;
   };
 }
+
+/** Replaces the subfleet's join link with a new, active one and returns its token. */
+export async function generateJoinLink(api: Api, subfleetId: number): Promise<string> {
+  const link = (await api.post(`/api/v1/subfleets/${subfleetId}/join-link`, {})) as {
+    token: string;
+  };
+  return link.token;
+}

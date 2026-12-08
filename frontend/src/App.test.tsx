@@ -69,6 +69,23 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('Criar conta is reachable without a session', () => {
+    renderAt('/aderir?token=abc');
+
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Criar conta is shown to a signed-in user too, without redirecting', () => {
+    signInAs('MANAGER');
+    renderAt('/aderir?token=abc');
+
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome')).toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+  });
+
   it('shows the resident only the hubs', async () => {
     signInAs('RESIDENT');
     renderAt('/');

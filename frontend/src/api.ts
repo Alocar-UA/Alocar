@@ -31,7 +31,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 interface RequestOptions {
-  /** Login and activation: no Bearer token, and every error carries the server's detail. */
+  /** Login, activation and sign-up: no Bearer token, and every error carries the server's detail. */
   anonymous?: boolean;
 }
 
@@ -212,6 +212,33 @@ export function activateAccount(token: string, password: string): Promise<void> 
   return request<void>(
     '/api/v1/activations',
     { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ token, password }) },
+    { anonymous: true },
+  );
+}
+
+/** US01: the account a resident created through the residence's join link. */
+export interface Resident {
+  id: number;
+  name: string;
+  email: string;
+  subfleetId: number;
+  subfleetName: string;
+}
+
+/** US01: public sign-up through the join link; the new account joins that subfleet (BR2). */
+export function signUp(
+  joinToken: string,
+  name: string,
+  email: string,
+  password: string,
+): Promise<Resident> {
+  return request<Resident>(
+    '/api/v1/residents',
+    {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ joinToken, name, email, password }),
+    },
     { anonymous: true },
   );
 }
