@@ -149,9 +149,9 @@ public class UseSteps {
     public void residentReportsFault(String resident, String code, String description) {
         lastResult = mvc.post()
                 .uri("/api/v1/scooters/{id}/faults", scooterByCode.get(code).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"description\": \"%s\"}"
-                        .formatted(residentByName.get(resident).getId(), description))
+                .content("{\"description\": \"%s\"}".formatted(description))
                 .exchange();
     }
 
