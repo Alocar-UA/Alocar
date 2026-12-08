@@ -26,7 +26,8 @@ import pt.ua.tqs.alocar.domain.AccountRepository;
 
 /**
  * US14 through HTTP, service, JPA and Flyway on a real PostgreSQL. Each test has its own franchises,
- * each with its franchisee (BR12), who makes the requests.
+ * each with its franchisee (BR12), who makes the requests. US03: a resident reads the tariff of a hub
+ * of their residence, in a franchise of its own.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -59,6 +60,11 @@ class TariffControllerIT {
     @AfterEach
     void cleanUp() {
         jdbc.update("DELETE FROM accounts WHERE email LIKE '%@us14.teste.exemplo.pt'");
+        jdbc.update("DELETE FROM residents WHERE email LIKE '%@us14.teste.exemplo.pt'");
+        jdbc.update("DELETE FROM hubs WHERE subfleet_id IN (SELECT s.id FROM subfleets s"
+                + " JOIN franchises f ON f.id = s.franchise_id WHERE f.city LIKE '%(teste US14)')");
+        jdbc.update("DELETE FROM subfleets WHERE franchise_id IN"
+                + " (SELECT id FROM franchises WHERE city LIKE '%(teste US14)')");
         jdbc.update("DELETE FROM franchises WHERE city LIKE '%(teste US14)'");
     }
 
@@ -133,6 +139,113 @@ class TariffControllerIT {
                 .extractingPath("$.paths['/api/v1/franchises/{franchiseId}/tariff']")
                 .asMap()
                 .containsKeys("get", "put");
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void residentReadsTheTariffOfAHubOfTheirResidence() {
+        assertThat(define(portoSereno, "7", "35")).hasStatus(200);
+        long hub = newHub(newSubfleet(portoSereno, "Residência Maré"));
+        String resident = newResident(subfleetOf(hub), "ana.mare");
+
+        MvcTestResult result = hubTariff(hub, resident);
+
+        assertThat(result).hasStatus(200);
+        assertThat(result).bodyJson().extractingPath("$.hubId").asNumber().isEqualTo((int) hub);
+        assertThat(result).bodyJson().extractingPath("$.ratePerMinuteCents").isEqualTo(7);
+        assertThat(result).bodyJson().extractingPath("$.finePerLateMinuteCents").isEqualTo(35);
+        assertThat(result).bodyJson().extractingPath("$.fineThresholdMinutes").isEqualTo(10);
+        assertThat(result).bodyJson().extractingPath("$.minDurationMinutes").isEqualTo(10);
+        assertThat(result).bodyJson().extractingPath("$.maxDurationMinutes").isEqualTo(480);
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void hubOfAFranchiseThatSetNothingHasTheNetworkTariff() {
+        long hub = newHub(newSubfleet(serraClara, "Condomínio Pinhal"));
+
+        MvcTestResult result = hubTariff(hub, newResident(subfleetOf(hub), "rui.pinhal"));
+
+        assertThat(result).hasStatus(200);
+        assertThat(result).bodyJson().extractingPath("$.ratePerMinuteCents").isEqualTo(5);
+        assertThat(result).bodyJson().extractingPath("$.finePerLateMinuteCents").isEqualTo(20);
+    }
+
+    /** BR12: only residents of the hub's residence; the others of the same franchise are refused. */
+    @Test
+    @Requirement("SCRUM-91")
+    void residentOfAnotherResidenceCannotReadTheTariffOfTheHub() {
+        long hub = newHub(newSubfleet(portoSereno, "Residência Maré"));
+        String neighbour = newResident(newSubfleet(portoSereno, "Residência Duna"), "eva.duna");
+
+        assertThat(hubTariff(hub, neighbour)).hasStatus(403);
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void tariffOfAHubNeedsAToken() {
+        long hub = newHub(newSubfleet(portoSereno, "Residência Maré"));
+
+        assertThat(hubTariff(hub, null)).hasStatus(401);
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void tariffOfAnUnknownHubIsNotFound() {
+        String resident = newResident(newSubfleet(portoSereno, "Residência Maré"), "ana.mare");
+
+        assertThat(hubTariff(999_999L, resident)).hasStatus(404);
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void hubTariffIsDocumented() {
+        assertThat(mvc.get().uri("/v3/api-docs").exchange())
+                .bodyJson()
+                .extractingPath("$.paths['/api/v1/hubs/{hubId}/tariff']")
+                .asMap()
+                .containsKeys("get");
+    }
+
+    private long newSubfleet(long franchiseId, String name) {
+        return jdbc.queryForObject(
+                "INSERT INTO subfleets (franchise_id, name, join_token) VALUES (?, ?, gen_random_uuid()::text)"
+                        + " RETURNING id",
+                Long.class,
+                franchiseId,
+                name);
+    }
+
+    /** A hub without hours, so always open. */
+    private long newHub(long subfleetId) {
+        return jdbc.queryForObject(
+                "INSERT INTO hubs (name, block, capacity, subfleet_id) VALUES ('Hub Maré', 'A', 4, ?) RETURNING id",
+                Long.class,
+                subfleetId);
+    }
+
+    private long subfleetOf(long hubId) {
+        return jdbc.queryForObject("SELECT subfleet_id FROM hubs WHERE id = ?", Long.class, hubId);
+    }
+
+    /** A resident of the subfleet with an account; returns the Authorization header value. */
+    private String newResident(long subfleetId, String name) {
+        String email = name + "@us14.teste.exemplo.pt";
+        long id = jdbc.queryForObject(
+                "INSERT INTO residents (name, email, subfleet_id) VALUES (?, ?, ?) RETURNING id",
+                Long.class,
+                name,
+                email,
+                subfleetId);
+        return tokens.forAccount(accounts.save(Account.resident(id, email, null, Instant.now())));
+    }
+
+    private MvcTestResult hubTariff(long hubId, String authorization) {
+        MockMvcTester.MockMvcRequestBuilder request = mvc.get().uri("/api/v1/hubs/{id}/tariff", hubId);
+        if (authorization != null) {
+            request = request.header(HttpHeaders.AUTHORIZATION, authorization);
+        }
+        return request.exchange();
     }
 
     /** A franchise and its franchisee's account (BR12). */

@@ -95,6 +95,7 @@ class AccessControlIT {
                 get("/api/v1/me"),
                 get("/api/v1/hubs"),
                 get("/api/v1/hubs/1/scooters"),
+                get("/api/v1/hubs/1/tariff"),
                 put("/api/v1/hubs/1/opening-hours", openingHours()),
                 post("/api/v1/uses", startUse(1)),
                 get("/api/v1/uses/1"),
@@ -170,6 +171,16 @@ class AccessControlIT {
         for (String authorization :
                 List.of(residentToken(tiago), tokens.manager(), tokens.franchisee(), tokens.franchisor())) {
             assertThat(call(get("/api/v1/me"), authorization)).hasStatus(HttpStatus.OK);
+        }
+    }
+
+    /** US03: the tariff of a hub is read by everyone whose scope holds the hub (readHub). */
+    @Test
+    @Requirement({"SCRUM-361", "SCRUM-91"})
+    void everyRoleInScopeReadsTheTariffOfTheHub() {
+        for (String authorization :
+                List.of(residentToken(tiago), tokens.manager(), tokens.franchisee(), tokens.franchisor())) {
+            assertThat(call(get("/api/v1/hubs/%d/tariff".formatted(hubA)), authorization)).hasStatus(HttpStatus.OK);
         }
     }
 
