@@ -8,6 +8,7 @@ import io.cucumber.java.pt.Então;
 import io.cucumber.java.pt.Quando;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -71,6 +72,7 @@ public class UseSteps {
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
+    private Long lastTicketId;
 
     @Dado("a residência {string} com o hub {string} aberto das {hora} às {hora}")
     public void residenceWithHub(String residence, String hub, LocalTime opening, LocalTime closing) {
@@ -133,6 +135,9 @@ public class UseSteps {
                 .content("{\"residentId\": %d, \"description\": \"%s\"}"
                         .formatted(residentByName.get(resident).getId(), description))
                 .exchange();
+        if (lastResult.getResponse().getStatus() == 201) {
+            lastTicketId = jsonNumber("$.ticketId").longValue();
+        }
     }
 
     @Dado("que o residente {string} reportou uma avaria na trotinete {string}")
@@ -146,6 +151,51 @@ public class UseSteps {
         assertThat(lastResult).hasStatus(201);
         assertThat(jsonNumber("$.ticketId").longValue()).isPositive();
         assertThat(this.<String>json("$.scooterStatus")).isEqualTo("MAINTENANCE");
+    }
+
+    /** US13: the deadline counts from the report (alocar.maintenance.ticket-deadline). */
+    @Então("é aberto um ticket de manutenção com prazo de {int} horas")
+    public void ticketOpenedWithDeadline(int hours) {
+        faultRegisteredInATicket();
+        Instant reportedAt = Instant.parse(json("$.reportedAt"));
+        Instant deadline = Instant.parse(json("$.deadline"));
+        assertThat(Duration.between(reportedAt, deadline)).isEqualTo(Duration.ofHours(hours));
+    }
+
+    @E("o franqueado vê o ticket da trotinete {string} nos tickets abertos")
+    public void franchiseeSeesTicket(String code) {
+        assertThat(openTicketCodes()).contains(code + suffix);
+    }
+
+    @E("o franqueado já não vê o ticket da trotinete {string} nos tickets abertos")
+    public void franchiseeNoLongerSeesTicket(String code) {
+        assertThat(openTicketCodes()).doesNotContain(code + suffix);
+    }
+
+    /** US13 (UC9): the technician closes the ticket of the last reported fault. */
+    @Quando("o técnico repara a trotinete e fecha o ticket")
+    public void technicianClosesTicket() {
+        lastResult = mvc.post()
+                .uri("/api/v1/maintenance-tickets/{id}/close", lastTicketId)
+                .exchange();
+    }
+
+    @Dado("que o técnico fechou o ticket")
+    public void technicianClosedTicket() {
+        technicianClosesTicket();
+        assertThat(lastResult).hasStatus(200);
+    }
+
+    private List<String> openTicketCodes() {
+        MvcTestResult open = mvc.get()
+                .uri("/api/v1/franchises/{id}/maintenance-tickets", franchise().getId())
+                .exchange();
+        assertThat(open).hasStatus(200);
+        try {
+            return JsonPath.read(open.getResponse().getContentAsString(), "$[*].scooterCode");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** US14: the franchisee of the scenario's city sets its rates. */
