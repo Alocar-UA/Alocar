@@ -118,7 +118,8 @@ class AccessControlIT {
                 post("/api/v1/subfleets/1/hubs", newHub()),
                 post("/api/v1/hubs/1/scooters", null),
                 post("/api/v1/scooters/1/transfers", hubBody(1)),
-                get("/api/v1/scooters/1/transfers"));
+                get("/api/v1/scooters/1/transfers"),
+                post("/api/v1/scooters/1/faults", fault()));
     }
 
     @ParameterizedTest
@@ -205,6 +206,7 @@ class AccessControlIT {
     @Requirement("SCRUM-361")
     void managerCannotUseTheseEndpoints() {
         assertForbidden(tokens.manager(), List.of(
+                post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
                 post("/api/v1/uses", startUse(tr001)),
                 get("/api/v1/uses/%d".formatted(NO_USE)),
                 post("/api/v1/uses/%d/return".formatted(NO_USE), hubBody(hubA)),
@@ -234,6 +236,7 @@ class AccessControlIT {
     @Requirement("SCRUM-361")
     void franchiseeCannotUseTheseEndpoints() {
         assertForbidden(tokens.franchisee(), List.of(
+                post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
                 post("/api/v1/uses", startUse(tr001)),
                 post("/api/v1/uses/%d/return".formatted(NO_USE), hubBody(hubA)),
                 post("/api/v1/franchises", newFranchise()),
@@ -257,6 +260,7 @@ class AccessControlIT {
     void franchisorCannotUseTheseEndpoints() {
         assertForbidden(tokens.franchisor(), List.of(
                 put("/api/v1/hubs/%d/opening-hours".formatted(hubA), openingHours()),
+                post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
                 post("/api/v1/uses", startUse(tr001)),
                 get("/api/v1/uses/%d".formatted(NO_USE)),
                 post("/api/v1/uses/%d/return".formatted(NO_USE), hubBody(hubA)),
@@ -316,6 +320,11 @@ class AccessControlIT {
 
     private static String startUse(long scooterId) {
         return "{\"scooterId\": %d, \"durationMinutes\": 30}".formatted(scooterId);
+    }
+
+    /** US07: reporting a fault is for residents only. */
+    private static String fault() {
+        return "{\"description\": \"Pneu furado\"}";
     }
 
     private static String hubBody(long hubId) {
