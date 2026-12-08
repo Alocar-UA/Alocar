@@ -99,7 +99,43 @@ async function renderPage() {
   return screen.findByRole('table', { name: 'Indicadores de 01/11/2026 a 23/11/2026' });
 }
 
-describe('IndicatorsPage (US15)', () => {
+describe('IndicatorsPage of a franchisee (US15, BR12)', () => {
+  beforeEach(() => {
+    backend = fakeBackend();
+    vi.stubGlobal('fetch', backend.fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the own franchise without choosing one and without asking for the franchises', async () => {
+    render(<IndicatorsPage franchiseId={1} />);
+
+    expect(
+      await screen.findByRole('rowheader', { name: 'Residência Ria Nova' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Franquia')).not.toBeInTheDocument();
+    expect(backend.urls).toEqual(['/api/v1/franchises/1/indicators']);
+    expect(backend.urls).not.toContain('/api/v1/franchises');
+  });
+
+  it('keeps the period for the own franchise only', async () => {
+    render(<IndicatorsPage franchiseId={2} />);
+    await screen.findByRole('table', { name: 'Indicadores de 01/11/2026 a 23/11/2026' });
+
+    fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-10-01' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Ver indicadores' }));
+
+    expect(await screen.findByRole('table', { name: /a 23\/11\/2026/ })).toBeInTheDocument();
+    expect(backend.urls).toContain('/api/v1/franchises/2/indicators?from=2026-10-01&to=2026-11-23');
+    expect(backend.urls.every((url) => url.startsWith('/api/v1/franchises/2/indicators'))).toBe(
+      true,
+    );
+  });
+});
+
+describe('IndicatorsPage of the franchisor (US15)', () => {
   beforeEach(() => {
     backend = fakeBackend();
     vi.stubGlobal('fetch', backend.fetchMock);

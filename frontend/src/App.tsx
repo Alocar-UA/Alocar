@@ -37,6 +37,18 @@ function FranchiseFleet() {
   return <FleetPage franchiseId={franchiseId} />;
 }
 
+function FranchiseIndicators() {
+  const { session } = useSession();
+  if (session?.me.role === 'FRANCHISOR') {
+    return <IndicatorsPage />;
+  }
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <IndicatorsPage franchiseId={franchiseId} />;
+}
+
 function Header() {
   const { session, signOut } = useSession();
   const navigate = useNavigate();
@@ -121,7 +133,7 @@ export default function App() {
             element={
               <RequireRole roles={ROUTE_ROLES['/franqueado/indicadores']}>
                 <h2>Indicadores da franquia</h2>
-                <IndicatorsPage />
+                <FranchiseIndicators />
               </RequireRole>
             }
           />
