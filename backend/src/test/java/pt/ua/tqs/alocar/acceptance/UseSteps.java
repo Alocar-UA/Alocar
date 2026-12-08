@@ -314,6 +314,32 @@ public class UseSteps {
         return hubByName.get(hub).getId();
     }
 
+    /** US05: the resident's app reads the use they started in this scenario. */
+    @Quando("são {hora} e o residente {string} consulta a utilização")
+    public void residentReadsUseAt(LocalTime time, String resident) {
+        timeIs(time);
+        lastResult = mvc.get()
+                .uri("/api/v1/uses/{id}", activeUseByResident.get(resident))
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
+                .exchange();
+        assertThat(lastResult).hasStatus(200);
+    }
+
+    @Então("vê o aviso de que a utilização está a acabar")
+    public void seesEndsSoonWarning() {
+        assertThat(this.<String>json("$.returnWarning")).isEqualTo("ENDS_SOON");
+    }
+
+    @Então("vê o aviso de que está atrasado")
+    public void seesLateWarning() {
+        assertThat(this.<String>json("$.returnWarning")).isEqualTo("LATE");
+    }
+
+    @Então("não vê nenhum aviso")
+    public void seesNoWarning() {
+        assertThat(this.<String>json("$.returnWarning")).isNull();
+    }
+
     /** Lets other steps of the same scenario reach the use a resident started here. */
     Long activeUseOf(String resident) {
         return activeUseByResident.get(resident);
