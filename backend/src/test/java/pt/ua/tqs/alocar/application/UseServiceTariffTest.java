@@ -23,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PickUpRefusalRepository;
 import pt.ua.tqs.alocar.domain.Resident;
@@ -60,6 +61,9 @@ class UseServiceTariffTest {
 
     @Mock
     private PickUpRefusalRepository refusalRepository;
+
+    @Mock
+    private MaintenanceTicketRepository tickets;
 
     private final Franchise valeDaRia = new Franchise("Vale da Ria");
     private Resident tiago;
@@ -154,6 +158,7 @@ class UseServiceTariffTest {
                 residentRepository,
                 paymentRepository,
                 refusalRepository,
+                tickets,
                 paymentGateway,
                 NETWORK,
                 Clock.fixed(now, ZoneOffset.UTC));
