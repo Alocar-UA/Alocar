@@ -277,6 +277,16 @@ public class UseSteps {
         return activeUseByResident.get(resident);
     }
 
+    /** Lets other steps of the same scenario (e.g. {@link IndicatorsSteps}) reach its franchise. */
+    Long franchiseId() {
+        return franchise().getId();
+    }
+
+    /** The name a residence of this scenario has in the database (with the scenario's suffix). */
+    String subfleetNameOf(String residence) {
+        return subfleetByName.get(residence).getName();
+    }
+
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */
     private String emailOf(String name) {
         return name.toLowerCase().replace(' ', '.') + "." + suffix.replace(" #", "") + "@exemplo.pt";

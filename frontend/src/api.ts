@@ -143,3 +143,42 @@ export function transferScooter(scooterId: number, hubId: number): Promise<Scoot
 export function fetchTransfers(scooterId: number): Promise<ScooterTransfer[]> {
   return request<ScooterTransfer[]>(`/api/v1/scooters/${scooterId}/transfers`);
 }
+
+/** US15: one subfleet in the period; `scooters` is the count now and amounts are in cents. */
+export interface SubfleetIndicators {
+  subfleetId: number;
+  subfleetName: string;
+  scooters: number;
+  uses: number;
+  usedMinutes: number;
+  revenueCents: number;
+  finesPaidCents: number;
+  finesOwedCents: number;
+  refusedForLackOfScooters: number;
+}
+
+/** US15: the indicators of each subfleet of a franchise for the days `from` to `to` ("yyyy-MM-dd"). */
+export interface FranchiseIndicators {
+  franchiseId: number;
+  from: string;
+  to: string;
+  subfleets: SubfleetIndicators[];
+}
+
+/** A day left empty is chosen by the server: by default the month so far. */
+export function fetchIndicators(
+  franchiseId: number,
+  period: { from?: string; to?: string } = {},
+): Promise<FranchiseIndicators> {
+  const params = new URLSearchParams();
+  if (period.from) {
+    params.set('from', period.from);
+  }
+  if (period.to) {
+    params.set('to', period.to);
+  }
+  const query = params.toString();
+  return request<FranchiseIndicators>(
+    `/api/v1/franchises/${franchiseId}/indicators${query === '' ? '' : `?${query}`}`,
+  );
+}
