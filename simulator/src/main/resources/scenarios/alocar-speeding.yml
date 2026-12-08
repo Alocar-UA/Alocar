@@ -1,0 +1,26 @@
+# Alocar speeding and theft demo, run as a second simulator in the "demo" Compose profile.
+# Only TR-006: it leaves Hub Garagem Central without being picked up and rides at 60 km/h, above
+# the 25 km/h limit of a scooter, to a point about 2 km away, then rides back, and so on. In
+# Alocar this raises a speeding alert and, as an available scooter outside its hub, a possible
+# theft alert that closes by itself when it is back at the hub.
+# The fleetId is the same as alocar.yml, so one subscription sees both simulators; the vehicle ids
+# do not overlap. All names are fictional and the coordinates are approximate (Aveiro).
+fleetId: alocar
+
+simulation:
+  emissionIntervalSeconds: 5    # BR9: one reading every 5 s
+  seed: 7
+  faultProbability: 0
+  tripProbability: 1            # leaves again right after each arrival
+  rideSpeedKmh: 60
+
+hubs:
+  - id: hub-garagem-central
+    name: Hub Garagem Central
+    position: { lat: 40.6304, lon: -8.6576 }
+  - id: demo-destination
+    name: Destino da demonstração
+    position: { lat: 40.6443, lon: -8.6455 }
+
+vehicles:
+  - { id: TR-006, type: E_SCOOTER, hub: hub-garagem-central, battery: 80 }

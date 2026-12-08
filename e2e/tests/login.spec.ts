@@ -7,12 +7,12 @@ import { task } from '../support/story';
 
 const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
   { role: 'resident', url: '/', heading: 'Hubs', menu: ['Hubs'] },
-  { role: 'manager', url: '/', heading: 'Hubs', menu: ['Hubs', 'Horário do hub'] },
+  { role: 'manager', url: '/', heading: 'Hubs', menu: ['Hubs', 'Horário do hub', 'Manutenção'] },
   {
     role: 'franchisee',
     url: '/franqueado/frota',
     heading: 'Frota da franquia',
-    menu: ['Hubs', 'Horário do hub', 'Frota', 'Indicadores'],
+    menu: ['Hubs', 'Horário do hub', 'Frota', 'Indicadores', 'Manutenção'],
   },
   {
     role: 'franchisor',

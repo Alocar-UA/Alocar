@@ -33,6 +33,43 @@ services:
       - "${BACKEND_PORT:-8080}:8080"
     restart: unless-stopped
 
+  # MQTT broker between the fleet simulator and the backend (SCRUM-362). The image's no-auth
+  # config listens on 1883 and accepts clients without a password, so the port is published on
+  # the loopback interface only: a backend run from the IDE reaches it at localhost:1883, and
+  # nothing outside the machine can.
+  mqtt:
+    image: eclipse-mosquitto:2.0.22
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    restart: unless-stopped
+
+  # Fleet telemetry simulator (simulator/, imported from o-reis/tqs-telemetry-simulator v1.0.1).
+  # Publishes one reading per scooter every 5 s (BR9) on fleet/alocar/vehicles/{code}/telemetry.
+  # Scenarios: simulator/src/main/resources/scenarios/alocar*.yml (see simulator/README.md).
+  simulator:
+    build: ./simulator
+    environment:
+      SIMULATOR_MQTT_HOST: mqtt
+      SIMULATOR_MQTT_CLIENT_ID: alocar-simulator
+      SIMULATOR_SCENARIO_FILE: ${SIMULATOR_SCENARIO_FILE:-classpath:scenarios/alocar.yml}
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+
+  # Speeding and theft demo (profile "demo"): TR-006 leaves its hub without being picked up and
+  # rides at 60 km/h. Start it with: docker compose --profile demo up -d
+  simulator-speeding:
+    build: ./simulator
+    profiles: [demo]
+    environment:
+      SIMULATOR_MQTT_HOST: mqtt
+      SIMULATOR_MQTT_CLIENT_ID: alocar-simulator-speeding
+      SIMULATOR_SCENARIO_FILE: classpath:scenarios/alocar-speeding.yml
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     depends_on:

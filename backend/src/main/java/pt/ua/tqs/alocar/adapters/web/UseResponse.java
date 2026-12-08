@@ -1,6 +1,8 @@
 package pt.ua.tqs.alocar.adapters.web;
 
+import java.time.Duration;
 import java.time.Instant;
+import pt.ua.tqs.alocar.domain.ReturnWarning;
 import pt.ua.tqs.alocar.domain.Use;
 
 public record UseResponse(
@@ -17,9 +19,11 @@ public record UseResponse(
         Long lateMinutes,
         Long fineCents,
         boolean active,
-        boolean hubClosesBeforeExpectedEnd) {
+        boolean hubClosesBeforeExpectedEnd,
+        ReturnWarning returnWarning) {
 
-    static UseResponse from(Use use) {
+    /** US05: {@code now} and {@code warningBefore} give the return warning at the time of the answer. */
+    static UseResponse from(Use use, Instant now, Duration warningBefore) {
         Long lateMinutes = use.isActive() ? null : use.delayAt(use.getEndedAt()).toMinutes();
         return new UseResponse(
                 use.getId(),
@@ -35,6 +39,7 @@ public record UseResponse(
                 lateMinutes,
                 use.getFineCents(),
                 use.isActive(),
-                use.hubClosesBeforeExpectedEnd());
+                use.hubClosesBeforeExpectedEnd(),
+                use.returnWarningAt(now, warningBefore));
     }
 }

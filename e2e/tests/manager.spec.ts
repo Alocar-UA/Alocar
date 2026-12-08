@@ -35,6 +35,7 @@ test(
       await expect(new AppShell(managerPage).menu.getByRole('link')).toHaveText([
         'Hubs',
         'Horário do hub',
+        'Manutenção',
       ]);
       await expect(managerPage.getByText(`${managerEmail} · ${subfleetName}`)).toBeVisible();
     });
