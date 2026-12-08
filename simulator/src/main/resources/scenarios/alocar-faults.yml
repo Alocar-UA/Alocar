@@ -1,0 +1,33 @@
+# Alocar maintenance demo: the same hubs and scooters as alocar.yml, with one scripted fault.
+# TR-004 reports BRAKE_WEAR 60 s after the start (a FAULT_RAISED event), which opens a maintenance
+# ticket in Alocar. The fault stays for the rest of the run, so it is reported only once.
+# Run it with SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-faults.yml
+# All names are fictional and the coordinates are approximate (Aveiro).
+fleetId: alocar
+
+simulation:
+  emissionIntervalSeconds: 5    # BR9: one reading every 5 s
+  seed: 42
+  faultProbability: 0           # 0: a scripted fault waits while a random one is active
+  tripProbability: 0
+
+hubs:
+  - id: hub-bloco-a
+    name: Hub Bloco A
+    position: { lat: 40.6310, lon: -8.6590 }
+  - id: hub-bloco-b
+    name: Hub Bloco B
+    position: { lat: 40.6318, lon: -8.6578 }
+  - id: hub-garagem-central
+    name: Hub Garagem Central
+    position: { lat: 40.6304, lon: -8.6576 }
+
+vehicles:
+  - { id: TR-001, type: E_SCOOTER, hub: hub-bloco-a,         battery: 90 }
+  - { id: TR-002, type: E_SCOOTER, hub: hub-bloco-a,         battery: 75 }
+  - { id: TR-003, type: E_SCOOTER, hub: hub-bloco-a,         battery: 40 }
+  - { id: TR-004, type: E_SCOOTER, hub: hub-bloco-b,         battery: 85 }
+  - { id: TR-005, type: E_SCOOTER, hub: hub-garagem-central, battery: 60 }
+
+faults:
+  - { vehicle: TR-004, code: BRAKE_WEAR, atSeconds: 60 }
