@@ -24,9 +24,9 @@ public record SignUpRequest(
         email = email == null ? null : email.strip();
     }
 
-    /** Keeps the password out of logs. */
+    /** Keeps the join token and the password out of logs. */
     @Override
     public String toString() {
-        return "SignUpRequest[joinToken=" + joinToken + ", name=" + name + ", email=" + email + ", password=***]";
+        return "SignUpRequest[joinToken=***, name=" + name + ", email=" + email + ", password=***]";
     }
 }

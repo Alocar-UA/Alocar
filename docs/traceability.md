@@ -13,7 +13,7 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 
 | História | Jira | Estado | Testes de aceitação (Gherkin) | Testes de integração |
 | -------- | ---- | ------ | ----------------------------- | -------------------- |
-| US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`), `PasswordPolicyTest` |
+| US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`, `aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount`), `PasswordPolicyTest`, `SignUpRequestTest` |
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | Feito (API) | — | `HubControllerIT.listHubsShowsOpeningHoursAndFreeScooters`, `UseControllerIT.hubListsItsScootersWithStatus` |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
@@ -22,7 +22,7 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
-| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT`, `AccessControlIT` |
+| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT` |
 
 ## Regras de negócio
 
@@ -37,7 +37,7 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
 | BR9–BR11 | Telemetria, alerta de roubo, avarias | — | Por implementar |
-| BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US14 e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401), `AuthControllerIT`, `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (transferência para um hub de outra franquia: 403), `DemoAccountsInitializerIT`, `AccountRepositoryIT`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme` |
+| BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest` (incl. `decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew`), `AccountTest.reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount`, `DemoAccountsInitializerTest.aDemoAccountWithAPendingActivationLinkIsLeftAlone`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US14 e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401), `AuthControllerIT` (incl. `loginWithAStaleBearerTokenStillLogsIn`, `otherPublicEndpointsWithAStaleBearerTokenReachTheirController`), `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (transferência para um hub de outra franquia: 403), `DemoAccountsInitializerIT`, `AccountRepositoryIT` (incl. `theDemoPasswordSkipsADemoAccountWithAPendingActivation`), `AccountsMigrationIT.residentDemoAccountsAreTheSeededEmailsNotTheirNames`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme` |
 
 ## Ainda em aberto
 
@@ -56,9 +56,15 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não
   tem permissão e envia um corpo inválido recebe 400 em vez de 403 (não revela dados do recurso).
-  Contas: só as seis contas de demonstração documentadas (`demo = true` na V13) recebem
-  `DEMO_PASSWORD`; os outros residentes que já existiam antes deste deploy ficam com conta sem
-  password e não conseguem entrar até haver recuperação de password (os dados da VM são sintéticos).
+  Contas: só as seis contas de demonstração documentadas (`demo = true` na V13; os residentes pelo
+  email do seed, não pelo nome) recebem `DEMO_PASSWORD`, e só enquanto não têm password nem link de
+  ativação pendente: mudar `DEMO_PASSWORD` depois não tem efeito (para o rodar, limpar esses hashes).
+  Uma conta de demonstração convidada de novo para outro email deixa de o ser. Lacuna conhecida: os
+  residentes não-demo que já existiam antes deste deploy ficam com conta sem password e sem nenhum
+  caminho de ativação, até haver recuperação de password (os dados da VM são sintéticos).
+  Nos endpoints públicos o cabeçalho `Authorization` é ignorado (um token antigo não dá 401). O nome
+  da cidade da franquia é único sem distinguir maiúsculas (V14; 409 `CITY_TAKEN`). Os tokens expiram
+  sem tolerância de relógio. `/actuator/info` não está exposto.
   Ativações ou convites concorrentes da mesma conta não se sobrepõem (`@Version`): a ativação que
   perde dá 410 (link inválido) e o convite que perde dá 409 `ACCOUNT_CHANGED`.
 - US09: o horário é um conjunto de dias da semana com uma só janela de horas, igual em todos, em

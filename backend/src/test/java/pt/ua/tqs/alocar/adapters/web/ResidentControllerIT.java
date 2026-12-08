@@ -163,6 +163,24 @@ class ResidentControllerIT {
                 .isZero();
     }
 
+    /** BR12: demo accounts are the seeded emails, not names; a namesake who signs up is not one. */
+    @Test
+    @Requirement({"SCRUM-89", "SCRUM-361"})
+    void aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount() {
+        assertThat(signUp(acaciasJoinToken, "Tiago Mendes", "tiago.mendes@teste.exemplo.pt")).hasStatus(201);
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT demo FROM accounts WHERE email = 'tiago.mendes@teste.exemplo.pt'", Boolean.class))
+                .isFalse();
+        MvcTestResult demoLogin = mvc.post()
+                .uri("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"tiago.mendes@teste.exemplo.pt\","
+                        + " \"password\": \"demo-password-for-tests-only\"}")
+                .exchange();
+        assertThat(demoLogin).hasStatus(401);
+    }
+
     private MvcTestResult signUp(String joinToken, String name, String email) {
         return signUp(joinToken, name, email, PASSWORD);
     }

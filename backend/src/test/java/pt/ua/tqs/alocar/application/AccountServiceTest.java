@@ -317,7 +317,7 @@ class AccountServiceTest {
 
     @Test
     void registeringAFranchiseCreatesItAndInvitesItsHolder() {
-        when(franchises.existsByCity("Lagoa Serena")).thenReturn(false);
+        when(franchises.existsByCityIgnoreCase("Lagoa Serena")).thenReturn(false);
         when(franchises.saveAndFlush(any(Franchise.class))).thenAnswer(inv -> inv.getArgument(0));
 
         AccountService.RegisteredFranchise registered =
@@ -335,7 +335,7 @@ class AccountServiceTest {
 
     @Test
     void registeringAnExistingCityIsRefused() {
-        when(franchises.existsByCity("Vale da Ria")).thenReturn(true);
+        when(franchises.existsByCityIgnoreCase("Vale da Ria")).thenReturn(true);
 
         assertThatThrownBy(() -> service.registerFranchise("Vale da Ria", "titular@exemplo.pt"))
                 .isInstanceOf(BusinessRuleException.class)
@@ -346,7 +346,7 @@ class AccountServiceTest {
 
     @Test
     void registeringACityTakenByAConcurrentRequestIsRefused() {
-        when(franchises.existsByCity("Lagoa Serena")).thenReturn(false);
+        when(franchises.existsByCityIgnoreCase("Lagoa Serena")).thenReturn(false);
         when(franchises.saveAndFlush(any(Franchise.class))).thenThrow(new DataIntegrityViolationException("dup"));
 
         assertThatThrownBy(() -> service.registerFranchise("Lagoa Serena", "titular@lagoa.exemplo"))
@@ -358,7 +358,7 @@ class AccountServiceTest {
     @Test
     void registeringAFranchiseWithATakenEmailIsRefusedBeforeCreatingIt() {
         stored.add(Account.resident(1L, "tiago.mendes.1@exemplo.pt", "h", NOW));
-        when(franchises.existsByCity("Lagoa Serena")).thenReturn(false);
+        when(franchises.existsByCityIgnoreCase("Lagoa Serena")).thenReturn(false);
 
         assertThatThrownBy(() -> service.registerFranchise("Lagoa Serena", "tiago.mendes.1@exemplo.pt"))
                 .isInstanceOf(BusinessRuleException.class)
