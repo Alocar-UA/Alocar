@@ -195,9 +195,39 @@ public class UseSteps {
     /** US13 (UC9): the technician closes the ticket of the last reported fault, through the franchisee's account (BR12). */
     @Quando("o técnico repara a trotinete e fecha o ticket")
     public void technicianClosesTicket() {
+        closeTicketAs(franchiseeAuthorization());
+    }
+
+    /** BR12: the manager of the residence only follows the tickets. */
+    @Quando("o gestor da residência {string} tenta fechar o ticket")
+    public void managerTriesToCloseTicket(String residence) {
+        closeTicketAs(managerAuthorizationOf(residence));
+    }
+
+    /** BR12: the franchisee of another city does not touch this city's tickets. */
+    @Quando("o franqueado de outra cidade tenta fechar o ticket")
+    public void otherFranchiseeTriesToCloseTicket() {
+        closeTicketAs(otherFranchiseeAuthorization());
+    }
+
+    @Então("o ticket não é fechado por falta de permissão")
+    public void ticketNotClosedForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
+    @E("o gestor da residência {string} vê o ticket da trotinete {string} nos tickets abertos")
+    public void managerSeesTicket(String residence, String code) {
+        MvcTestResult open = mvc.get()
+                .uri("/api/v1/subfleets/{id}/maintenance-tickets", subfleetByName.get(residence).getId())
+                .header(HttpHeaders.AUTHORIZATION, managerAuthorizationOf(residence))
+                .exchange();
+        assertThat(scooterCodesOf(open)).contains(code + suffix);
+    }
+
+    private void closeTicketAs(String authorization) {
         lastResult = mvc.post()
                 .uri("/api/v1/maintenance-tickets/{id}/close", lastTicketId)
-                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .exchange();
     }
 
@@ -208,10 +238,13 @@ public class UseSteps {
     }
 
     private List<String> openTicketCodes() {
-        MvcTestResult open = mvc.get()
+        return scooterCodesOf(mvc.get()
                 .uri("/api/v1/franchises/{id}/maintenance-tickets", franchise().getId())
                 .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
-                .exchange();
+                .exchange());
+    }
+
+    private static List<String> scooterCodesOf(MvcTestResult open) {
         assertThat(open).hasStatus(200);
         try {
             return JsonPath.read(open.getResponse().getContentAsString(), "$[*].scooterCode");
@@ -229,10 +262,15 @@ public class UseSteps {
     /** BR12: the franchisee of another city tries to set the rates of the scenario's city. */
     @Quando("o franqueado de outra cidade define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
     public void otherFranchiseeDefinesTariff(int rateCents, int fineCents) {
+        defineTariffAs(otherFranchiseeAuthorization(), rateCents, fineCents);
+    }
+
+    /** BR12: the Authorization header of the franchisee of another city (franchise and account created here). */
+    private String otherFranchiseeAuthorization() {
         Franchise other = franchises.save(new Franchise("Outra cidade" + suffix));
         Account otherFranchisee = accounts.save(Account.invitedFranchisee(
                 other.getId(), "franqueado.outra." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
-        defineTariffAs(tokens.forAccount(otherFranchisee), rateCents, fineCents);
+        return tokens.forAccount(otherFranchisee);
     }
 
     @Então("a tarifa não é alterada por falta de permissão")

@@ -30,6 +30,7 @@ import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /** US13 (UC9): the franchisee sees the open maintenance tickets and the technician closes them. */
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +40,7 @@ class MaintenanceServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-24T10:00:00Z");
     private static final long TICKET = 7L;
     private static final long VALE_DA_RIA = 1L;
+    private static final long ACACIAS = 10L;
 
     @Mock
     private MaintenanceTicketRepository tickets;
@@ -48,6 +50,9 @@ class MaintenanceServiceTest {
 
     @Mock
     private FranchiseRepository franchises;
+
+    @Mock
+    private SubfleetRepository subfleets;
 
     private MaintenanceService service;
     private Scooter scooter;
@@ -59,7 +64,8 @@ class MaintenanceServiceTest {
         ticket = MaintenanceTicket.open(
                 scooter, "Travão traseiro não trava", OPENED, new MaintenancePolicy(Duration.ofHours(48)));
         ReflectionTestUtils.setField(ticket, "id", TICKET);
-        service = new MaintenanceService(tickets, scooters, franchises, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
+        service = new MaintenanceService(
+                tickets, scooters, franchises, subfleets, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         lenient().when(tickets.findWithScooterById(TICKET)).thenReturn(Optional.of(ticket));
     }
 
@@ -129,6 +135,22 @@ class MaintenanceServiceTest {
     @Requirement("SCRUM-101")
     void openTicketsOfAnUnknownFranchiseAreNotFound() {
         assertThatThrownBy(() -> service.openTickets(999L)).isInstanceOf(NotFoundException.class);
+    }
+
+    /** BR12: the manager of a residence follows (read only) the open tickets of its scooters. */
+    @Test
+    @Requirement("SCRUM-101")
+    void openTicketsOfAResidenceComeFromTheRepository() {
+        when(subfleets.existsById(ACACIAS)).thenReturn(true);
+        when(tickets.findOpenOfSubfleet(ACACIAS)).thenReturn(List.of(ticket));
+
+        assertThat(service.openTicketsOfSubfleet(ACACIAS)).containsExactly(ticket);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void openTicketsOfAnUnknownResidenceAreNotFound() {
+        assertThatThrownBy(() -> service.openTicketsOfSubfleet(999L)).isInstanceOf(NotFoundException.class);
     }
 
     private static void assertRefused(Runnable call, String rule) {

@@ -12,6 +12,7 @@ function signInAs(
   email = 'conta@alocar.demo',
   scopeName = 'Aveiro',
   franchiseId: number | null = null,
+  subfleetId: number | null = null,
 ) {
   saveSession({
     token: 'token-123',
@@ -21,7 +22,7 @@ function signInAs(
       email,
       role,
       residentId: null,
-      subfleetId: null,
+      subfleetId,
       franchiseId,
       scopeName,
     },
@@ -85,7 +86,7 @@ describe('App', () => {
     signInAs('MANAGER');
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub']);
+    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Manutenção']);
     await userEvent.click(screen.getByRole('link', { name: 'Horário do hub' }));
     expect(screen.getByRole('heading', { name: 'Horário do hub' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
@@ -108,6 +109,30 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Manutenção' }));
     expect(screen.getByRole('heading', { name: 'Tickets de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByText('Não há tickets de manutenção abertos.')).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([url]) => url);
+    expect(urls).toContain('/api/v1/franchises/1/maintenance-tickets');
+    expect(urls).not.toContain('/api/v1/franchises');
+  });
+
+  it('shows the manager the maintenance tickets of the own residence (US13, BR12)', async () => {
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, 10);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Manutenção' }));
+    expect(screen.getByRole('heading', { name: 'Tickets de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByText('Não há tickets de manutenção abertos.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/subfleets/10/maintenance-tickets',
+    );
+  });
+
+  it('says Sem permissão to a manager without a residence on the maintenance page', () => {
+    signInAs('MANAGER');
+    renderAt('/gestor/manutencao');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('says Sem permissão to a franchisee without a franchise', () => {

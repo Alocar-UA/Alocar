@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +18,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.MaintenancePolicy;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.Role;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -44,6 +48,8 @@ class AccessScopeTest {
     private static final long RESIDENT_1 = 40L;
     private static final long RESIDENT_2 = 41L;
     private static final long USE_1 = 50L;
+    private static final long TICKET_A = 60L; // scooter of hub A, Porto
+    private static final long TICKET_C = 61L; // scooter of hub C, Aveiro
     private static final long MISSING = 999L;
 
     private final HubRepository hubs = mock(HubRepository.class);
@@ -52,7 +58,9 @@ class AccessScopeTest {
     private final UseRepository uses = mock(UseRepository.class);
     private final ResidentRepository residents = mock(ResidentRepository.class);
     private final FranchiseRepository franchises = mock(FranchiseRepository.class);
-    private final AccessScope scope = new AccessScope(hubs, subfleets, scooters, uses, residents, franchises);
+    private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
+    private final AccessScope scope =
+            new AccessScope(hubs, subfleets, scooters, uses, residents, franchises, tickets);
 
     private final Authentication franchiseePorto = token(Role.FRANCHISEE, null, null, PORTO);
     private final Authentication franchiseeAveiro = token(Role.FRANCHISEE, null, null, AVEIRO);
@@ -76,6 +84,10 @@ class AccessScopeTest {
         Resident r1 = withId(new Resident("R1", "r1@example.com", a), RESIDENT_1);
         Resident r2 = withId(new Resident("R2", "r2@example.com", c), RESIDENT_2);
         Use use = withId(new Use(r1, scooterA, Instant.parse("2026-01-01T10:00:00Z"), 30, 100), USE_1);
+        MaintenancePolicy policy = new MaintenancePolicy(Duration.ofHours(48));
+        Instant reported = Instant.parse("2026-01-01T10:00:00Z");
+        MaintenanceTicket ticketA = withId(MaintenanceTicket.open(scooterA, "Pneu furado", reported, policy), TICKET_A);
+        MaintenanceTicket ticketC = withId(MaintenanceTicket.open(scooterC, "Pneu furado", reported, policy), TICKET_C);
 
         when(subfleets.findById(SUBFLEET_A)).thenReturn(Optional.of(a));
         when(subfleets.findById(SUBFLEET_B)).thenReturn(Optional.of(b));
@@ -88,6 +100,8 @@ class AccessScopeTest {
         when(residents.findById(RESIDENT_1)).thenReturn(Optional.of(r1));
         when(residents.findById(RESIDENT_2)).thenReturn(Optional.of(r2));
         when(uses.findById(USE_1)).thenReturn(Optional.of(use));
+        when(tickets.findById(TICKET_A)).thenReturn(Optional.of(ticketA));
+        when(tickets.findById(TICKET_C)).thenReturn(Optional.of(ticketC));
         when(franchises.existsById(PORTO)).thenReturn(true);
         when(franchises.existsById(AVEIRO)).thenReturn(true);
         when(hubs.findById(MISSING)).thenReturn(Optional.empty());
@@ -95,6 +109,7 @@ class AccessScopeTest {
         when(scooters.findById(MISSING)).thenReturn(Optional.empty());
         when(uses.findById(MISSING)).thenReturn(Optional.empty());
         when(residents.findById(MISSING)).thenReturn(Optional.empty());
+        when(tickets.findById(MISSING)).thenReturn(Optional.empty());
     }
 
     @Test
@@ -307,6 +322,44 @@ class AccessScopeTest {
             assertThat(scope.readUse(managerA, USE_1)).isFalse();
             assertThat(scope.readUse(franchisor, USE_1)).isFalse();
             assertThat(scope.readUse(franchiseePorto, MISSING)).isTrue();
+        }
+    }
+
+    /** US13: who reads and who closes a maintenance ticket, by the hub of its scooter. */
+    @Nested
+    class MaintenanceTickets {
+        @Test
+        void franchiseeOfTheTicketsFranchiseClosesIt() {
+            assertThat(scope.ticket(franchiseePorto, TICKET_A)).isTrue();
+            assertThat(scope.ticket(franchiseeAveiro, TICKET_A)).isFalse();
+            assertThat(scope.ticket(managerA, TICKET_A)).isFalse();
+            assertThat(scope.ticket(franchisor, TICKET_A)).isFalse();
+            assertThat(scope.ticket(resident1, TICKET_A)).isFalse();
+        }
+
+        @Test
+        void franchiseeFranchisorAndManagerOfTheResidenceReadIt() {
+            assertThat(scope.readTicket(franchiseePorto, TICKET_A)).isTrue();
+            assertThat(scope.readTicket(franchisor, TICKET_A)).isTrue();
+            assertThat(scope.readTicket(managerA, TICKET_A)).isTrue();
+            assertThat(scope.readTicket(franchiseeAveiro, TICKET_A)).isFalse();
+            assertThat(scope.readTicket(managerA, TICKET_C)).isFalse();
+        }
+
+        /** The resident who reported the fault gets the ticket's address, but the ticket is not theirs to read. */
+        @Test
+        void residentDoesNotReadTickets() {
+            assertThat(scope.readTicket(resident1, TICKET_A)).isFalse();
+            assertThat(scope.readTicket(resident1, MISSING)).isFalse();
+        }
+
+        @Test
+        void missingTicketPassesForTheRolesThatUseTickets() {
+            assertThat(scope.ticket(franchiseePorto, MISSING)).isTrue();
+            assertThat(scope.ticket(managerA, MISSING)).isFalse();
+            assertThat(scope.readTicket(franchiseePorto, MISSING)).isTrue();
+            assertThat(scope.readTicket(managerA, MISSING)).isTrue();
+            assertThat(scope.readTicket(franchisor, MISSING)).isTrue();
         }
     }
 

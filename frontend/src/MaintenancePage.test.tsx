@@ -31,7 +31,8 @@ interface Call {
 
 /**
  * A small in-memory backend: Vale da Ria (1) has two open tickets, one past its deadline; Porto
- * Sereno (2) has none. Tests can make the next close fail with `failNextWith`.
+ * Sereno (2) has none. The residence Quinta das Acácias (10) of Vale da Ria has the first one. Tests
+ * can make the next close fail with `failNextWith`.
  */
 function fakeBackend() {
   const tickets = new Map<number, MaintenanceTicket[]>([
@@ -54,11 +55,8 @@ function fakeBackend() {
     const method = init?.method ?? 'GET';
     calls.push({ method, url });
     let match: RegExpMatchArray | null;
-    if (url === '/api/v1/franchises') {
-      return json(200, [
-        { id: 1, city: 'Vale da Ria' },
-        { id: 2, city: 'Porto Sereno' },
-      ]);
+    if (url === '/api/v1/subfleets/10/maintenance-tickets') {
+      return json(200, tickets.get(1)!.slice(0, 1));
     }
     if ((match = url.match(/^\/api\/v1\/franchises\/(\d+)\/maintenance-tickets$/))) {
       return json(200, tickets.get(Number(match[1])) ?? []);
@@ -96,7 +94,7 @@ function fakeBackend() {
 let backend: ReturnType<typeof fakeBackend>;
 
 async function renderPage() {
-  render(<MaintenancePage />);
+  render(<MaintenancePage franchiseId={1} />);
   await screen.findByRole('row', { name: /TR-008/ });
 }
 
@@ -113,7 +111,6 @@ describe('MaintenancePage (US13)', () => {
   it('shows the open tickets of the franchise with their scooter, hub, fault and deadline', async () => {
     await renderPage();
 
-    expect(screen.getByLabelText('Franquia')).toHaveDisplayValue('Vale da Ria');
     const late = screen.getByRole('row', { name: /TR-008/ });
     expect(late).toHaveTextContent('Hub Ria Nova');
     expect(late).toHaveTextContent('Travão traseiro não trava');
@@ -123,13 +120,13 @@ describe('MaintenancePage (US13)', () => {
     expect(onTime).not.toHaveTextContent('prazo ultrapassado');
   });
 
-  it('switching franchise shows its tickets', async () => {
+  it("loads only the tickets of the franchisee's own franchise, without choosing one", async () => {
     await renderPage();
 
-    await userEvent.selectOptions(screen.getByLabelText('Franquia'), 'Porto Sereno');
-
-    expect(await screen.findByText('Não há tickets de manutenção abertos.')).toBeInTheDocument();
-    expect(screen.queryByRole('row', { name: /TR-008/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Franquia')).not.toBeInTheDocument();
+    expect(backend.calls).toEqual([
+      { method: 'GET', url: '/api/v1/franchises/1/maintenance-tickets' },
+    ]);
   });
 
   it('closing a ticket makes the scooter available and takes the ticket off the list', async () => {
@@ -162,27 +159,34 @@ describe('MaintenancePage (US13)', () => {
     expect(screen.getByRole('row', { name: /TR-008/ })).toBeInTheDocument();
   });
 
-  it('says when there are no franchises', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) }),
-    );
+  it('says when the franchise has no open tickets', async () => {
+    render(<MaintenancePage franchiseId={2} />);
 
-    render(<MaintenancePage />);
-
-    expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
+    expect(await screen.findByText('Não há tickets de manutenção abertos.')).toBeInTheDocument();
   });
 
-  it('says when the franchises cannot be loaded', async () => {
+  it('says when the tickets cannot be loaded', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({ ok: false, status: 503, json: () => Promise.reject() }),
     );
 
-    render(<MaintenancePage />);
+    render(<MaintenancePage franchiseId={1} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível carregar as franquias: HTTP 503',
+      'Não foi possível carregar os tickets: HTTP 503',
     );
+  });
+
+  it('shows the manager the open tickets of the residence, without closing them (BR12)', async () => {
+    render(<MaintenancePage subfleetId={10} />);
+
+    const row = await screen.findByRole('row', { name: /TR-008/ });
+    expect(row).toHaveTextContent('Travão traseiro não trava');
+    expect(screen.queryByRole('row', { name: /TR-011/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fechar ticket' })).not.toBeInTheDocument();
+    expect(backend.calls).toEqual([
+      { method: 'GET', url: '/api/v1/subfleets/10/maintenance-tickets' },
+    ]);
   });
 });
