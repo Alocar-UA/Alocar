@@ -45,6 +45,13 @@ describe('App', () => {
     expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
   });
 
+  it("shows the franchisee's maintenance page (US13)", async () => {
+    renderAt('/franqueado/manutencao');
+
+    expect(screen.getByRole('heading', { name: 'Tickets de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
+  });
+
   it('navigates between the pages', async () => {
     renderAt('/');
 
@@ -53,6 +60,9 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Manutenção' }));
+    expect(screen.getByRole('heading', { name: 'Tickets de manutenção' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Hubs' }));
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
