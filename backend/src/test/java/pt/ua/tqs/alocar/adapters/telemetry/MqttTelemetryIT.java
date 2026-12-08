@@ -1,0 +1,139 @@
+package pt.ua.tqs.alocar.adapters.telemetry;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import org.eclipse.paho.mqttv5.client.MqttClient;
+import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
+import org.eclipse.paho.mqttv5.common.MqttException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestcontainersConfiguration;
+
+/**
+ * SCRUM-362 end to end inside the backend: messages of the telemetry contract published on a real
+ * Mosquitto broker (the version the simulator is tested with) reach the database. Uses the seeded
+ * scooters TR-001 and TR-002 (fleet "alocar", vehicle id = scooter code).
+ */
+@SpringBootTest
+@Testcontainers
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+class MqttTelemetryIT {
+
+    @Container
+    static final GenericContainer<?> MOSQUITTO = new GenericContainer<>("eclipse-mosquitto:2.0.22")
+            .withCommand("mosquitto", "-c", "/mosquitto-no-auth.conf")
+            .withExposedPorts(1883)
+            .waitingFor(Wait.forLogMessage(".*mosquitto version .* running.*", 1));
+
+    @DynamicPropertySource
+    static void broker(DynamicPropertyRegistry properties) {
+        properties.add("alocar.telemetry.mqtt.enabled", () -> "true");
+        properties.add("alocar.telemetry.mqtt.url", MqttTelemetryIT::brokerUrl);
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private MqttTelemetryListener listener;
+
+    private MqttClient publisher;
+    private long tr001;
+    private long tr002;
+
+    @BeforeEach
+    void setUp() throws MqttException {
+        tr001 = jdbc.queryForObject("SELECT id FROM scooters WHERE code = 'TR-001'", Long.class);
+        tr002 = jdbc.queryForObject("SELECT id FROM scooters WHERE code = 'TR-002'", Long.class);
+        publisher = new MqttClient(brokerUrl(), "mqtt-telemetry-it", new MemoryPersistence());
+        publisher.connect();
+        // The backend subscribes when the broker accepts it; messages published before are not for it.
+        await().atMost(Duration.ofSeconds(15)).until(listener::isSubscribed);
+    }
+
+    @AfterEach
+    void cleanUp() throws MqttException {
+        publisher.disconnect();
+        publisher.close();
+        jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id IN (?, ?)", tr001, tr002);
+        jdbc.update("DELETE FROM scooter_positions WHERE scooter_id IN (?, ?)", tr001, tr002);
+        jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id IN (?, ?)", tr001, tr002);
+        jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE id IN (?, ?)", tr001, tr002);
+    }
+
+    @Test
+    @Requirement("SCRUM-362")
+    void aReadingPublishedOnTheBrokerIsKeptAndMovesTheScooter() throws MqttException {
+        publish("fleet/alocar/vehicles/TR-001/telemetry", """
+                {"schemaVersion": "1.0.0", "messageId": "7d9f2c4e-3b1a-4e55-9a60-0c1f8f6b1a01",
+                 "type": "telemetry", "timestamp": "2026-11-23T08:35:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
+                 "data": {"batteryPercent": 80, "lockState": "locked", "position": {"lat": 40.6405, "lon": -8.6538},
+                          "hubId": "hub-01", "faultCode": null, "speedKmh": 12.5}}""");
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM telemetry_readings WHERE scooter_id = ? AND speed_kmh = 12.5",
+                        Long.class,
+                        tr001))
+                .isEqualTo(1L));
+        assertThat(jdbc.queryForObject(
+                        "SELECT latitude FROM scooter_positions WHERE scooter_id = ?", Double.class, tr001))
+                .isEqualTo(40.6405);
+    }
+
+    @Test
+    @Requirement("SCRUM-362")
+    void aFaultRaisedOnTheBrokerOpensATicketAndTakesTheScooterToMaintenance() throws MqttException {
+        publish("fleet/alocar/vehicles/TR-002/events", """
+                {"schemaVersion": "1.0.0", "messageId": "0b8e5a62-5d6e-4c0a-8d11-2f6c0b9f4a02",
+                 "type": "event", "timestamp": "2026-11-23T08:35:00Z", "fleetId": "alocar", "vehicleId": "TR-002",
+                 "data": {"eventType": "FAULT_RAISED", "severity": "WARNING", "faultCode": "BRAKE_WEAR",
+                          "lockState": null, "description": "Rear brake pad below threshold"}}""");
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                        "SELECT description FROM maintenance_tickets WHERE scooter_id = ? AND closed_at IS NULL",
+                        String.class,
+                        tr002))
+                .isEqualTo("Avaria detetada pela trotinete: BRAKE_WEAR (WARNING): Rear brake pad below threshold"));
+        assertThat(jdbc.queryForObject("SELECT status FROM scooters WHERE id = ?", String.class, tr002))
+                .isEqualTo("MAINTENANCE");
+    }
+
+    @Test
+    @Requirement("SCRUM-362")
+    void anInvalidMessageIsDroppedAndTheNextOneStillArrives() throws MqttException {
+        publish("fleet/alocar/vehicles/TR-001/telemetry", "not json");
+        publish("fleet/alocar/vehicles/TR-001/telemetry", """
+                {"schemaVersion": "1.0.0", "messageId": "2f6b8d10-9c3e-4b7a-a5d4-6e1f0c2b3a11",
+                 "type": "telemetry", "timestamp": "2026-11-23T08:35:05Z", "fleetId": "alocar", "vehicleId": "TR-001",
+                 "data": {"batteryPercent": 79, "lockState": "unlocked", "position": {"lat": 40.6412, "lon": -8.6501},
+                          "hubId": null, "faultCode": null, "speedKmh": 17.2}}""");
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM telemetry_readings WHERE scooter_id = ?", Long.class, tr001))
+                .isEqualTo(1L));
+    }
+
+    private void publish(String topic, String payload) throws MqttException {
+        publisher.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 1, false);
+    }
+
+    private static String brokerUrl() {
+        return "tcp://" + MOSQUITTO.getHost() + ":" + MOSQUITTO.getMappedPort(1883);
+    }
+}
