@@ -322,6 +322,11 @@ public class UseSteps {
         return hubByName.get(hub).getId();
     }
 
+    /** Lets other steps of the same scenario (e.g. {@link TelemetrySteps}) reach a scooter created here. */
+    Scooter scooterOf(String code) {
+        return scooterByCode.get(code);
+    }
+
     /** Lets other steps of the same scenario reach the use a resident started here. */
     Long activeUseOf(String resident) {
         return activeUseByResident.get(resident);
