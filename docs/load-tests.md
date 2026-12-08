@@ -71,7 +71,14 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
   ([GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)),
   partilhados pelo k6, pelo backend e pelo PostgreSQL. Os números são indicativos, não os da VM.
 - Não corre contra a VM (`deti-tqs-04`) pelas razões acima.
-- SLO3, SLO4 e SLO6 não são medidos aqui.
+- SLO3, SLO4 e SLO6 não são medidos aqui (o SLO6 mede-se no Prometheus, SCRUM-360).
+- O `short` (1 min a carga constante, sem rampa) não substitui o `full` (10 min com rampa até 50 e 100
+  utilizadores) que o QA Manual pede para validar os SLOs; o `full` ainda não correu.
+- SLO5 sem pagamento nem coima: o pagamento é feito ao iniciar a utilização (dentro do SLO1) e cada VU
+  devolve logo, por isso nunca há atraso nem coima. O QA Manual fala em «incluindo o pagamento em
+  sandbox»; o p95 do `/return` medido aqui não inclui esse custo.
+- Base de dados quase vazia (seed de demonstração mais o que o `setup()` cria) e k6, backend e PostgreSQL
+  na mesma máquina, sem latência de rede: os p95 são otimistas face a dados representativos na VM.
 
 ## Resultados de referência
 
