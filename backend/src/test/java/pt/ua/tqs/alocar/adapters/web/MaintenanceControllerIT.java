@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,17 +21,21 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 
 /**
  * US13 through HTTP, service and JPA on a real PostgreSQL, with the seeded residence (Quinta das
  * Acácias): tickets are opened by reporting faults on TR-001 and TR-002 (US07). The seeded ticket of
- * TR-003 is left alone. Each test removes its tickets and puts the scooters back.
+ * TR-003 is left alone. Each test removes its tickets and puts the scooters back. BR12: Tiago reports
+ * and picks up with his token, the demo franchisee of the residence reads and closes the tickets.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class MaintenanceControllerIT {
+
+    private static final String TIAGO = "tiago.mendes.1@exemplo.pt";
 
     @Autowired
     private MockMvcTester mvc;
@@ -41,8 +46,10 @@ class MaintenanceControllerIT {
     @Autowired
     private MutableClock clock;
 
+    @Autowired
+    private TestTokens tokens;
+
     private long franchise;
-    private long tiago;
     private long tr001;
     private long tr002;
 
@@ -51,7 +58,6 @@ class MaintenanceControllerIT {
         clock.setLocal(2026, 11, 23, 8, 35);
         franchise = id("""
                 SELECT s.franchise_id FROM subfleets s WHERE s.name = 'Residencial Quinta das Acácias'""");
-        tiago = id("SELECT id FROM residents WHERE name = 'Tiago Mendes'");
         tr001 = id("SELECT id FROM scooters WHERE code = 'TR-001'");
         tr002 = id("SELECT id FROM scooters WHERE code = 'TR-002'");
     }
@@ -160,30 +166,41 @@ class MaintenanceControllerIT {
     private long reportFault(long scooterId, String description) {
         MvcTestResult reported = mvc.post()
                 .uri("/api/v1/scooters/{id}/faults", scooterId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.resident(TIAGO))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"description\": \"%s\"}".formatted(tiago, description))
+                .content("{\"description\": \"%s\"}".formatted(description))
                 .exchange();
         assertThat(reported).hasStatus(HttpStatus.CREATED);
         return this.<Number>json(reported, "$.ticketId").longValue();
     }
 
     private MvcTestResult openTickets(long franchiseId) {
-        return mvc.get().uri("/api/v1/franchises/{id}/maintenance-tickets", franchiseId).exchange();
+        return mvc.get()
+                .uri("/api/v1/franchises/{id}/maintenance-tickets", franchiseId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
+                .exchange();
     }
 
     private MvcTestResult ticket(long ticketId) {
-        return mvc.get().uri("/api/v1/maintenance-tickets/{id}", ticketId).exchange();
+        return mvc.get()
+                .uri("/api/v1/maintenance-tickets/{id}", ticketId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
+                .exchange();
     }
 
     private MvcTestResult close(long ticketId) {
-        return mvc.post().uri("/api/v1/maintenance-tickets/{id}/close", ticketId).exchange();
+        return mvc.post()
+                .uri("/api/v1/maintenance-tickets/{id}/close", ticketId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
+                .exchange();
     }
 
     private MvcTestResult pickUp(long scooterId) {
         return mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, tokens.resident(TIAGO))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": 30}".formatted(tiago, scooterId))
+                .content("{\"scooterId\": %d, \"durationMinutes\": 30}".formatted(scooterId))
                 .exchange();
     }
 

@@ -113,6 +113,12 @@ public class UseService {
         if (price > 0) {
             paymentRepository.save(new Payment(use, PaymentKind.USE, price, PaymentStatus.PAID, use.getStartedAt()));
         }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", residentId)
+                .addKeyValue("scooterId", scooterId)
+                .addKeyValue("hubId", hub.getId())
+                .log("Use started");
         return use;
     }
 
@@ -141,6 +147,12 @@ public class UseService {
         if (fine > 0) {
             chargeFine(use, fine, now);
         }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", use.getResident().getId())
+                .addKeyValue("hubId", hubId)
+                .addKeyValue("fineCents", fine)
+                .log("Scooter returned");
         return use;
     }
 

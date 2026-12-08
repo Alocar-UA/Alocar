@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 
 /**
@@ -26,7 +27,7 @@ import pt.ua.tqs.alocar.TestcontainersConfiguration;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class FaultControllerIT {
 
     @Autowired
@@ -37,6 +38,9 @@ class FaultControllerIT {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private TestTokens tokens;
 
     private long tiago;
     private long tr002;
@@ -77,8 +81,10 @@ class FaultControllerIT {
                 .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"))
                 .hasPathSatisfying("$.deadline", v -> assertThat(v).asString().isEqualTo("2026-11-25T08:35:00Z"));
         assertThat(scooterStatus("TR-002")).isEqualTo("MAINTENANCE");
-        assertThat(mvc.get().uri(reported.getResponse().getHeader(HttpHeaders.LOCATION)))
-                .as("the Location opens the ticket")
+        assertThat(mvc.get()
+                        .uri(reported.getResponse().getHeader(HttpHeaders.LOCATION))
+                        .header(HttpHeaders.AUTHORIZATION, tokens.franchisee()))
+                .as("the Location opens the ticket (for the franchisee, BR12)")
                 .hasStatus(HttpStatus.OK);
     }
 
@@ -89,9 +95,9 @@ class FaultControllerIT {
 
         assertThat(mvc.post()
                         .uri("/api/v1/uses")
+                        .header(HttpHeaders.AUTHORIZATION, asTiago())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": 30}"
-                                .formatted(tiago, tr002)))
+                        .content("{\"scooterId\": %d, \"durationMinutes\": 30}".formatted(tr002)))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .hasPathSatisfying("$.rule", v -> assertThat(v).asString().isEqualTo("BR3"));
@@ -125,9 +131,16 @@ class FaultControllerIT {
     private MvcTestResult report(long scooterId, String description) {
         return mvc.post()
                 .uri("/api/v1/scooters/{id}/faults", scooterId)
+                .header(HttpHeaders.AUTHORIZATION, asTiago())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"description\": \"%s\"}".formatted(tiago, description))
+                .content("{\"description\": \"%s\"}".formatted(description))
                 .exchange();
+    }
+
+    /** BR12: the resident reporting is the token's (Tiago Mendes, seeded with a demo account). */
+    private String asTiago() {
+        String email = jdbc.queryForObject("SELECT email FROM residents WHERE id = ?", String.class, tiago);
+        return tokens.resident(email);
     }
 
     private String scooterStatus(String code) {
