@@ -10,7 +10,7 @@ import { unique } from '../support/unique';
 
 test(
   'the franchisor registers a franchise and its holder activates the account',
-  story('SCRUM-361'),
+  story('SCRUM-104', 'SCRUM-361'),
   async ({ page, browser }) => {
     const id = unique();
     const city = `Cidade E2E ${id}`;

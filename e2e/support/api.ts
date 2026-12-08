@@ -42,6 +42,10 @@ export async function registerHub(api: Api, subfleetId: number, hub: NewHub) {
   return (await api.post(`/api/v1/subfleets/${subfleetId}/hubs`, hub)) as { id: number };
 }
 
+export async function addScooter(api: Api, hubId: number) {
+  return (await api.post(`/api/v1/hubs/${hubId}/scooters`, {})) as { id: number; code: string };
+}
+
 export async function myFranchiseId(api: Api): Promise<number> {
   const me = (await api.get('/api/v1/me')) as { franchiseId: number | null };
   if (me.franchiseId === null) {
