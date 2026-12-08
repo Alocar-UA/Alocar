@@ -72,6 +72,11 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
   partilhados pelo k6, pelo backend e pelo PostgreSQL. Os números são indicativos, não os da VM.
 - Não corre contra a VM (`deti-tqs-04`) pelas razões acima.
 - SLO3, SLO4 e SLO6 não são medidos aqui.
+- SLO5 mede só devoluções a tempo: cada utilização é devolvida logo a seguir a começar, por isso não há
+  coima nem chamada ao gateway de pagamento na devolução (o pagamento da duração acontece no início, em
+  `POST /uses`). Uma devolução com coima precisa de 10 min de atraso depois de uma duração mínima de
+  10 min, o que não cabe nos perfis `short` (1 min) nem `full` (10 min). O ramo mais lento do SLO5 fica
+  por medir; um teste de integração ou um relógio controlável no backend seriam a forma de o cobrir.
 
 ## Resultados de referência
 
