@@ -135,6 +135,9 @@ jobs:
       DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
       FRONTEND_PORT: ${{ vars.FRONTEND_PORT || '80' }}
       BACKEND_PORT: ${{ vars.BACKEND_PORT || '8080' }}
+      GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+      GRAFANA_PORT: ${{ vars.GRAFANA_PORT || '3000' }}
+      PROMETHEUS_PORT: ${{ vars.PROMETHEUS_PORT || '9090' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -147,6 +150,10 @@ jobs:
           fi
           if [ -z "$JWT_SECRET" ]; then
             echo "::error::Secret JWT_SECRET is missing (repository or deti-vm environment secret, see docs/deployment.md)."
+            exit 1
+          fi
+          if [ -z "$GRAFANA_ADMIN_PASSWORD" ]; then
+            echo "::error::Secret GRAFANA_ADMIN_PASSWORD is missing (repository or deti-vm environment secret, see docs/observability.md)."
             exit 1
           fi
       - uses: docker/login-action@v3
