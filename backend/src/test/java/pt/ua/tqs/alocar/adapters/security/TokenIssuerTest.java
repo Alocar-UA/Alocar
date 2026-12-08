@@ -3,7 +3,6 @@ package pt.ua.tqs.alocar.adapters.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,7 +94,6 @@ class TokenIssuerTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew() {
         IssuedToken issued = issuer.issue(withId(Account.invitedManager(5L, "gestor@alocar.demo", NOW), 42L));
 

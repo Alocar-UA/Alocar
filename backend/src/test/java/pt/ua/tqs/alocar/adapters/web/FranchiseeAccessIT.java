@@ -102,7 +102,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchiseeListsOnlyTheirFranchise() {
         assertThat(call(mvc.get().uri("/api/v1/franchises"), tokens.franchisee()))
                 .hasStatus(HttpStatus.OK)
@@ -113,7 +113,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchisorListsAllFranchisesAndOtherRolesCannot() {
         assertThat(call(mvc.get().uri("/api/v1/franchises"), tokens.franchisor()))
                 .hasStatus(HttpStatus.OK)
@@ -126,7 +126,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-98")
     void franchiseeCannotCreateASubfleetInAnotherFranchise() {
         assertThat(createSubfleet(portoSereno, TEST_SUBFLEET, tokens.franchisee())).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(jdbc.queryForObject(
@@ -135,7 +135,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-102")
     void franchiseeCannotChangeTheTariffOfAnotherFranchise() {
         Map<String, Object> before = tariffOf(portoSereno);
 
@@ -145,7 +145,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-98")
     void franchiseeCannotManageTheJoinLinkOfAnotherFranchisesSubfleet() {
         String token = jdbc.queryForObject("SELECT join_token FROM subfleets WHERE id = ?", String.class, farol);
 
@@ -160,7 +160,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-99")
     void franchiseeCannotReadOrChangeTheFleetOfAnotherFranchise() {
         String franchisee = tokens.franchisee();
 
@@ -179,7 +179,7 @@ class FranchiseeAccessIT {
 
     /** Review focus 5: the franchisee moves scooters only within their franchise (origin and target). */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-99")
     void franchiseeCannotTransferAScooterToAHubOfAnotherFranchise() {
         assertThat(transfer(scooter.getId(), farolHub.getId(), tokens.franchisee())).hasStatus(HttpStatus.FORBIDDEN);
 
@@ -189,7 +189,7 @@ class FranchiseeAccessIT {
 
     /** The origin side of the same rule: another franchise's scooter cannot be moved into one's own hub. */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-99")
     void franchiseeCannotTransferAScooterOfAnotherFranchiseIntoTheirHub() {
         Scooter farolScooter = scooters.save(new Scooter(
                 "BR12-" + UUID.randomUUID().toString().substring(0, 8), farolHub, ScooterStatus.AVAILABLE));
@@ -202,7 +202,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement({"SCRUM-98", "SCRUM-99", "SCRUM-102"})
     void franchiseeManagesTheirOwnFranchise() {
         String franchisee = tokens.franchisee();
 
@@ -239,7 +239,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement({"SCRUM-98", "SCRUM-99", "SCRUM-102"})
     void franchisorReadsAnyFranchiseButDoesNotManageIt() {
         String franchisor = tokens.franchisor();
 
@@ -266,7 +266,7 @@ class FranchiseeAccessIT {
 
     /** The franchisor reads the subfleet but not its join token; only who shares the link sees it. */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-98")
     void franchisorReadsASubfleetWithoutItsJoinToken() {
         MvcTestResult result = call(mvc.get().uri("/api/v1/subfleets/{id}", farol), tokens.franchisor());
 
@@ -277,7 +277,7 @@ class FranchiseeAccessIT {
 
     /** US08: the manager reads their subfleet with the join link, to share it with the residents. */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-96")
     void managerReadsTheirSubfleetWithTheJoinLink() {
         String token = jdbc.queryForObject("SELECT join_token FROM subfleets WHERE id = ?", String.class, acacias);
 
@@ -291,7 +291,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-98")
     void franchiseeReadsTheJoinLinkOfTheirSubfleets() {
         String token = jdbc.queryForObject("SELECT join_token FROM subfleets WHERE id = ?", String.class, jardim);
 
@@ -302,7 +302,7 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-96")
     void managerOnlyReadsTheirOwnSubfleet() {
         String manager = tokens.manager();
 
@@ -323,7 +323,6 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void residentCannotManageTheFranchise() {
         String resident = residentToken();
 
@@ -334,7 +333,6 @@ class FranchiseeAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void withoutATokenTheFranchiseEndpointsAreUnauthorized() {
         assertThat(call(mvc.get().uri("/api/v1/franchises"), null)).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(call(mvc.get().uri("/api/v1/franchises/{id}/subfleets", valeDaRia), null))
