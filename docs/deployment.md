@@ -49,7 +49,7 @@ stored in GitHub.
 | ---- | ---------------------- |
 | Application | http://deti-tqs-04.ua.pt/ |
 | API docs (Swagger UI) | http://deti-tqs-04.ua.pt:8080/swagger-ui.html |
-| Health | http://deti-tqs-04.ua.pt:8080/actuator/health |
+| Health | inside the VM: `docker compose -p alocar exec backend wget -qO- localhost:8081/actuator/health` (management port, not published) |
 
 A manual redeploy of a release: Actions tab > **CD** > *Run workflow*, field *tag* (e.g. `v0.4`).
 
@@ -79,6 +79,7 @@ ever added to this repository, give this one a dedicated label and use it in `cd
 
 ### On GitHub (repository settings, admin)
 
+- **Secrets and variables > Actions > New repository secret** `GRAFANA_ADMIN_PASSWORD`: password of the Grafana `admin` user (required; see [observability.md](observability.md)).
 - **Secrets and variables > Actions > New repository secret** `DB_PASSWORD`: a long random
   password (e.g. `openssl rand -base64 24`). It is set on the first deployment, when the database
   volume is created; changing it later also requires changing it inside PostgreSQL (or deleting the

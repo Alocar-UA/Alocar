@@ -7,6 +7,7 @@ import java.time.Duration;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -33,7 +34,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 /**
  * BR12: stateless API secured by an HS256 JWT in the Authorization header. Authorities are
  * ROLE_&lt;role&gt;; the scope checks live in the controllers (@PreAuthorize). Only login, activation,
- * sign-up, the health check and the API docs are public; every other request under /api needs a
+ * sign-up, the health check, the API docs and the Prometheus metrics are public; every other request under /api needs a
  * token (401 without one) and any other path is refused. On the public endpoints the Authorization
  * header is ignored, so a stale token does not make them answer 401.
  */
@@ -44,12 +45,17 @@ public class SecurityConfiguration {
 
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
 
-    /** Login, activation, sign-up, the health check and the API docs. */
+    /**
+     * Login, activation, sign-up, the health check, the API docs and the Prometheus scrape endpoint. The
+     * actuator runs on its own management port (8081, not published on the VM), so the API port does not
+     * serve /actuator and the metrics only reach Prometheus over the compose network.
+     */
     static final RequestMatcher PUBLIC_ENDPOINTS = new OrRequestMatcher(
             PATHS.matcher(HttpMethod.POST, "/api/v1/auth/login"),
             PATHS.matcher(HttpMethod.POST, "/api/v1/activations"),
             PATHS.matcher(HttpMethod.POST, "/api/v1/residents"),
             PATHS.matcher("/actuator/health/**"),
+            EndpointRequest.to("prometheus"),
             PATHS.matcher("/v3/api-docs/**"),
             PATHS.matcher("/swagger-ui/**"),
             PATHS.matcher("/swagger-ui.html"));

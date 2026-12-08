@@ -135,6 +135,7 @@ jobs:
     env:
       DB_PASSWORD: ci-only-password
       JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
+      GRAFANA_ADMIN_PASSWORD: ci-only-grafana-password
     steps:
       - uses: actions/checkout@v7
       - name: Start the stack
@@ -148,6 +149,11 @@ jobs:
           done
           docker compose logs backend
           exit 1
+      - name: Prometheus scrapes the backend and Grafana has the dashboard
+        run: scripts/check-observability.sh
+      - name: Logs of the monitoring services
+        if: failure()
+        run: docker compose logs prometheus grafana
       - name: Stop the stack
         if: always()
         run: docker compose down -v
