@@ -162,14 +162,16 @@ function fakeBackend() {
 
 let backend: ReturnType<typeof fakeBackend>;
 
-/** The API lists franchises by city and subfleets by name, so the page opens on the first of each. */
+/** The API lists subfleets by name, so the page opens on the first of them. */
 async function renderPage() {
-  render(<FleetPage />);
-  await screen.findByRole('region', { name: 'Hub Farol' });
-  await userEvent.selectOptions(screen.getByLabelText('Franquia'), 'Vale da Ria');
+  render(<FleetPage franchiseId={1} />);
   await screen.findByRole('region', { name: 'Hub Jardim' });
-  await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Residência Ria Nova');
+  await userEvent.selectOptions(subfleetSelect(), 'Residência Ria Nova');
   await screen.findByRole('region', { name: 'Hub Ria Nova' });
+}
+
+function subfleetSelect() {
+  return screen.getByLabelText('Subfrota');
 }
 
 function lastPost() {
@@ -190,8 +192,7 @@ describe('FleetPage (US11)', () => {
   it('shows the hubs of the chosen subfleet with their places and scooters', async () => {
     await renderPage();
 
-    expect(screen.getByLabelText('Franquia')).toHaveDisplayValue('Vale da Ria');
-    expect(screen.getByLabelText('Subfrota')).toHaveDisplayValue('Residência Ria Nova');
+    expect(subfleetSelect()).toHaveDisplayValue('Residência Ria Nova');
     const riaNova = screen.getByRole('region', { name: 'Hub Ria Nova' });
     expect(riaNova).toHaveTextContent('2 de 2 lugares ocupados');
     expect(within(riaNova).getByText('TR-007 (disponível)')).toBeInTheDocument();
@@ -199,17 +200,13 @@ describe('FleetPage (US11)', () => {
     expect(screen.queryByRole('region', { name: 'Hub Jardim' })).not.toBeInTheDocument();
   });
 
-  it('switching subfleet and franchise shows their hubs', async () => {
+  it('switching subfleet shows its hubs', async () => {
     await renderPage();
 
-    await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Condomínio Jardim do Rio');
+    await userEvent.selectOptions(subfleetSelect(), 'Condomínio Jardim do Rio');
     expect(await screen.findByRole('region', { name: 'Hub Jardim' })).toHaveTextContent(
       '0 de 4 lugares ocupados',
     );
-
-    await userEvent.selectOptions(screen.getByLabelText('Franquia'), 'Porto Sereno');
-    expect(await screen.findByRole('region', { name: 'Hub Farol' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Subfrota')).toHaveDisplayValue('Residência Farol Azul');
   });
 
   it('registers a hub in the subfleet', async () => {
@@ -244,7 +241,7 @@ describe('FleetPage (US11)', () => {
 
   it('adds a scooter to a hub and shows its generated code', async () => {
     await renderPage();
-    await userEvent.selectOptions(screen.getByLabelText('Subfrota'), 'Condomínio Jardim do Rio');
+    await userEvent.selectOptions(subfleetSelect(), 'Condomínio Jardim do Rio');
     const jardim = await screen.findByRole('region', { name: 'Hub Jardim' });
 
     await userEvent.click(within(jardim).getByRole('button', { name: 'Adicionar trotinete' }));
@@ -316,10 +313,17 @@ describe('FleetPage (US11)', () => {
     );
   });
 
-  it('shows an error when the franchises cannot be loaded', async () => {
+  it('does not list franchises', async () => {
+    await renderPage();
+
+    expect(backend.calls.some((c) => c.url === '/api/v1/franchises')).toBe(false);
+    expect(screen.queryByRole('combobox', { name: 'Franquia' })).not.toBeInTheDocument();
+  });
+
+  it('shows an error when the fleet cannot be loaded', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
 
-    render(<FleetPage />);
+    render(<FleetPage franchiseId={1} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500');
   });

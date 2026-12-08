@@ -3,7 +3,6 @@ package pt.ua.tqs.alocar.adapters.telemetry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,25 +17,21 @@ class TelemetryMessageReaderTest {
     private final TelemetryMessageReader reader = new TelemetryMessageReader("alocar");
 
     @Test
-    @Requirement("SCRUM-362")
     void aNewerMinorVersionIsRead() {
         assertThat(reader.read(TOPIC, telemetry("1.3.0", "alocar", "TR-001"))).isInstanceOf(Reading.class);
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void aNewerMajorVersionIsRefused() {
         assertRefused(TOPIC, telemetry("2.0.0", "alocar", "TR-001"));
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void theVehicleOfTheTopicMustBeTheOneOfTheMessage() {
         assertRefused("fleet/alocar/vehicles/TR-002/telemetry", telemetry("1.0.0", "alocar", "TR-001"));
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void theFleetOfTheMessageMustBeTheOneOfTheTopic() {
         assertRefused(TOPIC, telemetry("1.0.0", "outra", "TR-001"));
     }
@@ -49,20 +44,17 @@ class TelemetryMessageReaderTest {
                 "fleet/alocar/vehicles/TR-001",
                 "fleet/alocar/vehicles/TR-001/telemetry/extra"
             })
-    @Requirement("SCRUM-362")
     void topicsOfOtherFleetsOrKindsAreRefused(String topic) {
         assertRefused(topic, telemetry("1.0.0", topic.split("/")[1], "TR-001"));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "not json", "[]", "{\"schemaVersion\": \"1.0.0\"}"})
-    @Requirement("SCRUM-362")
     void malformedPayloadsAreRefused(String payload) {
         assertRefused(TOPIC, payload.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void aNegativeSpeedIsRefused() {
         byte[] payload = new String(telemetry("1.0.0", "alocar", "TR-001"), StandardCharsets.UTF_8)
                 .replace("\"speedKmh\": 12.5", "\"speedKmh\": -1")

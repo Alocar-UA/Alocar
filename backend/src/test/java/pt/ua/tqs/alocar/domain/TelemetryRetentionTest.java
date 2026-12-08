@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class TelemetryRetentionTest {
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void readingsOlderThanTheRetentionAreTheOnesToDelete() {
         TelemetryRetention retention = new TelemetryRetention(Duration.ofDays(7));
 
@@ -21,7 +21,7 @@ class TelemetryRetentionTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void retentionMustBePositive() {
         assertThatThrownBy(() -> new TelemetryRetention(Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new TelemetryRetention(Duration.ofDays(-1)))

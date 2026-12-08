@@ -42,3 +42,18 @@ Funcionalidade: Abrir ticket de manutenção a partir das avarias (US13, UC9)
     E que o técnico fechou o ticket
     Quando o técnico repara a trotinete e fecha o ticket
     Então o pedido é recusado pela TICKET_CLOSED
+
+  @SCRUM-101 @BR12
+  Cenário: O gestor acompanha os tickets da sua residência, mas não os fecha
+    Dado que o residente "Tiago" reportou uma avaria na trotinete "RN-01"
+    Quando o gestor da residência "Residência Ria Nova" tenta fechar o ticket
+    Então o ticket não é fechado por falta de permissão
+    E o gestor da residência "Residência Ria Nova" vê o ticket da trotinete "RN-01" nos tickets abertos
+    E a trotinete "RN-01" fica em manutenção
+
+  @SCRUM-101 @BR12
+  Cenário: Um franqueado não fecha os tickets de outra cidade
+    Dado que o residente "Tiago" reportou uma avaria na trotinete "RN-01"
+    Quando o franqueado de outra cidade tenta fechar o ticket
+    Então o ticket não é fechado por falta de permissão
+    E a trotinete "RN-01" fica em manutenção

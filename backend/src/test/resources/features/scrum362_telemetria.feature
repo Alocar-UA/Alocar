@@ -1,5 +1,4 @@
 # language: pt
-@REQ_SCRUM-362
 Funcionalidade: Receber a telemetria das trotinetes (SCRUM-362, BR9)
   Cada trotinete envia a sua posição de 5 em 5 segundos pelo broker MQTT (simulador de frota). O backend
   guarda as leituras e a última posição de cada trotinete; uma avaria que a trotinete deteta abre um

@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,17 +21,25 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 
 /**
  * US13 through HTTP, service and JPA on a real PostgreSQL, with the seeded residence (Quinta das
  * Acácias): tickets are opened by reporting faults on TR-001 and TR-002 (US07). The seeded ticket of
- * TR-003 is left alone. Each test removes its tickets and puts the scooters back.
+ * TR-003 is left alone. Each test removes its tickets and puts the scooters back. BR12: Tiago reports
+ * and picks up with his token, the demo franchisee of the residence reads and closes the tickets; the
+ * franchisor and the manager of the residence only read them, the resident does not read them.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class MaintenanceControllerIT {
+
+    private static final String TIAGO = "tiago.mendes.1@exemplo.pt";
+    private static final String OTHER_FRANCHISEE = "franqueado.maintenancecontrollerit@exemplo.pt";
 
     @Autowired
     private MockMvcTester mvc;
@@ -41,8 +50,15 @@ class MaintenanceControllerIT {
     @Autowired
     private MutableClock clock;
 
+    @Autowired
+    private TestTokens tokens;
+
+    @Autowired
+    private AccountRepository accounts;
+
     private long franchise;
-    private long tiago;
+    private long acacias;
+    private long jardim;
     private long tr001;
     private long tr002;
 
@@ -51,7 +67,8 @@ class MaintenanceControllerIT {
         clock.setLocal(2026, 11, 23, 8, 35);
         franchise = id("""
                 SELECT s.franchise_id FROM subfleets s WHERE s.name = 'Residencial Quinta das Acácias'""");
-        tiago = id("SELECT id FROM residents WHERE name = 'Tiago Mendes'");
+        acacias = id("SELECT min(id) FROM subfleets WHERE name = 'Residencial Quinta das Acácias'");
+        jardim = id("SELECT min(id) FROM subfleets WHERE name = 'Condomínio Jardim do Rio'");
         tr001 = id("SELECT id FROM scooters WHERE code = 'TR-001'");
         tr002 = id("SELECT id FROM scooters WHERE code = 'TR-002'");
     }
@@ -62,6 +79,7 @@ class MaintenanceControllerIT {
         jdbc.update("DELETE FROM uses");
         jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE id IN (?, ?)", tr001, tr002);
+        jdbc.update("DELETE FROM accounts WHERE email = ?", OTHER_FRANCHISEE);
     }
 
     @Test
@@ -157,33 +175,139 @@ class MaintenanceControllerIT {
         assertThat(openTickets(999_999L)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    /** BR12: the manager of Quinta das Acácias follows its tickets, but does not close them. */
+    @Test
+    @Requirement("SCRUM-101")
+    void managerReadsTheTicketsOfTheirResidenceButDoesNotCloseThem() {
+        long ticket = reportFault(tr002, "Pneu furado");
+
+        MvcTestResult open = openTicketsOfResidence(acacias, tokens.manager());
+        assertThat(open).hasStatus(HttpStatus.OK);
+        assertThat(this.<List<Integer>>json(open, "$[*].id")).contains((int) ticket);
+        assertThat(ticket(ticket, tokens.manager())).hasStatus(HttpStatus.OK);
+
+        assertThat(close(ticket, tokens.manager())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(openTicketsOfResidence(jardim, tokens.manager()))
+                .as("another residence of the same franchise")
+                .hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(openTickets(franchise, tokens.manager())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(scooterStatus(tr002)).isEqualTo("MAINTENANCE");
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void franchiseeAlsoReadsTheTicketsOfOneResidence() {
+        long ticket = reportFault(tr002, "Pneu furado");
+
+        MvcTestResult open = openTicketsOfResidence(acacias, tokens.franchisee());
+
+        assertThat(open).hasStatus(HttpStatus.OK);
+        assertThat(this.<List<Integer>>json(open, "$[*].id")).contains((int) ticket);
+        assertThat(this.<List<Integer>>json(openTicketsOfResidence(jardim, tokens.franchisee()), "$[*].id"))
+                .as("the ticket is only in the residence of its scooter")
+                .doesNotContain((int) ticket);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void franchisorReadsTheTicketsButDoesNotCloseThem() {
+        long ticket = reportFault(tr002, "Pneu furado");
+
+        assertThat(openTickets(franchise, tokens.franchisor())).hasStatus(HttpStatus.OK);
+        assertThat(ticket(ticket, tokens.franchisor())).hasStatus(HttpStatus.OK);
+        assertThat(close(ticket, tokens.franchisor())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(scooterStatus(tr002)).isEqualTo("MAINTENANCE");
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void franchiseeOfAnotherCityNeitherReadsNorClosesTheTicket() {
+        long ticket = reportFault(tr002, "Pneu furado");
+        long portoSereno = id("SELECT id FROM franchises WHERE city = 'Porto Sereno'");
+        String other = tokens.forAccount(
+                accounts.save(Account.invitedFranchisee(portoSereno, OTHER_FRANCHISEE, clock.instant())));
+
+        assertThat(openTickets(franchise, other)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(openTicketsOfResidence(acacias, other)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(ticket(ticket, other)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(close(ticket, other)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(scooterStatus(tr002)).isEqualTo("MAINTENANCE");
+    }
+
+    /** The resident gets the ticket's address when reporting (US07), but reading it is for the staff. */
+    @Test
+    @Requirement("SCRUM-101")
+    void residentWhoReportedDoesNotReadTheTicket() {
+        long ticket = reportFault(tr002, "Pneu furado");
+
+        assertThat(ticket(ticket, tokens.resident(TIAGO))).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(close(ticket, tokens.resident(TIAGO))).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(openTicketsOfResidence(acacias, tokens.resident(TIAGO))).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void unknownResidenceIsNotFound() {
+        assertThat(openTicketsOfResidence(999_999L, tokens.franchisee())).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
     private long reportFault(long scooterId, String description) {
         MvcTestResult reported = mvc.post()
                 .uri("/api/v1/scooters/{id}/faults", scooterId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.resident(TIAGO))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"description\": \"%s\"}".formatted(tiago, description))
+                .content("{\"description\": \"%s\"}".formatted(description))
                 .exchange();
         assertThat(reported).hasStatus(HttpStatus.CREATED);
         return this.<Number>json(reported, "$.ticketId").longValue();
     }
 
     private MvcTestResult openTickets(long franchiseId) {
-        return mvc.get().uri("/api/v1/franchises/{id}/maintenance-tickets", franchiseId).exchange();
+        return openTickets(franchiseId, tokens.franchisee());
+    }
+
+    private MvcTestResult openTickets(long franchiseId, String authorization) {
+        return mvc.get()
+                .uri("/api/v1/franchises/{id}/maintenance-tickets", franchiseId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .exchange();
+    }
+
+    private MvcTestResult openTicketsOfResidence(long subfleetId, String authorization) {
+        return mvc.get()
+                .uri("/api/v1/subfleets/{id}/maintenance-tickets", subfleetId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .exchange();
     }
 
     private MvcTestResult ticket(long ticketId) {
-        return mvc.get().uri("/api/v1/maintenance-tickets/{id}", ticketId).exchange();
+        return ticket(ticketId, tokens.franchisee());
+    }
+
+    private MvcTestResult ticket(long ticketId, String authorization) {
+        return mvc.get()
+                .uri("/api/v1/maintenance-tickets/{id}", ticketId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .exchange();
     }
 
     private MvcTestResult close(long ticketId) {
-        return mvc.post().uri("/api/v1/maintenance-tickets/{id}/close", ticketId).exchange();
+        return close(ticketId, tokens.franchisee());
+    }
+
+    private MvcTestResult close(long ticketId, String authorization) {
+        return mvc.post()
+                .uri("/api/v1/maintenance-tickets/{id}/close", ticketId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .exchange();
     }
 
     private MvcTestResult pickUp(long scooterId) {
         return mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, tokens.resident(TIAGO))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": 30}".formatted(tiago, scooterId))
+                .content("{\"scooterId\": %d, \"durationMinutes\": 30}".formatted(scooterId))
                 .exchange();
     }
 

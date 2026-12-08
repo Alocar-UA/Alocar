@@ -78,7 +78,7 @@ class MqttTelemetryIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingPublishedOnTheBrokerIsKeptAndMovesTheScooter() throws MqttException {
         publish("fleet/alocar/vehicles/TR-001/telemetry", """
                 {"schemaVersion": "1.0.0", "messageId": "7d9f2c4e-3b1a-4e55-9a60-0c1f8f6b1a01",
@@ -97,7 +97,7 @@ class MqttTelemetryIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aFaultRaisedOnTheBrokerOpensATicketAndTakesTheScooterToMaintenance() throws MqttException {
         publish("fleet/alocar/vehicles/TR-002/events", """
                 {"schemaVersion": "1.0.0", "messageId": "0b8e5a62-5d6e-4c0a-8d11-2f6c0b9f4a02",
@@ -115,7 +115,6 @@ class MqttTelemetryIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void anInvalidMessageIsDroppedAndTheNextOneStillArrives() throws MqttException {
         publish("fleet/alocar/vehicles/TR-001/telemetry", "not json");
         publish("fleet/alocar/vehicles/TR-001/telemetry", """

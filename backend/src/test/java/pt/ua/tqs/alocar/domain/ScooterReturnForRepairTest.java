@@ -14,7 +14,7 @@ class ScooterReturnForRepairTest {
     private final Hub hub = new Hub("Hub Bloco A", "A", 8);
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aScooterInUseReturnedForRepairGoesToMaintenance() {
         Scooter scooter = new Scooter("TR-004", hub, ScooterStatus.IN_USE);
 
@@ -26,7 +26,7 @@ class ScooterReturnForRepairTest {
 
     @ParameterizedTest
     @EnumSource(value = ScooterStatus.class, names = "IN_USE", mode = EnumSource.Mode.EXCLUDE)
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void onlyAScooterInUseIsReturned(ScooterStatus status) {
         Scooter scooter = new Scooter("TR-004", hub, status);
 

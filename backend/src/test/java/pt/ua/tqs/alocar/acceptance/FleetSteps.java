@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -22,8 +23,8 @@ import pt.ua.tqs.alocar.domain.ScooterStatus;
 /**
  * Steps for US11 (the franchisee registers hubs and scooters and transfers scooters between the
  * subfleets of the city). Franchises and subfleets come from {@link SubfleetSteps} (same scenario,
- * unique per scenario); everything else goes through the REST API, except putting a scooter in use
- * or in maintenance, which other stories do.
+ * unique per scenario); everything else goes through the REST API, signed by the franchisee of the
+ * subfleet's city (BR12), except putting a scooter in use or in maintenance, which other stories do.
  */
 public class FleetSteps {
 
@@ -40,12 +41,14 @@ public class FleetSteps {
     private final Map<String, String> subfleetByHub = new HashMap<>();
     private final Map<String, List<Long>> scootersByHub = new HashMap<>();
     private Long lastScooterId;
+    private String lastScooterHub;
     private MvcTestResult lastResult;
 
     @Quando("o franqueado regista o hub {string} com capacidade {int} na subfrota {string}")
     public void registerHub(String hub, int capacity, String subfleet) {
         lastResult = mvc.post()
                 .uri("/api/v1/subfleets/{subfleetId}/hubs", subfleets.subfleetIdOf(subfleet))
+                .header(HttpHeaders.AUTHORIZATION, subfleets.franchiseeAuthorizationOfSubfleet(subfleet))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"%s\", \"block\": \"Entrada\", \"capacity\": %d}".formatted(hub, capacity))
                 .exchange();
@@ -65,6 +68,7 @@ public class FleetSteps {
     public void addScooter(String hub) {
         lastResult = mvc.post()
                 .uri("/api/v1/hubs/{hubId}/scooters", hubIdByName.get(hub))
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorizationOfHub(hub))
                 .exchange();
         if (lastResult.getResponse().getStatus() == 201) {
             lastScooterId = json(lastResult, "$.id", Number.class).longValue();
@@ -89,8 +93,10 @@ public class FleetSteps {
     @Quando("o franqueado transfere a trotinete do hub {string} para o hub {string}")
     public void transfer(String from, String to) {
         lastScooterId = firstScooterOf(from);
+        lastScooterHub = from;
         lastResult = mvc.post()
                 .uri("/api/v1/scooters/{scooterId}/transfers", lastScooterId)
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorizationOfHub(from))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": %d}".formatted(hubIdByName.get(to)))
                 .exchange();
@@ -124,6 +130,11 @@ public class FleetSteps {
         assertThat(json(lastResult, "$.rule", String.class)).isEqualTo(rule);
     }
 
+    @Então("a transferência é recusada por falta de permissão")
+    public void transferRefusedForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
     @E("o histórico da trotinete mostra a transferência do hub {string} para o hub {string}")
     public void historyShowsTransfer(String from, String to) {
         String history = transfersOf(lastScooterId);
@@ -136,6 +147,11 @@ public class FleetSteps {
         assertThat(JsonPath.<List<Object>>read(transfersOf(lastScooterId), "$")).isEmpty();
     }
 
+    /** BR12: the franchisee of the city of the hub's subfleet. */
+    private String franchiseeAuthorizationOfHub(String hub) {
+        return subfleets.franchiseeAuthorizationOfSubfleet(subfleetByHub.get(hub));
+    }
+
     private Long firstScooterOf(String hub) {
         return scootersByHub.get(hub).getFirst();
     }
@@ -143,14 +159,17 @@ public class FleetSteps {
     private String hubsOf(String subfleet) {
         MvcTestResult result = mvc.get()
                 .uri("/api/v1/subfleets/{subfleetId}/hubs", subfleets.subfleetIdOf(subfleet))
+                .header(HttpHeaders.AUTHORIZATION, subfleets.franchiseeAuthorizationOfSubfleet(subfleet))
                 .exchange();
         assertThat(result).hasStatus(200);
         return content(result);
     }
 
     private String transfersOf(Long scooterId) {
-        MvcTestResult result =
-                mvc.get().uri("/api/v1/scooters/{scooterId}/transfers", scooterId).exchange();
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters/{scooterId}/transfers", scooterId)
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorizationOfHub(lastScooterHub))
+                .exchange();
         assertThat(result).hasStatus(200);
         return content(result);
     }

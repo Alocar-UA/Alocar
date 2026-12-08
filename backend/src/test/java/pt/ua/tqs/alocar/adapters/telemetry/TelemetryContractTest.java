@@ -25,27 +25,27 @@ class TelemetryContractTest {
     private final TelemetryMessageReader reader = new TelemetryMessageReader("fleet-01");
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingInAHubGivesThePositionTheSpeedAndTheTime() {
         assertThat(read("valid/telemetry-in-hub.json"))
                 .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:00:00Z"), 40.6405, -8.6538, 0.0));
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingOnTheMoveGivesItsSpeed() {
         assertThat(read("valid/telemetry-moving-no-hub.json"))
                 .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:07:30Z"), 40.6412, -8.6501, 17.2));
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingWithoutPositionHasNothingToRecord() {
         assertThat(read("valid/telemetry-hub-only-with-fault.json")).isInstanceOf(Ignored.class);
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aRaisedFaultGivesItsCodeSeverityAndDescription() {
         assertThat(read("valid/event-fault-raised.json"))
                 .isEqualTo(new FaultRaised(
@@ -63,7 +63,6 @@ class TelemetryContractTest {
                 "valid/event-lock-changed.json",
                 "valid/event-unknown-type-from-newer-minor.json"
             })
-    @Requirement("SCRUM-362")
     void otherEventsAreValidButIgnored(String example) {
         // A cleared fault does not close the ticket: the technician does (BR11). Unknown event types of a
         // newer minor version must be ignored, as the contract asks.
@@ -82,13 +81,12 @@ class TelemetryContractTest {
                 "invalid/event-fault-raised-without-fault-code.json",
                 "invalid/event-unknown-severity.json"
             })
-    @Requirement("SCRUM-362")
     void invalidMessagesAreRefused(String example) {
         assertThatThrownBy(() -> read(example)).isInstanceOf(InvalidTelemetryMessageException.class);
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingWithNeitherPositionNorHubHasNothingToRecord() {
         // Invalid for the contract (no position and no hub); the backend needs only the position.
         assertThat(read("invalid/telemetry-no-position-and-no-hub.json")).isInstanceOf(Ignored.class);

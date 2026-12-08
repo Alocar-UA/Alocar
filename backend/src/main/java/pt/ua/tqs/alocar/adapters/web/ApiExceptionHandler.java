@@ -8,7 +8,10 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pt.ua.tqs.alocar.application.ActivationLinkInvalidException;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
+import pt.ua.tqs.alocar.application.InvalidCredentialsException;
+import pt.ua.tqs.alocar.application.InvalidPasswordException;
 import pt.ua.tqs.alocar.application.JoinLinkDisabledException;
 import pt.ua.tqs.alocar.application.NotFoundException;
 import pt.ua.tqs.alocar.application.PaymentDeclinedException;
@@ -28,6 +31,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidOpeningHoursException.class)
     ProblemDetail invalidOpeningHours(InvalidOpeningHoursException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** BR12: a password the policy refuses. */
+    @ExceptionHandler(InvalidPasswordException.class)
+    ProblemDetail invalidPassword(InvalidPasswordException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** BR12: failed login; the same answer whatever the reason (OWASP). */
+    @ExceptionHandler(InvalidCredentialsException.class)
+    ProblemDetail invalidCredentials(InvalidCredentialsException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
     }
 
     /** US15: a period of indicators that ends before it starts. */
@@ -51,6 +66,12 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setProperty("rule", e.getRule());
         return problem;
+    }
+
+    /** BR12: an activation link that is unknown, used or expired; the same answer for all three. */
+    @ExceptionHandler(ActivationLinkInvalidException.class)
+    ProblemDetail activationLinkInvalid(ActivationLinkInvalidException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.GONE, e.getMessage());
     }
 
     /** UC1: the join link existed but was disabled. */

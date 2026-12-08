@@ -18,7 +18,7 @@ class TelemetryReadingTest {
     private final Scooter scooter = new Scooter("TR-001", new Hub("Hub Bloco A", "A", 8), ScooterStatus.AVAILABLE);
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void keepsThePositionTheSpeedAndBothTimes() {
         TelemetryReading reading = new TelemetryReading(scooter, RECORDED, 40.6405, -8.6538, 12.5, RECEIVED);
 
@@ -31,7 +31,7 @@ class TelemetryReadingTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void speedIsOptional() {
         assertThat(new TelemetryReading(scooter, RECORDED, 40.6405, -8.6538, null, RECEIVED).getSpeedKmh())
                 .isNull();
@@ -39,7 +39,7 @@ class TelemetryReadingTest {
 
     @ParameterizedTest
     @CsvSource({"90, 180", "-90, -180", "0, 0"})
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void positionsAtTheLimitsAreAccepted(double latitude, double longitude) {
         assertThat(new TelemetryReading(scooter, RECORDED, latitude, longitude, 0.0, RECEIVED).getLatitude())
                 .isEqualTo(latitude);
@@ -47,14 +47,14 @@ class TelemetryReadingTest {
 
     @ParameterizedTest
     @CsvSource({"90.0001, 0", "-90.0001, 0", "0, 180.0001", "0, -180.0001"})
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void positionsOutsideTheEarthAreRefused(double latitude, double longitude) {
         assertThatThrownBy(() -> new TelemetryReading(scooter, RECORDED, latitude, longitude, 0.0, RECEIVED))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void negativeSpeedIsRefused() {
         assertThatThrownBy(() -> new TelemetryReading(scooter, RECORDED, 40.6405, -8.6538, -0.1, RECEIVED))
                 .isInstanceOf(IllegalArgumentException.class);

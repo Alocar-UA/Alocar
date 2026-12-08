@@ -62,7 +62,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aNewReadingIsKeptAndMovesTheScooter() {
         when(scooters.findByCode("TR-001")).thenReturn(Optional.of(scooter));
         when(positions.moveTo(1L, 40.6405, -8.6538, 12.5, RECORDED)).thenReturn(1);
@@ -81,7 +81,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingNotNewerThanTheLastOneIsIgnored() {
         // A repeated delivery (MQTT QoS 1) or an old retained message: the position did not move.
         when(scooters.findByCode("TR-001")).thenReturn(Optional.of(scooter));
@@ -92,7 +92,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingOfAnUnknownScooterIsIgnored() {
         when(scooters.findByCode("LOAD-0001")).thenReturn(Optional.empty());
 
@@ -102,7 +102,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aFaultTheScooterDetectsOpensATicketWithItsCodeSeverityAndDescription() {
         when(maintenance.openDetectedFault(
                         "TR-001", "Avaria detetada pela trotinete: BRAKE_WEAR (WARNING): Rear brake pad below threshold", RECORDED))
@@ -113,7 +113,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aFaultWithoutDescriptionNamesOnlyItsCodeAndSeverity() {
         when(maintenance.openDetectedFault("TR-001", "Avaria detetada pela trotinete: BATTERY_FAULT (CRITICAL)", RECORDED))
                 .thenReturn(Optional.of(ticket()));
@@ -122,7 +122,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aFaultThatOpensNoTicketIsReported() {
         when(maintenance.openDetectedFault(any(), any(), any())).thenReturn(Optional.empty());
 

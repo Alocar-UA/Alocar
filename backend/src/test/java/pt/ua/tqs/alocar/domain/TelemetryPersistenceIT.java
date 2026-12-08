@@ -50,7 +50,7 @@ class TelemetryPersistenceIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void theFirstReadingPlacesTheScooter() {
         assertThat(positions.moveTo(tr001.getId(), 40.6405, -8.6538, 0.0, T0)).isEqualTo(1);
 
@@ -62,7 +62,7 @@ class TelemetryPersistenceIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aLaterReadingMovesTheScooter() {
         positions.moveTo(tr001.getId(), 40.6405, -8.6538, 0.0, T0);
 
@@ -75,7 +75,7 @@ class TelemetryPersistenceIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingWithTheSameTimeOrOlderLeavesTheScooterWhereItIs() {
         positions.moveTo(tr001.getId(), 40.6405, -8.6538, 0.0, T0);
 
@@ -88,7 +88,7 @@ class TelemetryPersistenceIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void readingsAreKeptWithAnOptionalSpeed() {
         readings.save(new TelemetryReading(tr001, T0, 40.6405, -8.6538, null, T0.plusMillis(300)));
 
@@ -100,7 +100,7 @@ class TelemetryPersistenceIT {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void readingsRecordedBeforeTheCutoffAreDeletedAndTheOthersKept() {
         Instant cutoff = T0;
         readings.save(new TelemetryReading(tr001, cutoff.minusMillis(1), 40.6405, -8.6538, 0.0, cutoff));

@@ -23,7 +23,7 @@ class TelemetryRetentionJobTest {
     private TelemetryReadingRepository readings;
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void deletesTheReadingsRecordedBeforeTheCutoff() {
         Instant now = Instant.parse("2026-11-30T03:00:00Z");
         TelemetryRetentionJob job = new TelemetryRetentionJob(

@@ -27,6 +27,7 @@ import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /**
  * SCRUM-362 / BR11: a fault the scooter detects itself (telemetry event FAULT_RAISED) opens a
@@ -48,6 +49,9 @@ class MaintenanceServiceDetectedFaultTest {
     @Mock
     private FranchiseRepository franchises;
 
+    @Mock
+    private SubfleetRepository subfleets;
+
     private MaintenanceService service;
     private Scooter scooter;
 
@@ -58,6 +62,7 @@ class MaintenanceServiceDetectedFaultTest {
                 scooters,
                 franchises,
                 new MaintenancePolicy(Duration.ofHours(48)),
+                subfleets,
                 Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         scooter = new Scooter("TR-004", new Hub("Hub Bloco B", "B", 8), ScooterStatus.AVAILABLE);
         ReflectionTestUtils.setField(scooter, "id", 4L);
@@ -66,7 +71,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void anAvailableScooterGoesToMaintenanceWithATicket() {
         Optional<MaintenanceTicket> opened = service.openDetectedFault("TR-004", DESCRIPTION, DETECTED);
 
@@ -80,7 +85,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aScooterInUseGetsATicketAndStaysInUseUntilItIsReturned() {
         ReflectionTestUtils.setField(scooter, "status", ScooterStatus.IN_USE);
 
@@ -90,7 +95,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aScooterAlreadyInMaintenanceWithoutTicketGetsOne() {
         ReflectionTestUtils.setField(scooter, "status", ScooterStatus.MAINTENANCE);
 
@@ -100,7 +105,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aScooterWithAnOpenTicketGetsNoSecondOne() {
         when(tickets.existsByScooterIdAndClosedAtIsNull(4L)).thenReturn(true);
 
@@ -111,7 +116,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aFaultDetectedNoLaterThanTheLastRepairIsIgnored() {
         // A delayed or repeated event about a fault the technician has already repaired.
         when(tickets.existsByScooterIdAndClosedAtGreaterThanEqual(4L, DETECTED)).thenReturn(true);
@@ -122,7 +127,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aFaultOfAnUnknownScooterIsIgnored() {
         when(scooters.findByCode("LOAD-0001")).thenReturn(Optional.empty());
 
@@ -132,7 +137,7 @@ class MaintenanceServiceDetectedFaultTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aLongDescriptionIsCutToTheSizeOfATicket() {
         Optional<MaintenanceTicket> opened = service.openDetectedFault("TR-004", "x".repeat(600), DETECTED);
 

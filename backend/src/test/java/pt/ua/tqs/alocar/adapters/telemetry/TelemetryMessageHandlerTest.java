@@ -34,7 +34,7 @@ class TelemetryMessageHandlerTest {
     private TelemetryService telemetry;
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-100")
     void aReadingIsRecorded() {
         when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5));
 
@@ -44,7 +44,7 @@ class TelemetryMessageHandlerTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
+    @Requirement("SCRUM-101")
     void aRaisedFaultOpensATicket() {
         when(reader.read(TOPIC, PAYLOAD))
                 .thenReturn(new FaultRaised("TR-001", AT, "BRAKE_WEAR", "WARNING", "Rear brake pad below threshold"));
@@ -55,7 +55,6 @@ class TelemetryMessageHandlerTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void ignoredAndInvalidMessagesReachNoService() {
         when(reader.read(TOPIC, PAYLOAD))
                 .thenReturn(new Ignored("FAULT_CLEARED"))
@@ -69,7 +68,6 @@ class TelemetryMessageHandlerTest {
     }
 
     @Test
-    @Requirement("SCRUM-362")
     void aFailureOfTheServiceDoesNotReachTheBrokerClient() {
         // An exception thrown back to the MQTT client would drop the connection.
         when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5));

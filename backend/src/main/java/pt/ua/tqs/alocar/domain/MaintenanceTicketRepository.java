@@ -27,4 +27,11 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
 
     /** SCRUM-362: whether a ticket of the scooter was closed at that moment or later. */
     boolean existsByScooterIdAndClosedAtGreaterThanEqual(Long scooterId, Instant at);
+    /** BR12: the open tickets of one residence (subfleet), for its manager, the most urgent first. */
+    @EntityGraph(attributePaths = {"scooter", "scooter.hub"})
+    @Query("""
+            SELECT t FROM MaintenanceTicket t
+            WHERE t.scooter.hub.subfleet.id = :subfleetId AND t.closedAt IS NULL
+            ORDER BY t.deadline, t.id""")
+    List<MaintenanceTicket> findOpenOfSubfleet(Long subfleetId);
 }
