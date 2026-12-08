@@ -44,14 +44,14 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 ## Ainda em aberto
 
 - US07 / US13: reportar uma avaria (`POST /api/v1/scooters/{id}/faults`) passa a trotinete a «em manutenção» e
-  guarda um ticket na base de dados (V14, `maintenance_tickets`) com prazo de 48 h depois da abertura
+  guarda um ticket na base de dados (V15, `maintenance_tickets`) com prazo de 48 h depois da abertura
   (`alocar.maintenance.ticket-deadline`, «proposta»); o 201 traz o `Location` do ticket. Só há um ticket
   aberto por trotinete (índice único parcial). O franqueado vê os tickets abertos da franquia, o prazo mais
   próximo primeiro (`GET /api/v1/franchises/{id}/maintenance-tickets`), e o técnico fecha-os
   (`POST /api/v1/maintenance-tickets/{id}/close`): a trotinete volta a disponível. Fechar um ticket já fechado
   dá 409 `TICKET_CLOSED`; fechar com a trotinete fora de manutenção (por exemplo em uso) dá 409
   `SCOOTER_NOT_IN_MAINTENANCE`. O levantamento de uma trotinete em manutenção continua recusado com `BR3`.
-  Não há atribuição de técnico nem aviso de prazo ultrapassado. A V14 abre um ticket para cada trotinete
+  Não há atribuição de técnico nem aviso de prazo ultrapassado. A V15 abre um ticket para cada trotinete
   que já estava em manutenção (TR-003 no seed). Só se reporta uma trotinete disponível (Product Specs §3.3):
   uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro. Falta a BR12
   nos endpoints dos tickets (`TODO(SCRUM-361, BR12)`).

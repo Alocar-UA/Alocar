@@ -1,7 +1,7 @@
 -- US13 (UC9): the maintenance ticket opened by a fault report (US07, UC5). It has a deadline and is
 -- open until the technician closes it; while open, its scooter stays in maintenance (BR11).
 -- Before US13 the tickets of US07 were kept in memory only, so there is nothing to move here.
--- V14 because V12 (US15, PR #37) and V13 (SCRUM-361, PR #42) are taken by open pull requests.
+-- V15 because V12 is US15 (subfleet indicators) and V13 and V14 are the login (SCRUM-361, BR12).
 CREATE TABLE maintenance_tickets (
     id          BIGSERIAL PRIMARY KEY,
     scooter_id  BIGINT       NOT NULL REFERENCES scooters (id),
