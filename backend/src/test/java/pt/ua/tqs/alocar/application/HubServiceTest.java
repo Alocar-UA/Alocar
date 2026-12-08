@@ -24,9 +24,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.InvalidOpeningHoursException;
+import pt.ua.tqs.alocar.domain.Resident;
+import pt.ua.tqs.alocar.domain.ResidentRepository;
+import pt.ua.tqs.alocar.domain.Role;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
@@ -45,13 +49,19 @@ class HubServiceTest {
     @Mock
     private UseRepository useRepository;
 
+    @Mock
+    private ResidentRepository residentRepository;
+
+    private static final Caller FRANCHISOR =
+            new Caller(1L, Role.FRANCHISOR, null, null, null);
+
     private HubService hubService;
 
     @BeforeEach
     void setUp() {
         // Monday 23 November 2026 at 19:00 in Lisbon.
         Clock clock = Clock.fixed(mondayAt(19, 0), LISBON);
-        hubService = new HubService(hubRepository, scooterRepository, useRepository, clock);
+        hubService = new HubService(hubRepository, scooterRepository, useRepository, residentRepository, clock);
     }
 
     @Test
@@ -60,7 +70,7 @@ class HubServiceTest {
         List<Hub> hubs = List.of(new Hub("Hub Bloco A", "A", 8), new Hub("Hub Bloco B", "B", 6));
         when(hubRepository.findAllByOrderByNameAsc()).thenReturn(hubs);
 
-        assertThat(hubService.listHubs()).extracting(Hub::getName).containsExactly("Hub Bloco A", "Hub Bloco B");
+        assertThat(hubService.listHubs(FRANCHISOR)).extracting(Hub::getName).containsExactly("Hub Bloco A", "Hub Bloco B");
     }
 
     @Test
@@ -68,7 +78,42 @@ class HubServiceTest {
     void listHubsReturnsEmptyListWhenThereAreNoHubs() {
         when(hubRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
 
-        assertThat(hubService.listHubs()).isEmpty();
+        assertThat(hubService.listHubs(FRANCHISOR)).isEmpty();
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void managerListsTheHubsOfTheirSubfleetAndFranchiseeThoseOfTheirFranchise() {
+        Hub hub = new Hub("Hub Bloco A", "A", 8);
+        when(hubRepository.findBySubfleetIdOrderByNameAsc(5L)).thenReturn(List.of(hub));
+        when(hubRepository.findBySubfleetFranchiseIdOrderByNameAsc(7L)).thenReturn(List.of(hub));
+
+        assertThat(hubService.listHubs(new Caller(2L, Role.MANAGER, null, 5L, null)))
+                .containsExactly(hub);
+        assertThat(hubService.listHubs(new Caller(3L, Role.FRANCHISEE, null, null, 7L)))
+                .containsExactly(hub);
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void residentListsTheHubsOfTheirOwnSubfleet() {
+        Subfleet subfleet = org.mockito.Mockito.mock(Subfleet.class);
+        when(subfleet.getId()).thenReturn(5L);
+        when(residentRepository.findById(9L)).thenReturn(Optional.of(new Resident("Tiago", "t@x.pt", subfleet)));
+        Hub hub = new Hub("Hub Bloco A", "A", 8);
+        when(hubRepository.findBySubfleetIdOrderByNameAsc(5L)).thenReturn(List.of(hub));
+
+        assertThat(hubService.listHubs(new Caller(4L, Role.RESIDENT, 9L, null, null)))
+                .containsExactly(hub);
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void accountWithoutScopeListsNoHubs() {
+        assertThat(hubService.listHubs(new Caller(2L, Role.MANAGER, null, null, null))).isEmpty();
+        assertThat(hubService.listHubs(new Caller(3L, Role.FRANCHISEE, null, null, null)))
+                .isEmpty();
+        assertThat(hubService.listHubs(new Caller(4L, Role.RESIDENT, null, null, null))).isEmpty();
     }
 
     @Test

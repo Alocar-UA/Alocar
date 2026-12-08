@@ -2,17 +2,16 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   addScooter,
   fetchFranchiseHubs,
-  fetchFranchises,
   fetchSubfleets,
   fetchTransfers,
   registerHub,
   transferScooter,
   type FleetHub,
-  type Franchise,
   type ScooterStatus,
   type ScooterTransfer,
   type Subfleet,
 } from './api';
+import { InviteManager } from './InviteManager';
 import { describeSchedule } from './schedule';
 
 const STATUS_LABEL: Record<ScooterStatus, string> = {
@@ -21,10 +20,7 @@ const STATUS_LABEL: Record<ScooterStatus, string> = {
   MAINTENANCE: 'em manutenção',
 };
 
-type Load =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'loaded'; franchises: Franchise[] };
+type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded' };
 
 type Feedback = { kind: 'done'; message: string } | { kind: 'error'; message: string } | null;
 
@@ -36,9 +32,8 @@ interface History {
 const EMPTY_HUB = { name: '', block: '', capacity: '4' };
 
 /** US11 (UC8): the franchisee registers hubs and scooters and transfers scooters within the city. */
-export function FleetPage() {
+export function FleetPage({ franchiseId }: { franchiseId: number }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [franchiseId, setFranchiseId] = useState<number | null>(null);
   const [subfleets, setSubfleets] = useState<Subfleet[]>([]);
   const [subfleetId, setSubfleetId] = useState<number | null>(null);
   const [hubs, setHubs] = useState<FleetHub[]>([]);
@@ -53,38 +48,21 @@ export function FleetPage() {
 
   const reloadHubs = useCallback((id: number) => fetchFranchiseHubs(id).then(setHubs), []);
 
-  const chooseFranchise = useCallback(
-    async (id: number) => {
-      setFranchiseId(id);
-      setScooterId('');
-      setTargetHubId('');
-      setHistory(null);
-      const [loadedSubfleets] = await Promise.all([fetchSubfleets(id), reloadHubs(id)]);
-      setSubfleets(loadedSubfleets);
-      setSubfleetId(loadedSubfleets.length > 0 ? loadedSubfleets[0].id : null);
-    },
-    [reloadHubs],
-  );
-
   useEffect(() => {
-    fetchFranchises()
-      .then(async (franchises) => {
-        setLoad({ status: 'loaded', franchises });
-        if (franchises.length > 0) {
-          await chooseFranchise(franchises[0].id);
-        }
+    Promise.all([fetchSubfleets(franchiseId), reloadHubs(franchiseId)])
+      .then(([loadedSubfleets]) => {
+        setSubfleets(loadedSubfleets);
+        setSubfleetId(loadedSubfleets.length > 0 ? loadedSubfleets[0].id : null);
+        setLoad({ status: 'loaded' });
       })
       .catch((error: Error) => setLoad({ status: 'error', message: error.message }));
-  }, [chooseFranchise]);
+  }, [franchiseId, reloadHubs]);
 
   if (load.status === 'loading') {
-    return <p>A carregar franquias…</p>;
+    return <p>A carregar a frota…</p>;
   }
   if (load.status === 'error') {
-    return <p role="alert">Não foi possível carregar as franquias: {load.message}</p>;
-  }
-  if (load.franchises.length === 0 || franchiseId === null) {
-    return <p>Ainda não existem franquias.</p>;
+    return <p role="alert">Não foi possível carregar a frota: {load.message}</p>;
   }
 
   const subfleetHubs = hubs.filter((hub) => hub.subfleetId === subfleetId);
@@ -114,7 +92,7 @@ export function FleetPage() {
 
   async function submitHub(event: FormEvent) {
     event.preventDefault();
-    if (subfleetId === null || franchiseId === null) {
+    if (subfleetId === null) {
       return;
     }
     setFeedback(null);
@@ -133,9 +111,6 @@ export function FleetPage() {
   }
 
   async function addScooterTo(hub: FleetHub) {
-    if (franchiseId === null) {
-      return;
-    }
     setFeedback(null);
     try {
       const scooter = await addScooter(hub.id);
@@ -148,7 +123,7 @@ export function FleetPage() {
 
   async function submitTransfer(event: FormEvent) {
     event.preventDefault();
-    if (franchiseId === null || scooterId === '' || targetHubId === '') {
+    if (scooterId === '' || targetHubId === '') {
       return;
     }
     setFeedback(null);
@@ -171,21 +146,6 @@ export function FleetPage() {
   return (
     <>
       <p>
-        <label htmlFor="franchise">Franquia</label>{' '}
-        <select
-          id="franchise"
-          value={franchiseId}
-          onChange={(e) => {
-            setFeedback(null);
-            chooseFranchise(Number(e.target.value)).catch(showError('carregar a franquia'));
-          }}
-        >
-          {load.franchises.map((franchise) => (
-            <option key={franchise.id} value={franchise.id}>
-              {franchise.city}
-            </option>
-          ))}
-        </select>{' '}
         <label htmlFor="subfleet">Subfrota</label>{' '}
         <select
           id="subfleet"
@@ -228,6 +188,8 @@ export function FleetPage() {
           </button>
         </section>
       ))}
+
+      {subfleets.length > 0 && <InviteManager subfleets={subfleets} />}
 
       <h3>Registar hub</h3>
       <form onSubmit={submitHub}>

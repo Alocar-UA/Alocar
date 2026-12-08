@@ -6,37 +6,40 @@ Atualizar no mesmo PR que adiciona ou altera um teste. Os cenários Gherkin têm
 
 Cada método de teste JUnit tem `@Requirement("SCRUM-n")` (xray-junit-extensions) com a chave da história
 que cobre, para o Xray ligar o Test à história quando o CI importa os resultados. A anotação vai no método:
-a biblioteca não a lê na classe. Exceção: `OpenApiDocsIT`, que não cobre nenhuma história. Os cenários
+a biblioteca não a lê na classe. Exceção: os testes de `OpenApiDocsIT` que não cobrem nenhuma história (o do esquema bearer cobre a SCRUM-361). Os cenários
 Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM-n` em cada cenário, ainda por fazer.
 
 ## Histórias
 
 | História | Jira | Estado | Testes de aceitação (Gherkin) | Testes de integração |
 | -------- | ---- | ------ | ----------------------------- | -------------------- |
-| US01 Criar conta pelo link de adesão da residência | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (4 cenários) | `ResidentControllerIT` |
+| US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`, `aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount`), `PasswordPolicyTest`, `SignUpRequestTest` |
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | Feito (API) | — | `HubControllerIT.listHubsShowsOpeningHoursAndFreeScooters`, `UseControllerIT.hubListsItsScootersWithStatus` |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
 | US05 Ser avisado antes de acabar o tempo escolhido | SCRUM-93 | Feito (API) | `us05_aviso_fim.feature` (4 cenários) | `UseControllerIT.us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
 | US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
-| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API; BR12 por fazer) | `us10_criar_subfrota.feature` (6 cenários) | `SubfleetControllerIT` |
-| US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI; BR12 por fazer) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT` |
-| US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API; BR12 por fazer) | `us14_definir_tarifa.feature` (4 cenários) | `TariffControllerIT` |
+| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
+| US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
 
 ## Regras de negócio
 
 | Regra | Resumo | Testes unitários | Aceitação / integração |
 | ----- | ------ | ---------------- | ---------------------- |
-| BR1 | Só se transferem trotinetes entre subfrotas da mesma franquia (cidade) | `HubTest.br1*`, `ScooterTransferTest.br1*`, `FleetServiceTest.br1*` | `@BR1` em US11, `FleetControllerIT.br1ScooterMovesToAnotherSubfleetOfTheCityAndTheTransferIsKept`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` |
+| BR1 | Só se transferem trotinetes entre subfrotas da mesma franquia (cidade) | `HubTest.br1*`, `ScooterTransferTest.br1*`, `FleetServiceTest.br1*` | `@BR1` em US11, `FleetControllerIT.br1ScooterMovesToAnotherSubfleetOfTheCityAndTheTransferIsKept`; a recusa entre cidades é coberta por `FleetServiceTest.br1*` e pela verificação ao nível do serviço (`fleetService.transfer`) em `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (pela API essa transferência dá 403, ver BR12) |
 | BR2 | Fica na subfrota do link de adesão (uma conta por email, uma subfrota) e só usa trotinetes dessa subfrota | `ResidentServiceTest.br2EmailAlreadyRegisteredIsRefused`, `ResidentServiceTest.br2ConcurrentSignUpWithTheSameEmailIsRefused`, `ResidentTest`, `SubfleetTest`, `UseServiceTest.br2ScooterOfAnotherSubfleetIsRefused` | `@BR2` em US01 e US03, `ResidentControllerIT.br2SecondAccountWithTheSameEmailIsRefused` |
-| BR3 | Trotinete disponível, hub aberto num dia e hora de funcionamento (6:59 recusado, 7:00 aceite; dia fechado recusado) | `HubOpeningHoursTest.br3*`, `UseServiceTest.br3*` | `@BR3` em US03 e US09, `UseControllerIT.br3*` |
+| BR3 | Trotinete disponível, hub aberto num dia e hora de funcionamento (6:59 recusado, 7:00 aceite; dia fechado recusado) | `HubOpeningHoursTest.br3*`, `UseServiceTest.br3*` | `@BR3` em US03, US09 e US15, `UseControllerIT.br3*` |
 | BR4 | Paga duração × tarifa; duração entre o mínimo e o máximo | `TariffTest.br4*`, `UseServiceTest.br4DurationOutsideTheLimitsIsRefused`, `UseServiceTariffTest.br4*` | `@BR4` em US03 e US14 |
 | BR5 | A utilização acaba antes de o hub fechar (22:00 + 60 aceite, 61 recusado); aberto 24 h só em alguns dias: não passa para um dia fechado | `HubOpeningHoursTest.br5*`, `UseServiceTest.br5UseMustEndBeforeTheHubCloses` | `@BR5` em US03 e US09 |
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
-| BR9–BR12 | Telemetria, alerta de roubo, avarias, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar; a tarifa da US14 recebe a franquia no URL) |
+| BR9–BR11 | Telemetria, alerta de roubo, avarias | — | Por implementar |
+| BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest` (incl. `decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew`), `AccountTest.reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount`, `DemoAccountsInitializerTest.aDemoAccountWithAPendingActivationLinkIsLeftAlone`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US14, US15 (incl. «Um franqueado não vê os indicadores de outra franquia») e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401; indicadores da US15: residente, gestor e franqueado de outra franquia 403, `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`), `AuthControllerIT` (incl. `loginWithAStaleBearerTokenStillLogsIn`, `otherPublicEndpointsWithAStaleBearerTokenReachTheirController`), `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (transferência para um hub de outra franquia: 403), `DemoAccountsInitializerIT`, `AccountRepositoryIT` (incl. `theDemoPasswordSkipsADemoAccountWithAPendingActivation`), `AccountsMigrationIT.residentDemoAccountsAreTheSeededEmailsNotTheirNames`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme`; frontend (Vitest): `session.test.ts`, `api.test.ts` (cabeçalho Bearer, 401, 403), `LoginPage.test.tsx`, `ActivatePage.test.tsx`, `password.test.ts`, `IndicatorsPage.test.tsx` (franqueado sem seletor de franquia e sem pedir `/franchises`), `App.test.tsx` (menus por papel, rotas protegidas, indicadores só para franqueado e franqueador, Sair) |
 
 ## Ainda em aberto
 
@@ -49,8 +52,29 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   localização enviada pelo simulador de frota.
 - Valores «proposta» em `application.properties` (`alocar.pricing.*`): 0,05 €/min, coima 0,20 € por
   minuto de atraso a partir de 10 min, duração entre 10 e 480 min. Confirmar com o grupo.
-- US01: ainda sem autenticação (palavra-passe/login fica para a história de autenticação). Códigos:
-  link inexistente 404, link desativado 410, email já registado 409 (BR2).
+- US01: quem adere escolhe a password com que entra (15 a 64 caracteres, sem regras de composição,
+  recusada se for comum; SCRUM-361). Códigos: link inexistente 404, link desativado 410, email já
+  registado 409 (BR2).
+- BR12 / login (SCRUM-361): toda a API pede um token JWT (`Authorization: Bearer ...`), exceto o
+  login, a ativação, a adesão, `/actuator/health` e a documentação OpenAPI; um caminho desconhecido em
+  `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
+  (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
+  (`/entrar`) e Ativar conta (`/ativar?token=`), o token fica em `sessionStorage` e o menu depende do
+  papel. A tarifa (US14) e o link de adesão (US08) ainda não têm ecrã. US16 está só em parte: o franqueador regista
+  a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
+  Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não
+  tem permissão e envia um corpo inválido recebe 400 em vez de 403 (não revela dados do recurso).
+  Contas: só as seis contas de demonstração documentadas (`demo = true` na V13; os residentes pelo
+  email do seed, não pelo nome) recebem `DEMO_PASSWORD`, e só enquanto não têm password nem link de
+  ativação pendente: mudar `DEMO_PASSWORD` depois não tem efeito (para o rodar, limpar esses hashes).
+  Uma conta de demonstração convidada de novo para outro email deixa de o ser. Lacuna conhecida: os
+  residentes não-demo que já existiam antes deste deploy ficam com conta sem password e sem nenhum
+  caminho de ativação, até haver recuperação de password (os dados da VM são sintéticos).
+  Nos endpoints públicos o cabeçalho `Authorization` é ignorado (um token antigo não dá 401). O nome
+  da cidade da franquia é único sem distinguir maiúsculas (V14; 409 `CITY_TAKEN`). Os tokens expiram
+  sem tolerância de relógio. `/actuator/info` não está exposto.
+  Ativações ou convites concorrentes da mesma conta não se sobrepõem (`@Version`): a ativação que
+  perde dá 410 (link inválido) e o convite que perde dá 409 `ACCOUNT_CHANGED`.
 - US09: o horário é um conjunto de dias da semana com uma só janela de horas, igual em todos, em
   blocos de 15 min (sem horas: aberto 24 h nesses dias; os 7 dias sem horas: sempre aberto). Não há
   janelas que atravessem a meia-noite. Um horário inválido dá 400. Ao mudar o horário, as utilizações
@@ -65,26 +89,43 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro
   da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`), com até 100 caracteres. O token do link só é
-  devolvido ao criar a subfrota e ao gerar um link novo, nunca nos `GET`. Gerar e desativar o link leem a
-  subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das alterações.
-  Falta a BR12: hoje qualquer pedido pode criar subfrotas e mudar os links de qualquer franquia; os
-  endpoints ficam abertos até haver autenticação. Por decidir com o PO: nomes que só diferem em
+  devolvido ao criar a subfrota, ao gerar um link novo e, com o link ativo, no `GET /subfleets/{id}` do
+  gestor dessa subfrota e do franqueado (US08); nunca nas listas nem ao franqueador. Gerar e desativar o
+  link leem a subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das
+  alterações. BR12: só o franqueado da franquia cria subfrotas e gere os links (403 fora dela); o
+  franqueador só lê e o gestor só lê a sua subfrota. Por decidir com o PO: nomes que só diferem em
   maiúsculas («Residência Central» e «RESIDÊNCIA CENTRAL») contam como duas subfrotas.
 - US11: o nome do hub é único dentro da franquia, sem distinguir maiúsculas (409 `HUB_NAME_TAKEN`; a
   V11 tira a unicidade em toda a rede; não há restrição na base de dados que a substitua, porque a franquia está a dois joins: depende do bloqueio da franquia no registo, por isso seeds ou inserções manuais podem repetir um nome). A capacidade vai de 0 a 50 (400 fora disso). Um hub novo fica sempre aberto até o gestor definir o horário (US09). A capacidade conta
   todas as trotinetes do hub, em qualquer estado (409 `HUB_FULL`). O código da trotinete é gerado
   (`TR-007`, `TR-008`, …, sequência `scooter_code_seq`). Só se transferem trotinetes disponíveis (409
   `SCOOTER_NOT_AVAILABLE`, também quando um levantamento ou outra transferência mudou a trotinete
-  entretanto), para outro hub (409 `SAME_HUB`) da mesma franquia (409 `BR1`); cada
+  entretanto), para outro hub (409 `SAME_HUB`) da mesma franquia (o serviço recusa com 409 `BR1`, mas
+  pela API a BR12 já recusa antes com 403, porque a trotinete e o hub de destino têm de ser da franquia
+  do franqueado); cada
   transferência fica em `scooter_transfers`. O hub de destino é bloqueado, por isso duas transferências
   para o último lugar não passam as duas. O seed da V11 junta «Condomínio Jardim do Rio» a Vale da Ria e
   a franquia «Porto Sereno» com «Residência Farol Azul», sem hubs. Não há edição nem remoção de hubs ou
-  trotinetes. Falta a BR12, como na US10.
+  trotinetes. BR12: só o franqueado da franquia regista hubs e trotinetes e transfere; o franqueador
+  só lê (frota da franquia e histórico de transferências).
 - US14: cada franquia pode definir a tarifa por minuto e a coima por minuto de atraso
   (`PUT /api/v1/franchises/{id}/tariff`, em cêntimos inteiros, de 0 a 10000 «proposta»); sem valores próprios usa os
   de `alocar.pricing.*`. O limiar de 10 min (BR8) e os limites de duração são iguais em todas. Uma utilização já
-  começada mantém a coima que tinha no início («proposta»). Falta a BR12 (critério «Só altera a sua franquia»), que
-  precisa da história de autenticação.
+  começada mantém a coima que tinha no início («proposta»). BR12 (critério «Só altera a sua franquia»): só o
+  franqueado da franquia muda a tarifa (403 para os outros); o franqueador só a lê.
+- US15: `GET /api/v1/franchises/{id}/indicators?from=&to=` (dias `yyyy-MM-dd`, ambos incluídos, hora
+  de Lisboa; sem `to` acaba hoje, sem `from` começa no dia 1 desse mês; fim antes do início dá 400).
+  Uma linha por subfrota da franquia, por nome, também sem atividade. As trotinetes são as de agora; as
+  utilizações contam pelo dia em que começaram, com os minutos reais (até à devolução, ou até agora se
+  ainda em curso); a receita (durações pagas) e as coimas (pagas e em dívida) contam pelo dia da
+  cobrança. Um «pedido recusado por falta de trotinetes» é um levantamento recusado porque a trotinete
+  escolhida já não está disponível (em uso ou em manutenção), guardado em `pick_up_refusals` (V12) só
+  com o hub e a hora, sem o residente; recusas por outras regras não contam. A confirmar com o PO. Não
+  contam: quem vê a lista sem trotinetes livres e desiste, e o segundo de dois levantamentos da mesma
+  trotinete exatamente ao mesmo tempo, que ainda a viu disponível (esse caso termina hoje com erro 500
+  por um problema anterior à US15 no `UseService.start`, a tratar à parte). BR12: só o franqueado da
+  franquia e o franqueador leem os indicadores (403 para os outros papéis e outras franquias). Os indicadores do gestor (subfrota) e da rede (US17) ficam
+  para as suas histórias.
 - Pagamento: `SandboxPaymentGateway` aprova tudo. Desde a US06 cada cobrança fica em `payments`
   (duração paga no levantamento e coima cobrada na devolução); uma coima recusada termina na mesma a
   utilização e fica registada como `DECLINED` (em dívida); o mesmo se o serviço de pagamentos falhar. Falta decidir com o grupo o que acontece a

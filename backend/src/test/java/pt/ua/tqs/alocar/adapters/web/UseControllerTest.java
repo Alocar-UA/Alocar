@@ -8,6 +8,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -25,8 +26,12 @@ import pt.ua.tqs.alocar.domain.ScooterStatus;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.Use;
 
-/** US05: the use shows the return warning at the current time (service mocked, no database). */
+/**
+ * US05: the use shows the return warning at the current time (service mocked, no database). The
+ * security filters are off: this slice checks the response, BR12 is covered by AccessControlIT.
+ */
 @WebMvcTest(UseController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(TestClockConfiguration.class)
 class UseControllerTest {
 

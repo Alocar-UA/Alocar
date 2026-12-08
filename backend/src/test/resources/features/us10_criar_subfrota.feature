@@ -49,3 +49,13 @@ Funcionalidade: Criar subfrota e gerar o link de adesão (US10, UC8)
     Quando o franqueado gera um link de adesão novo para a "Residência Ria Nova"
     Então a subfrota "Residência Ria Nova" fica com o link de adesão ativo
     E "Marta Lopes" consegue criar conta pelo link da "Residência Ria Nova"
+
+  @BR12 @SCRUM-361
+  Cenário: Um franqueado não gere outra franquia
+    Dado que o franqueado de "Porto Sereno" criou a subfrota "Residência Farol Azul"
+    Quando o franqueado de "Vale da Ria" cria a subfrota "Residência Ria Nova" na franquia de "Porto Sereno"
+    Então o pedido é recusado por falta de permissão
+    E a franquia de "Porto Sereno" não tem a subfrota "Residência Ria Nova"
+    Quando o franqueado de "Vale da Ria" desativa o link de adesão da "Residência Farol Azul"
+    Então o pedido é recusado por falta de permissão
+    E a subfrota "Residência Farol Azul" fica com o link de adesão ativo
