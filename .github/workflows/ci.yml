@@ -171,6 +171,7 @@ jobs:
     env:
       DB_PASSWORD: ci-only-password
       JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
+      GRAFANA_ADMIN_PASSWORD: ci-only-grafana-password
       DEMO_PASSWORD: ci-only-demo-password-e2e
       E2E_DEMO_PASSWORD: ci-only-demo-password-e2e
       E2E_BASE_URL: http://localhost

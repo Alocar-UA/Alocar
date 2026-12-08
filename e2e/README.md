@@ -31,7 +31,7 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 Com o `docker compose` (como no CI):
 
 ```
-cp .env.example .env            # definir DB_PASSWORD, JWT_SECRET e DEMO_PASSWORD
+cp .env.example .env            # definir DB_PASSWORD, JWT_SECRET, GRAFANA_ADMIN_PASSWORD e DEMO_PASSWORD
 docker compose up --build -d --wait
 cd e2e
 npm ci
