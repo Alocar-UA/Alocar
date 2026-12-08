@@ -134,6 +134,7 @@ jobs:
     needs: [backend, frontend]
     env:
       DB_PASSWORD: ci-only-password
+      GRAFANA_ADMIN_PASSWORD: ci-only-grafana-password
     steps:
       - uses: actions/checkout@v7
       - name: Start the stack

@@ -41,15 +41,14 @@ Marcado **[oficial]** o que vem da documentação oficial; **[nossa]** é sugest
    os logs continuam legíveis [nossa].
 5. **Prometheus** `prom/prometheus:v3.16.0` (última estável no Docker Hub a 7 Dez). Recolha a cada 5 s
    (o default é 1 min; 5 s dá resolução para um teste k6 curto) [nossa]. Retenção 7 dias / 1 GB porque o
-   disco da VM é pequeno [nossa]. Com `--web.enable-remote-write-receiver` para o k6 poder enviar as
-   suas métricas com `-o experimental-prometheus-rw` [oficial: documentação do k6].
+   disco da VM é pequeno [nossa]. Sem remote write nem porta pública na VM (só `127.0.0.1`), para ninguém
+   poder escrever ou ler séries (revisão do Diogo, 8 Dez) [nossa].
 6. **Grafana** `grafana/grafana:13.2.7` (última estável). Acesso anónimo só de leitura (papel Viewer)
    para os docentes verem o dashboard sem conta [nossa]; admin com `GRAFANA_ADMIN_PASSWORD`
-   (segredo no GitHub; se faltar, o compose usa a `DB_PASSWORD`, para o deploy de amanhã não falhar) [nossa].
-   Porta 3000 na VM (`GRAFANA_PORT`), Prometheus na 9090 (`PROMETHEUS_PORT`) [nossa].
-7. **Segurança.** `/actuator/prometheus` fica público como `/actuator/health`. Quando o PR #42 (login)
-   entrar, o caminho tem de ir para os `PUBLIC_PATHS` da `SecurityConfiguration`; um teste deste PR
-   falha se isso não acontecer [nossa].
+   (segredo obrigatório no GitHub; o compose recusa arrancar sem ela) [nossa]. Porta 3000 na VM (`GRAFANA_PORT`) [nossa].
+7. **Segurança.** O actuator corre na porta de gestão `management.server.port=8081` [oficial: Spring Boot,
+   «Customizing the Management Server Port»], não publicada; a porta 8080 da API não serve `/actuator`.
+   O Prometheus recolhe `backend:8081` pela rede do compose (revisão do Diogo, 8 Dez) [nossa].
 8. **CI.** O job `smoke-test` já sobe o compose; passa a verificar que o Prometheus vê o backend
    (`up == 1`) e que o Grafana tem o dashboard provisionado [nossa].
 

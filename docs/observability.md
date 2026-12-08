@@ -10,11 +10,11 @@ o dashboard **Alocar — visão geral**. Tudo sobe com o `docker compose` e cheg
 | O quê | Local | VM (rede UA / VPN) |
 |---|---|---|
 | Dashboard Grafana | http://localhost:3000 | http://deti-tqs-04.ua.pt:3000 |
-| Prometheus | http://localhost:9090 | http://deti-tqs-04.ua.pt:9090 |
-| Métricas do backend | http://localhost:8080/actuator/prometheus | http://deti-tqs-04.ua.pt:8080/actuator/prometheus |
+| Prometheus | http://localhost:9090 | só na própria VM (`127.0.0.1:9090`), por exemplo com `ssh -L 9090:localhost:9090` |
+| Métricas do backend | porta de gestão 8081, só na rede do compose | idem |
 
 - O dashboard abre sem login, só de leitura (papel Viewer). Para editar, entrar como `admin` com a
-  `GRAFANA_ADMIN_PASSWORD` (segredo do GitHub no CD; se faltar, é a `DB_PASSWORD`). As alterações feitas na
+  `GRAFANA_ADMIN_PASSWORD` (obrigatória: `.env` local, segredo do GitHub no CD). O Grafana só a aplica quando o volume `grafana-data` é criado (primeiro arranque); para a mudar depois: `docker compose -p alocar exec grafana grafana cli admin reset-admin-password <nova>`. As alterações feitas na
   interface não ficam: o dashboard vem de `observability/grafana/dashboards/alocar.json`, que é o que se altera.
 - Portas configuráveis com `GRAFANA_PORT` e `PROMETHEUS_PORT` (`.env` local, variáveis do repositório no CD).
 
@@ -35,15 +35,10 @@ Os endpoints `/actuator/*` ficam fora dos painéis HTTP.
 
 ## Com o teste de carga k6 (SCRUM-358)
 
-O Prometheus aceita remote write, por isso o k6 pode enviar as suas próprias métricas:
-
-```bash
-K6_PROMETHEUS_RW_SERVER_URL=http://deti-tqs-04.ua.pt:9090/api/v1/write \
-K6_PROMETHEUS_RW_TREND_STATS="p(95),p(99),avg,max" \
-k6 run -o experimental-prometheus-rw script.js
-```
-
-Mesmo sem isso, durante o teste o painel de latência p95 mostra a visão do servidor para cada endpoint.
+Durante um teste k6, o painel de latência p95 mostra a visão do servidor para cada endpoint, ao lado dos
+SLOs. O Prometheus da VM não aceita remote write (ninguém de fora pode escrever séries); se for preciso
+enviar as métricas do próprio k6, faz-se numa stack local ou de CI com `--web.enable-remote-write-receiver`
+e `k6 run -o experimental-prometheus-rw` (documentação do k6).
 
 ## Logs estruturados
 
@@ -61,7 +56,7 @@ dashboard; corre no job `smoke-test` do CI.
 
 ## Notas
 
-- `/actuator/prometheus` não tem autenticação, como o `/actuator/health`: o Prometheus recolhe sem token.
-  Quando a autenticação (SCRUM-361) entrar, este caminho tem de estar nos caminhos públicos;
-  o `PrometheusEndpointIT` falha se não estiver.
+- O actuator (health e métricas) corre na porta de gestão `8081` (`management.server.port`, documentação do
+  Spring Boot), que o compose não publica: a porta pública 8080 da API não serve `/actuator`. O Prometheus
+  recolhe `backend:8081` pela rede do compose. O `PrometheusEndpointIT` confirma as duas coisas.
 - Retenção do Prometheus: 7 dias ou 1 GB (disco da VM pequeno).

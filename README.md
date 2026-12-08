@@ -33,7 +33,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 - Related repositories: none (single repository)
 - API documentation (OpenAPI / Swagger UI): local http://localhost:8080/swagger-ui.html, deployed http://deti-tqs-04.ua.pt:8080/swagger-ui.html (UA network / VPN)
 - Static analysis dashboard (SonarCloud): _TBD_
-- Observability dashboard (Grafana): local http://localhost:3000, deployed http://deti-tqs-04.ua.pt:3000 (UA network / VPN, read-only without login); Prometheus on port 9090. See [docs/observability.md](docs/observability.md)
+- Observability dashboard (Grafana): local http://localhost:3000, deployed http://deti-tqs-04.ua.pt:3000 (UA network / VPN, read-only without login); Prometheus only on the VM itself (127.0.0.1:9090). See [docs/observability.md](docs/observability.md)
 - Deployed application: http://deti-tqs-04.ua.pt/ (UA network / VPN), deployed by CD from each release tag (`v0.4`, `v1.0`, ...) on `main`; see [docs/deployment.md](docs/deployment.md)
 - Reports ([`docs/`](docs/README.md)):
   - Product Specification: [PDF](docs/reports/Alocar-Product-Specs.pdf) · [DOCX](docs/reports/Alocar-Product-Specs.docx)
@@ -61,10 +61,10 @@ Check them, and install what is missing, with:
 
 ```bash
 # Whole stack (PostgreSQL + backend + frontend + Prometheus + Grafana) with Docker Compose
-cp .env.example .env   # then set DB_PASSWORD
+cp .env.example .env   # then set DB_PASSWORD and GRAFANA_ADMIN_PASSWORD
 docker compose up --build
-# UI: http://localhost   API docs: http://localhost:8080/swagger-ui.html   Health: http://localhost:8080/actuator/health
-# Metrics: http://localhost:8080/actuator/prometheus   Prometheus: http://localhost:9090   Grafana: http://localhost:3000
+# UI: http://localhost   API docs: http://localhost:8080/swagger-ui.html   Grafana: http://localhost:3000
+# Prometheus: http://localhost:9090 (health and metrics are on the backend's management port 8081, inside the compose network)
 
 # Backend only: unit tests (Surefire) + integration and Gherkin acceptance tests with
 # Testcontainers (Failsafe) + JaCoCo. Cucumber reports: backend/target/cucumber-reports/

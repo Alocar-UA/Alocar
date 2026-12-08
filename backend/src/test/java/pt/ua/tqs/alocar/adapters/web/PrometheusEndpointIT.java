@@ -2,40 +2,57 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
-import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import pt.ua.tqs.alocar.TestClockConfiguration;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 
 /**
- * Full stack test of the metrics endpoint Prometheus scrapes. The endpoint must stay public (no
- * authentication) because Prometheus scrapes it; when Spring Security arrives (PR #42),
- * {@code /actuator/prometheus} must be one of the public paths.
+ * Full stack test of the metrics endpoint Prometheus scrapes. The actuator runs on its own management
+ * port (8081 in the stack, not published on the VM), so the metrics are reachable by Prometheus over the
+ * compose network but not through the public API port.
  */
-@SpringBootTest(properties = "alocar.test.context=prometheus-endpoint-it")
-@AutoConfigureMockMvc
+@SpringBootTest(
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = {"alocar.test.context=prometheus-endpoint-it", "management.server.port=0"})
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 class PrometheusEndpointIT {
 
-    @Autowired
-    private MockMvcTester mvc;
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @LocalManagementPort
+    private int managementPort;
 
     @Test
-    void prometheusEndpointIsPublicAndReturnsText() {
-        var result = mvc.get().uri("/actuator/prometheus").exchange();
+    void prometheusEndpointAnswersOnTheManagementPortWithoutAuthentication() throws Exception {
+        HttpResponse<String> response = get(managementPort, "/actuator/prometheus");
 
-        assertThat(result).hasStatus(HttpStatus.OK);
-        assertThat(result.getResponse().getContentType()).startsWith("text/plain");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type)
+                .startsWith("text/plain"));
+    }
+
+    @Test
+    void metricsAreNotServedOnTheApiPort() throws Exception {
+        assertThat(managementPort).isNotEqualTo(serverPort);
+        assertThat(get(serverPort, "/actuator/prometheus").statusCode()).isEqualTo(404);
     }
 
     @Test
     void httpRequestsHaveAHistogramWithTheApplicationTagAndTheSlo300msBucket() throws Exception {
-        assertThat(mvc.get().uri("/api/v1/hubs").exchange()).hasStatus(HttpStatus.OK);
+        assertThat(get(serverPort, "/api/v1/hubs").statusCode()).isEqualTo(200);
 
         String text = scrape();
 
@@ -55,7 +72,12 @@ class PrometheusEndpointIT {
                 .contains("alocar_scooters_available{application=\"alocar\"}");
     }
 
-    private String scrape() throws Exception {
-        return mvc.get().uri("/actuator/prometheus").exchange().getResponse().getContentAsString();
+    private String scrape() throws IOException, InterruptedException {
+        return get(managementPort, "/actuator/prometheus").body();
+    }
+
+    private HttpResponse<String> get(int port, String path) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 }

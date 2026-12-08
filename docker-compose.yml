@@ -47,8 +47,6 @@ services:
       # Small VM disk: keep 7 days or 1 GB.
       - --storage.tsdb.retention.time=7d
       - --storage.tsdb.retention.size=1GB
-      # Lets k6 push its metrics (-o experimental-prometheus-rw).
-      - --web.enable-remote-write-receiver
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -60,13 +58,15 @@ services:
     depends_on:
       - backend
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      # Only on the VM itself (Grafana uses the compose network); nobody else can query it.
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     restart: unless-stopped
 
   grafana:
     image: grafana/grafana:13.2.7
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-${DB_PASSWORD}}
+      # Applied only when the grafana-data volume is created (first start).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       # Anonymous visitors can only view dashboards.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
