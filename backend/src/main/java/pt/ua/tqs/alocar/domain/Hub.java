@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -53,6 +54,13 @@ public class Hub {
 
     @Column(name = "closing_time")
     private LocalTime closingTime;
+
+    /** US12: where the hub is on the map; both null when it has not been placed (V17). */
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
 
     @Convert(converter = DaysOfWeekConverter.class)
     @Column(name = "open_days", nullable = false)
@@ -173,6 +181,19 @@ public class Hub {
             }
         }
         return true;
+    }
+
+    /** US12 (BR10): places the hub on the map, or takes it off with null. */
+    public void locateAt(GeoPoint position) {
+        latitude = position == null ? null : position.latitude();
+        longitude = position == null ? null : position.longitude();
+    }
+
+    /** US12: where the hub is, when it has been placed; its scooters raise theft alerts only then. */
+    public Optional<GeoPoint> location() {
+        return latitude == null || longitude == null
+                ? Optional.empty()
+                : Optional.of(new GeoPoint(latitude, longitude));
     }
 
     public Long getId() {
