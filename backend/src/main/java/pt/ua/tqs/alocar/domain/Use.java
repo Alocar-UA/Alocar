@@ -106,6 +106,17 @@ public class Use {
         return delay.isNegative() ? Duration.ZERO : delay;
     }
 
+    /**
+     * US05 (UC3): ENDS_SOON from {@code before} the expected end, LATE from the expected end, and no
+     * warning (null) earlier or once the scooter is returned.
+     */
+    public ReturnWarning returnWarningAt(Instant now, Duration before) {
+        if (!isActive() || now.isBefore(expectedEndAt.minus(before))) {
+            return null;
+        }
+        return now.isBefore(expectedEndAt) ? ReturnWarning.ENDS_SOON : ReturnWarning.LATE;
+    }
+
     public void end(Instant endedAt, long fineCents) {
         if (!isActive()) {
             throw new IllegalStateException("Use already ended");

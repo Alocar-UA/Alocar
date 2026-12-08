@@ -17,17 +17,23 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | Feito (API) | — | `HubControllerIT.listHubsShowsOpeningHoursAndFreeScooters`, `UseControllerIT.hubListsItsScootersWithStatus` |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
+| US05 Ser avisado antes de acabar o tempo escolhido | SCRUM-93 | Feito (API) | `us05_aviso_fim.feature` (4 cenários) | `UseControllerIT.us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
+| US07 Reportar uma avaria | SCRUM-95 | Feito (API) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT` |
 | US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
 | US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US13 Abrir ticket de manutenção a partir das avarias | SCRUM-101 | Feito (API + UI) | `us13_ticket_manutencao.feature` (7 cenários) | `MaintenanceControllerIT` (incl. BR12: gestor, franqueador, franqueado de outra cidade e residente), `FaultControllerIT.residentReportsAFaultAndTheScooterGoesToMaintenance` (`Location` e prazo), `AccessControlIT` (BR12); frontend: `MaintenancePage.test.tsx`, `App.test.tsx` |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
+| US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
 
 ## Testes end-to-end (Playwright, `e2e/`)
 
-Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste tem `story('SCRUM-n')`,
-que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o ligar à história.
+Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste que comprova uma Story tem
+`story('SCRUM-n')`, que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o
+ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359) têm `task('SCRUM-n')`:
+só a etiqueta, porque o Xray recusa Tasks como requisito.
 
 | História / regra | Jira | Testes E2E |
 | ---------------- | ---- | ---------- |
@@ -45,17 +51,48 @@ US03, US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do 
 | Regra | Resumo | Testes unitários | Aceitação / integração |
 | ----- | ------ | ---------------- | ---------------------- |
 | BR1 | Só se transferem trotinetes entre subfrotas da mesma franquia (cidade) | `HubTest.br1*`, `ScooterTransferTest.br1*`, `FleetServiceTest.br1*` | `@BR1` em US11, `FleetControllerIT.br1ScooterMovesToAnotherSubfleetOfTheCityAndTheTransferIsKept`; a recusa entre cidades é coberta por `FleetServiceTest.br1*` e pela verificação ao nível do serviço (`fleetService.transfer`) em `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (pela API essa transferência dá 403, ver BR12) |
-| BR2 | Fica na subfrota do link de adesão (uma conta por email, uma subfrota) e só usa trotinetes dessa subfrota | `ResidentServiceTest.br2EmailAlreadyRegisteredIsRefused`, `ResidentServiceTest.br2ConcurrentSignUpWithTheSameEmailIsRefused`, `ResidentTest`, `SubfleetTest`, `UseServiceTest.br2ScooterOfAnotherSubfleetIsRefused` | `@BR2` em US01 e US03, `ResidentControllerIT.br2SecondAccountWithTheSameEmailIsRefused` |
-| BR3 | Trotinete disponível, hub aberto num dia e hora de funcionamento (6:59 recusado, 7:00 aceite; dia fechado recusado) | `HubOpeningHoursTest.br3*`, `UseServiceTest.br3*` | `@BR3` em US03 e US09, `UseControllerIT.br3*` |
+| BR2 | Fica na subfrota do link de adesão (uma conta por email, uma subfrota) e só usa trotinetes dessa subfrota | `ResidentServiceTest.br2EmailAlreadyRegisteredIsRefused`, `ResidentServiceTest.br2ConcurrentSignUpWithTheSameEmailIsRefused`, `ResidentTest`, `SubfleetTest`, `UseServiceTest.br2ScooterOfAnotherSubfleetIsRefused`, `FaultServiceTest.br2ScooterOfAnotherSubfleetIsRefused` | `@BR2` em US01, US03 e US07, `ResidentControllerIT.br2SecondAccountWithTheSameEmailIsRefused` |
+| BR3 | Trotinete disponível, hub aberto num dia e hora de funcionamento (6:59 recusado, 7:00 aceite; dia fechado recusado) | `HubOpeningHoursTest.br3*`, `UseServiceTest.br3*` | `@BR3` em US03, US09 e US15, `UseControllerIT.br3*` |
 | BR4 | Paga duração × tarifa; duração entre o mínimo e o máximo | `TariffTest.br4*`, `UseServiceTest.br4DurationOutsideTheLimitsIsRefused`, `UseServiceTariffTest.br4*` | `@BR4` em US03 e US14 |
 | BR5 | A utilização acaba antes de o hub fechar (22:00 + 60 aceite, 61 recusado); aberto 24 h só em alguns dias: não passa para um dia fechado | `HubOpeningHoursTest.br5*`, `UseServiceTest.br5UseMustEndBeforeTheHubCloses` | `@BR5` em US03 e US09 |
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
-| BR9–BR11 | Telemetria, alerta de roubo, avarias | — | Por implementar |
-| BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest` (incl. `decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew`), `AccountTest.reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount`, `DemoAccountsInitializerTest.aDemoAccountWithAPendingActivationLinkIsLeftAlone`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US14 e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401), `AuthControllerIT` (incl. `loginWithAStaleBearerTokenStillLogsIn`, `otherPublicEndpointsWithAStaleBearerTokenReachTheirController`), `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (transferência para um hub de outra franquia: 403), `DemoAccountsInitializerIT`, `AccountRepositoryIT` (incl. `theDemoPasswordSkipsADemoAccountWithAPendingActivation`), `AccountsMigrationIT.residentDemoAccountsAreTheSeededEmailsNotTheirNames`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme`; frontend (Vitest): `session.test.ts`, `api.test.ts` (cabeçalho Bearer, 401, 403), `LoginPage.test.tsx`, `ActivatePage.test.tsx`, `password.test.ts`, `App.test.tsx` (menus por papel, rotas protegidas, Sair) |
+| BR9, BR10 | Telemetria, alerta de roubo | — | Por implementar |
+| BR11 | Avaria reportada: a trotinete disponível passa a «em manutenção» e abre-se um ticket com prazo (48 h); não pode ser levantada até o ticket fechar; fechar o ticket volta a pô-la disponível | `ScooterFaultTest`, `FaultServiceTest`, `ScooterRepairTest`, `MaintenanceTicketTest`, `MaintenancePolicyTest`, `MaintenanceServiceTest` | `@BR11` em US07 e US13, `FaultControllerIT.br11ScooterWithAReportedFaultCannotBePickedUp`, `MaintenanceControllerIT.br11ScooterStaysUnavailableWhileTheTicketIsOpen`, `MaintenanceControllerIT.closingTheTicketMakesTheScooterAvailableAgain` |
+| BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest` (incl. `decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew`), `AccountTest.reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount`, `DemoAccountsInitializerTest.aDemoAccountWithAPendingActivationLinkIsLeftAlone`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US13 (o gestor só acompanha os tickets, um franqueado não fecha os de outra cidade), US14, US15 (incl. «Um franqueado não vê os indicadores de outra franquia») e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401; indicadores da US15: residente, gestor e franqueado de outra franquia 403, avaria da US07: só o residente, como ele próprio (gestor, franqueado e franqueador 403), tickets da US13: só o franqueado da franquia fecha, `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`), `MaintenanceControllerIT` (gestor lê os tickets da sua residência, franqueador lê, nenhum dos dois fecha; franqueado de outra cidade e residente 403), `AuthControllerIT` (incl. `loginWithAStaleBearerTokenStillLogsIn`, `otherPublicEndpointsWithAStaleBearerTokenReachTheirController`), `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (transferência para um hub de outra franquia: 403), `DemoAccountsInitializerIT`, `AccountRepositoryIT` (incl. `theDemoPasswordSkipsADemoAccountWithAPendingActivation`), `AccountsMigrationIT.residentDemoAccountsAreTheSeededEmailsNotTheirNames`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme`; frontend (Vitest): `session.test.ts`, `api.test.ts` (cabeçalho Bearer, 401, 403), `LoginPage.test.tsx`, `ActivatePage.test.tsx`, `password.test.ts`, `IndicatorsPage.test.tsx` (franqueado sem seletor de franquia e sem pedir `/franchises`), `MaintenancePage.test.tsx` (tickets da franquia do franqueado; os do gestor sem «Fechar ticket»), `App.test.tsx` (menus por papel, rotas protegidas, indicadores só para franqueado e franqueador, Sair) |
 
 ## Ainda em aberto
+
+- US05: as respostas de uma utilização têm `returnWarning`: `ENDS_SOON` a partir de 10 minutos antes do fim
+  previsto, `LATE` depois dele e `null` antes disso ou depois de devolver (`UseReturnWarningTest`: 12:24:59 sem
+  aviso, 12:25:00 `ENDS_SOON`, 12:35:00 `LATE`). O aviso é calculado quando a aplicação lê a utilização; não há
+  notificações enviadas. A antecedência é `alocar.uses.return-warning-before` (10 min, proposta, a confirmar com o PO).
+
+- US07 / US13: reportar uma avaria (`POST /api/v1/scooters/{id}/faults`) passa a trotinete a «em manutenção» e
+  guarda um ticket na base de dados (V15, `maintenance_tickets`) com prazo de 48 h depois da abertura
+  (`alocar.maintenance.ticket-deadline`, «proposta»); o 201 traz o `Location` do ticket. Só há um ticket
+  aberto por trotinete (índice único parcial). O franqueado vê os tickets abertos da franquia, o prazo mais
+  próximo primeiro (`GET /api/v1/franchises/{id}/maintenance-tickets`), e o técnico fecha-os
+  (`POST /api/v1/maintenance-tickets/{id}/close`): a trotinete volta a disponível. Fechar um ticket já fechado
+  dá 409 `TICKET_CLOSED`; fechar com a trotinete fora de manutenção (por exemplo em uso) dá 409
+  `SCOOTER_NOT_IN_MAINTENANCE`. O levantamento de uma trotinete em manutenção continua recusado com `BR3`.
+  Não há atribuição de técnico nem aviso de prazo ultrapassado. A V15 abre um ticket para cada trotinete
+  que já estava em manutenção (TR-003 no seed). Só se reporta uma trotinete disponível (Product Specs §3.3):
+  uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro. BR12: só o
+  franqueado da franquia da trotinete fecha o ticket; o franqueador lê os tickets de qualquer franquia; o
+  gestor lê os da sua residência (`GET /api/v1/subfleets/{id}/maintenance-tickets`, ecrã «Manutenção» sem
+  «Fechar ticket»). O residente que reportou não lê o ticket (403), embora o 201 lhe dê o `Location`. O ecrã
+  do franqueado mostra só a sua franquia (já não pede `/api/v1/franchises`, que é do franqueador).
+- BR13 «proposta» (US07 / US13 / US04, por decidir com o PO; não implementada): o residente pode reportar
+  uma avaria durante a sua utilização. Na devolução, a trotinete vai para manutenção e o pagamento da
+  utilização fica pendente. Ao fechar o ticket, o técnico indica se havia avaria: se havia, o residente é
+  reembolsado da utilização e não paga a coima de atraso (BR8); se não havia, mantém-se a cobrança da
+  utilização e cobra-se uma multa fixa por report falso (`alocar.maintenance.false-report-fine-cents`,
+  valor «proposta»). Tickets sem utilização associada (reportados no hub ou pela telemetria) não cobram
+  nada. Os pontos a mudar têm `TODO(US07, SCRUM-95)` no `FaultService`, `TODO(US04, SCRUM-92)` no
+  `UseService.returnScooter` e `TODO(US13, SCRUM-101)` no `MaintenanceService.close`; falta também um
+  reembolso no `PaymentGateway` e um estado de pagamento pendente.
 
 - BR7 com telemetria: hoje o residente indica o hub onde deixou a trotinete; falta confirmar com a
   localização enviada pelo simulador de frota.
@@ -122,6 +159,19 @@ US03, US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do 
   de `alocar.pricing.*`. O limiar de 10 min (BR8) e os limites de duração são iguais em todas. Uma utilização já
   começada mantém a coima que tinha no início («proposta»). BR12 (critério «Só altera a sua franquia»): só o
   franqueado da franquia muda a tarifa (403 para os outros); o franqueador só a lê.
+- US15: `GET /api/v1/franchises/{id}/indicators?from=&to=` (dias `yyyy-MM-dd`, ambos incluídos, hora
+  de Lisboa; sem `to` acaba hoje, sem `from` começa no dia 1 desse mês; fim antes do início dá 400).
+  Uma linha por subfrota da franquia, por nome, também sem atividade. As trotinetes são as de agora; as
+  utilizações contam pelo dia em que começaram, com os minutos reais (até à devolução, ou até agora se
+  ainda em curso); a receita (durações pagas) e as coimas (pagas e em dívida) contam pelo dia da
+  cobrança. Um «pedido recusado por falta de trotinetes» é um levantamento recusado porque a trotinete
+  escolhida já não está disponível (em uso ou em manutenção), guardado em `pick_up_refusals` (V12) só
+  com o hub e a hora, sem o residente; recusas por outras regras não contam. A confirmar com o PO. Não
+  contam: quem vê a lista sem trotinetes livres e desiste, e o segundo de dois levantamentos da mesma
+  trotinete exatamente ao mesmo tempo, que ainda a viu disponível (esse caso termina hoje com erro 500
+  por um problema anterior à US15 no `UseService.start`, a tratar à parte). BR12: só o franqueado da
+  franquia e o franqueador leem os indicadores (403 para os outros papéis e outras franquias). Os indicadores do gestor (subfrota) e da rede (US17) ficam
+  para as suas histórias.
 - Pagamento: `SandboxPaymentGateway` aprova tudo. Desde a US06 cada cobrança fica em `payments`
   (duração paga no levantamento e coima cobrada na devolução); uma coima recusada termina na mesma a
   utilização e fica registada como `DECLINED` (em dívida); o mesmo se o serviço de pagamentos falhar. Falta decidir com o grupo o que acontece a
