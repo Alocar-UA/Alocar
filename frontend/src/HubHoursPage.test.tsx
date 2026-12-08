@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HubHoursPage } from './HubHoursPage';
@@ -210,5 +211,26 @@ describe('HubHoursPage (US09)', () => {
     render(<HubHoursPage />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500');
+  });
+
+  it('a late answer to an earlier load does not reset the chosen hub', async () => {
+    // Strict Mode runs the effect twice in development: the first request may answer last.
+    let answerFirstLoad: (response: Partial<Response>) => void = () => {};
+    const hubs = { ok: true, json: () => Promise.resolve([hubA, hubGarage]) };
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirstLoad = resolve)))
+      .mockImplementation(() => Promise.resolve(hubs));
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <StrictMode>
+        <HubHoursPage />
+      </StrictMode>,
+    );
+
+    await userEvent.selectOptions(await screen.findByLabelText('Hub'), 'Hub Garagem Central');
+    await act(async () => answerFirstLoad(hubs));
+
+    expect(screen.getByLabelText('Hub')).toHaveValue('3');
   });
 });

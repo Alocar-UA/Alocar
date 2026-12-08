@@ -49,14 +49,27 @@ export function FleetPage({ franchiseId }: { franchiseId: number }) {
   const reloadHubs = useCallback((id: number) => fetchFranchiseHubs(id).then(setHubs), []);
 
   useEffect(() => {
-    Promise.all([fetchSubfleets(franchiseId), reloadHubs(franchiseId)])
-      .then(([loadedSubfleets]) => {
+    // A stale response (e.g. Strict Mode's second run in development) must not reset the chosen subfleet.
+    let ignore = false;
+    Promise.all([fetchSubfleets(franchiseId), fetchFranchiseHubs(franchiseId)])
+      .then(([loadedSubfleets, loadedHubs]) => {
+        if (ignore) {
+          return;
+        }
+        setHubs(loadedHubs);
         setSubfleets(loadedSubfleets);
         setSubfleetId(loadedSubfleets.length > 0 ? loadedSubfleets[0].id : null);
         setLoad({ status: 'loaded' });
       })
-      .catch((error: Error) => setLoad({ status: 'error', message: error.message }));
-  }, [franchiseId, reloadHubs]);
+      .catch((error: Error) => {
+        if (!ignore) {
+          setLoad({ status: 'error', message: error.message });
+        }
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [franchiseId]);
 
   if (load.status === 'loading') {
     return <p>A carregar a frota…</p>;
