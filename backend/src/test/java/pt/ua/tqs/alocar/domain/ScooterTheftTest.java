@@ -69,4 +69,45 @@ class ScooterTheftTest {
         assertThatThrownBy(scooter::retire).isInstanceOf(IllegalStateException.class);
         assertThat(scooter.getStatus()).isEqualTo(status);
     }
+
+    /** US12: the resident never returned the scooter; the franchisee gives it up as lost. */
+    @Test
+    @Requirement("SCRUM-100")
+    void aScooterThatWasNotReturnedIsDeclaredLost() {
+        Scooter scooter = new Scooter("TR-006", hub, ScooterStatus.IN_USE);
+
+        scooter.declareLost();
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ScooterStatus.class, names = "IN_USE", mode = EnumSource.Mode.EXCLUDE)
+    @Requirement("SCRUM-100")
+    void onlyAScooterInUseIsDeclaredLost(ScooterStatus status) {
+        Scooter scooter = new Scooter("TR-006", hub, status);
+
+        assertThatThrownBy(scooter::declareLost).isInstanceOf(IllegalStateException.class);
+        assertThat(scooter.getStatus()).isEqualTo(status);
+    }
+
+    /** US12: the resident returned the lost scooter intact within the waiver window. */
+    @Test
+    @Requirement("SCRUM-100")
+    void aLostScooterReturnedIntactIsAvailableAgain() {
+        Scooter scooter = new Scooter("TR-006", hub, ScooterStatus.RETIRED);
+
+        scooter.returnFound();
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ScooterStatus.class, names = "RETIRED", mode = EnumSource.Mode.EXCLUDE)
+    @Requirement("SCRUM-100")
+    void onlyARetiredScooterIsFound(ScooterStatus status) {
+        Scooter scooter = new Scooter("TR-006", hub, status);
+
+        assertThatThrownBy(scooter::returnFound).isInstanceOf(IllegalStateException.class);
+    }
 }

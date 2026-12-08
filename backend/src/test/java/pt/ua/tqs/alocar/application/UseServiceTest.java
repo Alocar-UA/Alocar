@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
@@ -60,6 +61,10 @@ class UseServiceTest {
 
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
     private static final Tariff TARIFF = new Tariff(5, 20, Duration.ofMinutes(10), 10, 480);
+
+    /** Late returns without a reachable cap, so these tests check BR8 as it was (the cap: UseServiceLossTest). */
+    static final LateReturnPolicy NO_CAP =
+            new LateReturnPolicy(Long.MAX_VALUE, Duration.ofHours(48), 30_000, Duration.ofDays(7));
 
     @Mock
     private UseRepository useRepository;
@@ -168,6 +173,7 @@ class UseServiceTest {
                 tickets,
                 paymentGateway,
                 tariff,
+                NO_CAP,
                 Clock.fixed(now, LISBON));
     }
 
