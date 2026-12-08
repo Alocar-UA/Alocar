@@ -27,8 +27,10 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 
 ## Testes end-to-end (Playwright, `e2e/`)
 
-Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste tem `story('SCRUM-n')`,
-que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o ligar à história.
+Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste que comprova uma Story tem
+`story('SCRUM-n')`, que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o
+ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359) têm `task('SCRUM-n')`:
+só a etiqueta, porque o Xray recusa Tasks como requisito.
 
 | História / regra | Jira | Testes E2E |
 | ---------------- | ---- | ---------- |

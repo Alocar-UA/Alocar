@@ -5,12 +5,12 @@ import { LoginPage } from '../pages/LoginPage';
 import { DEMO } from '../support/accounts';
 import { activateAndSignIn } from '../support/activation';
 import { demoPassword } from '../support/env';
-import { story } from '../support/story';
+import { links } from '../support/story';
 import { unique } from '../support/unique';
 
 test(
   'the franchisor registers a franchise and its holder activates the account',
-  story('SCRUM-104', 'SCRUM-361'),
+  links({ stories: ['SCRUM-104'], tasks: ['SCRUM-361'] }),
   async ({ page, browser }) => {
     const id = unique();
     const city = `Cidade E2E ${id}`;

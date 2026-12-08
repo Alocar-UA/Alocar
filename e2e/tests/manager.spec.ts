@@ -6,12 +6,12 @@ import { DEMO } from '../support/accounts';
 import { activateAndSignIn } from '../support/activation';
 import { apiAs, createSubfleet, myFranchiseId } from '../support/api';
 import { demoPassword } from '../support/env';
-import { story } from '../support/story';
+import { task } from '../support/story';
 import { unique } from '../support/unique';
 
 test(
   'the franchisee invites a manager who activates the account and signs in',
-  story('SCRUM-361'),
+  task('SCRUM-361'),
   async ({ page, browser, request }) => {
     const id = unique();
     const subfleetName = `Residência E2E ${id}`;
