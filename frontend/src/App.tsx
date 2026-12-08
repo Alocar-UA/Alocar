@@ -5,6 +5,7 @@ import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
+import { IndicatorsPage } from './IndicatorsPage';
 import { EnterRoute } from './EnterRoute';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
@@ -19,8 +20,12 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/indicadores', label: 'Indicadores' },
   ],
-  FRANCHISOR: [{ to: '/franqueador/franquias', label: 'Franquias' }],
+  FRANCHISOR: [
+    { to: '/franqueador/franquias', label: 'Franquias' },
+    { to: '/franqueado/indicadores', label: 'Indicadores' },
+  ],
 };
 
 function FranchiseFleet() {
@@ -30,6 +35,18 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+function FranchiseIndicators() {
+  const { session } = useSession();
+  if (session?.me.role === 'FRANCHISOR') {
+    return <IndicatorsPage />;
+  }
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <IndicatorsPage franchiseId={franchiseId} />;
 }
 
 function Header() {
@@ -108,6 +125,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/franqueado/frota']}>
                 <h2>Frota da franquia</h2>
                 <FranchiseFleet />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/indicadores"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/indicadores']}>
+                <h2>Indicadores da franquia</h2>
+                <FranchiseIndicators />
               </RequireRole>
             }
           />

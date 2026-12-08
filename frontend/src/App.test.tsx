@@ -95,7 +95,7 @@ describe('App', () => {
     signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Frota']);
+    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Frota', 'Indicadores']);
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
     expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
@@ -115,7 +115,50 @@ describe('App', () => {
     renderAt('/franqueador/franquias');
 
     expect(screen.getByRole('heading', { name: 'Franquias' })).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Franquias']);
+    expect(linkNames()).toEqual(['Franquias', 'Indicadores']);
+  });
+
+  it('shows the franchisee the indicators of the own franchise, without choosing one', async () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({ franchiseId: 1, from: '2026-11-01', to: '2026-11-23', subfleets: [] }),
+    });
+    renderAt('/franqueado/indicadores');
+
+    expect(screen.getByRole('heading', { name: 'Indicadores da franquia' })).toBeInTheDocument();
+    expect(await screen.findByText('Esta franquia ainda não tem subfrotas.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Franquia')).not.toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([url]) => url);
+    expect(urls).toContain('/api/v1/franchises/1/indicators');
+    expect(urls).not.toContain('/api/v1/franchises');
+  });
+
+  it('lets the franchisor choose the franchise of the indicators', async () => {
+    signInAs('FRANCHISOR');
+    renderAt('/franqueado/indicadores');
+
+    expect(screen.getByRole('heading', { name: 'Indicadores da franquia' })).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises');
+  });
+
+  it('says Sem permissão to a franchisee without a franchise on the indicators', () => {
+    signInAs('FRANCHISEE');
+    renderAt('/franqueado/indicadores');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('says Sem permissão to a manager on the indicators, without calling the API', () => {
+    signInAs('MANAGER');
+    renderAt('/franqueado/indicadores');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('says Sem permissão when the role does not fit the page, without calling the API', () => {
