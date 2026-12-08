@@ -16,9 +16,12 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 
 ## Regras
 
-- Cada `test()` recebe `story('SCRUM-n')`: dá a etiqueta `@SCRUM-n` (filtrar com
-  `npx playwright test --grep @SCRUM-99`) e a anotação `requirements`, que o reporter da Xray põe no
-  `test-results/junit.xml` para o Xray ligar o teste à história.
+- Cada `test()` recebe `story('SCRUM-n')` quando comprova uma Story: dá a etiqueta `@SCRUM-n`
+  (filtrar com `npx playwright test --grep @SCRUM-99`) e a anotação `requirements`, que o reporter da
+  Xray põe no `test-results/junit.xml` para o Xray ligar o teste à Story. Um teste sem Story que
+  comprove (ex.: login, axe) recebe `task('SCRUM-n')`: só a etiqueta. O Xray só aceita requisitos
+  (Stories) na anotação e recusa a importação inteira se lá estiver uma Task. Para as duas coisas:
+  `links({ stories: [...], tasks: [...] })`.
 - Os testes são independentes e podem correr várias vezes na mesma base: tudo o que criam tem um
   sufixo de `unique()`, e nunca mudam dados de demonstração que outros testes leem.
 - Sem `waitForTimeout` nem seletores CSS; só asserções com espera automática (`await expect(...)`).
@@ -30,7 +33,7 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 Com o `docker compose` (como no CI):
 
 ```
-cp .env.example .env            # definir DB_PASSWORD, JWT_SECRET e DEMO_PASSWORD
+cp .env.example .env            # definir DB_PASSWORD, JWT_SECRET, GRAFANA_ADMIN_PASSWORD e DEMO_PASSWORD
 docker compose up --build -d --wait
 cd e2e
 npm ci

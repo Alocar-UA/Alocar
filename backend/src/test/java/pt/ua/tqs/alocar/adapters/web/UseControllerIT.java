@@ -226,6 +226,53 @@ class UseControllerIT {
         assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", 999_999).header(HttpHeaders.AUTHORIZATION, asResident(tiago))).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    @Requirement("SCRUM-93")
+    void us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate() {
+        MvcTestResult started = startUse(tiago, tr001, 240);
+        assertThat(started)
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+        long useId = id("SELECT id FROM uses WHERE resident_id = " + tiago);
+
+        clock.setLocal(2026, 11, 23, 12, 24);
+        assertThat(getUse(useId)).bodyJson().hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+
+        clock.setLocal(2026, 11, 23, 12, 25);
+        assertThat(getUse(useId))
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).asString().isEqualTo("ENDS_SOON"));
+
+        clock.setLocal(2026, 11, 23, 12, 35);
+        assertThat(getUse(useId))
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).asString().isEqualTo("LATE"));
+        assertThat(mvc.get().uri("/api/v1/residents/{id}/uses", tiago).header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
+                .bodyJson()
+                .hasPathSatisfying("$[0].returnWarning", v -> assertThat(v).asString().isEqualTo("LATE"));
+
+        clock.setLocal(2026, 11, 23, 12, 36);
+        assertThat(mvc.post()
+                        .uri("/api/v1/uses/{id}/return", useId)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"hubId\": " + hubA + "}"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+
+        clock.setLocal(2026, 11, 23, 13, 0);
+        assertThat(getUse(useId)).bodyJson().hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+    }
+
+    private MvcTestResult getUse(long useId) {
+        return mvc.get()
+                .uri("/api/v1/uses/{id}", useId)
+                .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
+                .exchange();
+    }
+
     private MvcTestResult startUse(long residentId, long scooterId, int durationMinutes) {
         return mvc.post()
                 .uri("/api/v1/uses")

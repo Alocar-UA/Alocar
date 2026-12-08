@@ -24,11 +24,50 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # JSON (ECS) logs on the console, ready for a log collector.
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  # MQTT broker between the fleet simulator and the backend (SCRUM-362). The image's no-auth
+  # config listens on 1883 and accepts clients without a password, so the port is published on
+  # the loopback interface only: a backend run from the IDE reaches it at localhost:1883, and
+  # nothing outside the machine can.
+  mqtt:
+    image: eclipse-mosquitto:2.0.22
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    restart: unless-stopped
+
+  # Fleet telemetry simulator (simulator/, imported from o-reis/tqs-telemetry-simulator v1.0.1).
+  # Publishes one reading per scooter every 5 s (BR9) on fleet/alocar/vehicles/{code}/telemetry.
+  # Scenarios: simulator/src/main/resources/scenarios/alocar*.yml (see simulator/README.md).
+  simulator:
+    build: ./simulator
+    environment:
+      SIMULATOR_MQTT_HOST: mqtt
+      SIMULATOR_MQTT_CLIENT_ID: alocar-simulator
+      SIMULATOR_SCENARIO_FILE: ${SIMULATOR_SCENARIO_FILE:-classpath:scenarios/alocar.yml}
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+
+  # Speeding and theft demo (profile "demo"): TR-006 leaves its hub without being picked up and
+  # rides at 60 km/h. Start it with: docker compose --profile demo up -d
+  simulator-speeding:
+    build: ./simulator
+    profiles: [demo]
+    environment:
+      SIMULATOR_MQTT_HOST: mqtt
+      SIMULATOR_MQTT_CLIENT_ID: alocar-simulator-speeding
+      SIMULATOR_SCENARIO_FILE: classpath:scenarios/alocar-speeding.yml
+    depends_on:
+      - mqtt
     restart: unless-stopped
 
   frontend:
@@ -39,5 +78,64 @@ services:
       - "${FRONTEND_PORT:-80}:80"
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Small VM disk: keep 7 days or 1 GB.
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      - backend
+      - blackbox
+    ports:
+      # Only on the VM itself (Grafana uses the compose network); nobody else can query it.
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    restart: unless-stopped
+
+  # SLO6: probes GET /actuator/health for Prometheus (default config, module http_2xx).
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.7
+    environment:
+      # Applied only when the grafana-data volume is created (first start).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      # Anonymous visitors can only view dashboards.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/alocar.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health | grep -q ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      - prometheus
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    restart: unless-stopped
+
 volumes:
   db-data:
+  prometheus-data:
+  grafana-data:

@@ -16,6 +16,7 @@ import pt.ua.tqs.alocar.application.JoinLinkDisabledException;
 import pt.ua.tqs.alocar.application.NotFoundException;
 import pt.ua.tqs.alocar.application.PaymentDeclinedException;
 import pt.ua.tqs.alocar.domain.InvalidOpeningHoursException;
+import pt.ua.tqs.alocar.domain.InvalidPeriodException;
 
 /** Maps application errors to RFC 9457 problem details; refused rules carry the rule ID. */
 @RestControllerAdvice
@@ -42,6 +43,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail invalidCredentials(InvalidCredentialsException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    /** US15: a period of indicators that ends before it starts. */
+    @ExceptionHandler(InvalidPeriodException.class)
+    ProblemDetail invalidPeriod(InvalidPeriodException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     /** A request body that breaks its bean validation constraints; the detail lists their messages. */

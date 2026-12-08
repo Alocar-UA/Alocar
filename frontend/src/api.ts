@@ -346,3 +346,71 @@ export function inviteManager(subfleetId: number, email: string): Promise<Invita
     body: JSON.stringify({ email }),
   });
 }
+/** US15: one subfleet in the period; `scooters` is the count now and amounts are in cents. */
+export interface SubfleetIndicators {
+  subfleetId: number;
+  subfleetName: string;
+  scooters: number;
+  uses: number;
+  usedMinutes: number;
+  revenueCents: number;
+  finesPaidCents: number;
+  finesOwedCents: number;
+  refusedForLackOfScooters: number;
+}
+
+/** US15: the indicators of each subfleet of a franchise for the days `from` to `to` ("yyyy-MM-dd"). */
+export interface FranchiseIndicators {
+  franchiseId: number;
+  from: string;
+  to: string;
+  subfleets: SubfleetIndicators[];
+}
+
+/** A day left empty is chosen by the server: by default the month so far. */
+export function fetchIndicators(
+  franchiseId: number,
+  period: { from?: string; to?: string } = {},
+): Promise<FranchiseIndicators> {
+  const params = new URLSearchParams();
+  if (period.from) {
+    params.set('from', period.from);
+  }
+  if (period.to) {
+    params.set('to', period.to);
+  }
+  const query = params.toString();
+  return request<FranchiseIndicators>(
+    `/api/v1/franchises/${franchiseId}/indicators${query === '' ? '' : `?${query}`}`,
+  );
+}
+
+/** US13: a maintenance ticket opened by a fault report; closedAt is null while it is open. */
+export interface MaintenanceTicket {
+  id: number;
+  scooterId: number;
+  scooterCode: string;
+  hubId: number;
+  hubName: string;
+  description: string;
+  openedAt: string;
+  deadline: string;
+  closedAt: string | null;
+}
+
+/** The open tickets of the franchise, the nearest deadline first. */
+export function fetchMaintenanceTickets(franchiseId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/franchises/${franchiseId}/maintenance-tickets`);
+}
+
+/** BR12: the open tickets of one residence, for its manager (read only). */
+export function fetchSubfleetMaintenanceTickets(subfleetId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/subfleets/${subfleetId}/maintenance-tickets`);
+}
+
+/** The technician repaired the scooter: the ticket closes and the scooter is available again. */
+export function closeMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
+  return request<MaintenanceTicket>(`/api/v1/maintenance-tickets/${ticketId}/close`, {
+    method: 'POST',
+  });
+}
