@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.ua.tqs.alocar.domain.AlertPolicy;
+import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 import pt.ua.tqs.alocar.domain.Tariff;
 import pt.ua.tqs.alocar.domain.TelemetryRetention;
@@ -24,6 +25,11 @@ public class AppConfiguration {
     @Bean
     Tariff tariff(PricingProperties pricing) {
         return pricing.toTariff();
+    }
+
+    @Bean
+    LateReturnPolicy lateReturnPolicy(PricingProperties pricing) {
+        return pricing.toLateReturnPolicy();
     }
 
     @Bean
