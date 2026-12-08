@@ -12,6 +12,9 @@ public interface UseRepository extends JpaRepository<Use, Long> {
 
     boolean existsByResidentIdAndEndedAtIsNull(Long residentId);
 
+    /** Uses in progress across the whole network (metric alocar.uses.active). */
+    long countByEndedAtIsNull();
+
     /** Loads the scooter too: responses show its code after the transaction has closed. */
     @Override
     @EntityGraph(attributePaths = "scooter")

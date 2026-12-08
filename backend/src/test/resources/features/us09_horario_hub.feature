@@ -92,3 +92,12 @@ Funcionalidade: Definir o horário de funcionamento do hub (US09, UC6)
     Quando o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova" às 22:00
     Então a utilização termina com 0 minutos de atraso e coima de 0,00 €
     E a trotinete "RN-01" fica disponível
+
+  @BR12 @SCRUM-361
+  Cenário: O gestor só altera o horário dos hubs da sua residência
+    Dado a residência "Residência Farol Azul" com o hub "Hub Farol Azul" aberto das 07:00 às 23:00
+    Quando o gestor da residência "Residência Ria Nova" define o horário do hub "Hub Farol Azul" de segunda a sexta das 08:00 às 20:00
+    Então o horário é recusado por falta de permissão
+    E o hub "Hub Farol Azul" mantém o horário das 07:00 às 23:00
+    Quando o gestor da residência "Residência Ria Nova" define o horário do hub "Hub Ria Nova" de segunda a sexta das 08:00 às 20:00
+    Então o horário é aceite

@@ -183,14 +183,17 @@ jobs:
     needs: [backend, frontend]
     env:
       DB_PASSWORD: ci-only-password
+      JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
+      GRAFANA_ADMIN_PASSWORD: ci-only-grafana-password
     steps:
       - uses: actions/checkout@v7
       - name: Start the stack
         run: docker compose up --build -d --wait
-      - name: API is reachable through the frontend proxy
+      # 401 proves the backend answers through the proxy and that the API needs a token (BR12).
+      - name: API is reachable through the frontend proxy and protected
         run: |
           for i in $(seq 1 30); do
-            curl -fs http://localhost/api/v1/hubs && exit 0
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/hubs)" = 401 && exit 0
             sleep 2
           done
           docker compose logs backend
@@ -199,6 +202,11 @@ jobs:
         run: >
           docker compose exec -T mqtt mosquitto_sub -C 1 -W 60 -v -t 'fleet/alocar/vehicles/+/telemetry'
           || { docker compose logs simulator; exit 1; }
+      - name: Prometheus scrapes the backend and Grafana has the dashboard
+        run: scripts/check-observability.sh
+      - name: Logs of the monitoring services
+        if: failure()
+        run: docker compose logs prometheus grafana
       - name: Stop the stack
         if: always()
         run: docker compose down -v

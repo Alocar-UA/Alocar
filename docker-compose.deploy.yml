@@ -8,7 +8,7 @@ services:
     build: !reset null
     image: ${IMAGE_PREFIX:-ghcr.io/alocar-ua/alocar}-backend:${IMAGE_TAG:-latest}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 18

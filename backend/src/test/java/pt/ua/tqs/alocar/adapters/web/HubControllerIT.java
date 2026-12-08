@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,6 +18,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 
 /**
@@ -29,7 +31,7 @@ import pt.ua.tqs.alocar.TestcontainersConfiguration;
  */
 @SpringBootTest(properties = "alocar.test.context=hub-controller-it")
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class HubControllerIT {
 
     private static final String WEEKDAYS_8_TO_20 =
@@ -48,6 +50,9 @@ class HubControllerIT {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private TestTokens tokens;
 
     private long hubA;
 
@@ -69,7 +74,7 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-90")
     void listHubsReturnsSeededHubsOrderedByName() {
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$[*].name")
@@ -80,7 +85,7 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-90")
     void listHubsShowsOpeningHoursAndFreeScooters() {
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .hasPathSatisfying("$[0].openingTime", v -> assertThat(v).asString().isEqualTo("07:00:00"))
@@ -92,7 +97,7 @@ class HubControllerIT {
     @Test
     @Requirement("SCRUM-97")
     void seededHubsOpenEveryDay() {
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$[0].openDays")
@@ -111,7 +116,7 @@ class HubControllerIT {
                 .hasPathSatisfying("$.openDays.length()", v -> assertThat(v).asNumber().isEqualTo(5))
                 .hasPathSatisfying("$.availableScooters", v -> assertThat(v).asNumber().isEqualTo(2));
 
-        assertThat(mvc.get().uri("/api/v1/hubs"))
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
                 .bodyJson()
                 .extractingPath("$[0].openDays")
                 .asArray()
@@ -171,6 +176,7 @@ class HubControllerIT {
         clock.setLocal(2026, 11, 23, 21, 0);
         assertThat(mvc.post()
                         .uri("/api/v1/uses/{id}/return", useId)
+                        .header(HttpHeaders.AUTHORIZATION, tiagoToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"hubId\": " + hubA + "}"))
                 .hasStatus(HttpStatus.OK)
@@ -198,8 +204,9 @@ class HubControllerIT {
         long tr001 = id("SELECT id FROM scooters WHERE code = 'TR-001'");
         MvcTestResult started = mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, tiagoToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": 240}".formatted(tiago, tr001))
+                .content("{\"scooterId\": %d, \"durationMinutes\": 240}".formatted(tr001))
                 .exchange();
         assertThat(started)
                 .hasStatus(HttpStatus.CREATED)
@@ -208,8 +215,17 @@ class HubControllerIT {
         return id("SELECT id FROM uses WHERE resident_id = " + tiago);
     }
 
+    /** BR12: Tiago's token, issued at the test clock's current time. */
+    private String tiagoToken() {
+        return tokens.resident(
+                jdbc.queryForObject("SELECT email FROM residents WHERE name = 'Tiago Mendes'", String.class));
+    }
+
     private boolean closingWarning(long useId) {
-        MvcTestResult use = mvc.get().uri("/api/v1/uses/{id}", useId).exchange();
+        MvcTestResult use = mvc.get()
+                .uri("/api/v1/uses/{id}", useId)
+                .header(HttpHeaders.AUTHORIZATION, tiagoToken())
+                .exchange();
         assertThat(use).hasStatus(HttpStatus.OK);
         Boolean warning = jdbc.queryForObject(
                 "SELECT hub_closes_before_expected_end FROM uses WHERE id = ?", Boolean.class, useId);
@@ -223,6 +239,7 @@ class HubControllerIT {
         return mvc.put()
                 .uri("/api/v1/hubs/{id}/opening-hours", hubId)
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, tokens.manager())
                 .content(body)
                 .exchange();
     }

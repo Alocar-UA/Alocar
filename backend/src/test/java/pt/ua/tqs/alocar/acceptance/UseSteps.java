@@ -8,6 +8,7 @@ import io.cucumber.java.pt.Então;
 import io.cucumber.java.pt.Quando;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -17,10 +18,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
+import pt.ua.tqs.alocar.TestTokens;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
@@ -34,9 +39,10 @@ import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /**
- * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments) and US14 (tariff). Each scenario creates its own residence, hub, scooters
+ * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments), US07 (fault report) and US14 (tariff). Each scenario creates its own residence, hub, scooters
  * and residents (names get a unique suffix in the database), so scenarios do not depend on each other.
- * Requests go through the REST API.
+ * Requests go through the REST API; each resident has a login account (BR12) and calls with its own token,
+ * and so does the franchisee of the scenario's city.
  */
 public class UseSteps {
 
@@ -63,14 +69,24 @@ public class UseSteps {
     @Autowired
     private ResidentRepository residents;
 
+    @Autowired
+    private AccountRepository accounts;
+
+    @Autowired
+    private TestTokens tokens;
+
     private final String suffix = " #" + SCENARIO.incrementAndGet();
     private final Map<String, Subfleet> subfleetByName = new HashMap<>();
     private final Map<String, Hub> hubByName = new HashMap<>();
     private final Map<String, Scooter> scooterByCode = new HashMap<>();
     private final Map<String, Resident> residentByName = new HashMap<>();
+    private final Map<String, Account> accountByName = new HashMap<>();
+    private final Map<String, Account> managerByResidence = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
+    private Long lastTicketId;
+    private Account franchisee;
 
     @Dado("a residência {string} com o hub {string} aberto das {hora} às {hora}")
     public void residenceWithHub(String residence, String hub, LocalTime opening, LocalTime closing) {
@@ -86,7 +102,11 @@ public class UseSteps {
 
     @Dado("o residente {string} da residência {string}")
     public void resident(String name, String residence) {
-        residentByName.put(name, residents.save(new Resident(name, emailOf(name), subfleetByName.get(residence))));
+        Resident resident = residents.save(new Resident(name, emailOf(name), subfleetByName.get(residence)));
+        residentByName.put(name, resident);
+        // BR12: the account that signs the resident's requests; created directly, as sign-up is US01.
+        accountByName.put(
+                name, accounts.save(Account.resident(resident.getId(), resident.getEmail(), null, clock.instant())));
     }
 
     @Dado("que são {hora} de segunda-feira")
@@ -105,9 +125,10 @@ public class UseSteps {
     public void residentPicksUp(String resident, String code, int minutes) {
         lastResult = mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": %d}"
-                        .formatted(residentByName.get(resident).getId(), scooterByCode.get(code).getId(), minutes))
+                .content("{\"scooterId\": %d, \"durationMinutes\": %d}"
+                        .formatted(scooterByCode.get(code).getId(), minutes))
                 .exchange();
         if (lastResult.getResponse().getStatus() == 201) {
             activeUseByResident.put(resident, jsonNumber("$.id").longValue());
@@ -119,16 +140,148 @@ public class UseSteps {
         timeIs(time);
         lastResult = mvc.post()
                 .uri("/api/v1/uses/{id}/return", activeUseByResident.get(resident))
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": %d}".formatted(hubByName.get(hub).getId()))
                 .exchange();
     }
 
+    /** US07: the resident describes what is wrong with the scooter. */
+    @Quando("o residente {string} reporta uma avaria na trotinete {string}: {string}")
+    public void residentReportsFault(String resident, String code, String description) {
+        lastResult = mvc.post()
+                .uri("/api/v1/scooters/{id}/faults", scooterByCode.get(code).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\": \"%s\"}".formatted(description))
+                .exchange();
+        if (lastResult.getResponse().getStatus() == 201) {
+            lastTicketId = jsonNumber("$.ticketId").longValue();
+        }
+    }
+
+    @Dado("que o residente {string} reportou uma avaria na trotinete {string}")
+    public void residentReportedFault(String resident, String code) {
+        residentReportsFault(resident, code, "Pneu furado");
+        assertThat(lastResult).hasStatus(201);
+    }
+
+    @Então("a avaria fica registada num ticket de manutenção")
+    public void faultRegisteredInATicket() {
+        assertThat(lastResult).hasStatus(201);
+        assertThat(jsonNumber("$.ticketId").longValue()).isPositive();
+        assertThat(this.<String>json("$.scooterStatus")).isEqualTo("MAINTENANCE");
+    }
+
+    /** US13: the deadline counts from the report (alocar.maintenance.ticket-deadline). */
+    @Então("é aberto um ticket de manutenção com prazo de {int} horas")
+    public void ticketOpenedWithDeadline(int hours) {
+        faultRegisteredInATicket();
+        Instant reportedAt = Instant.parse(json("$.reportedAt"));
+        Instant deadline = Instant.parse(json("$.deadline"));
+        assertThat(Duration.between(reportedAt, deadline)).isEqualTo(Duration.ofHours(hours));
+    }
+
+    @E("o franqueado vê o ticket da trotinete {string} nos tickets abertos")
+    public void franchiseeSeesTicket(String code) {
+        assertThat(openTicketCodes()).contains(code + suffix);
+    }
+
+    @E("o franqueado já não vê o ticket da trotinete {string} nos tickets abertos")
+    public void franchiseeNoLongerSeesTicket(String code) {
+        assertThat(openTicketCodes()).doesNotContain(code + suffix);
+    }
+
+    /** US13 (UC9): the technician closes the ticket of the last reported fault, through the franchisee's account (BR12). */
+    @Quando("o técnico repara a trotinete e fecha o ticket")
+    public void technicianClosesTicket() {
+        closeTicketAs(franchiseeAuthorization());
+    }
+
+    /** BR12: the manager of the residence only follows the tickets. */
+    @Quando("o gestor da residência {string} tenta fechar o ticket")
+    public void managerTriesToCloseTicket(String residence) {
+        closeTicketAs(managerAuthorizationOf(residence));
+    }
+
+    /** BR12: the franchisee of another city does not touch this city's tickets. */
+    @Quando("o franqueado de outra cidade tenta fechar o ticket")
+    public void otherFranchiseeTriesToCloseTicket() {
+        closeTicketAs(otherFranchiseeAuthorization());
+    }
+
+    @Então("o ticket não é fechado por falta de permissão")
+    public void ticketNotClosedForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
+    @E("o gestor da residência {string} vê o ticket da trotinete {string} nos tickets abertos")
+    public void managerSeesTicket(String residence, String code) {
+        MvcTestResult open = mvc.get()
+                .uri("/api/v1/subfleets/{id}/maintenance-tickets", subfleetByName.get(residence).getId())
+                .header(HttpHeaders.AUTHORIZATION, managerAuthorizationOf(residence))
+                .exchange();
+        assertThat(scooterCodesOf(open)).contains(code + suffix);
+    }
+
+    private void closeTicketAs(String authorization) {
+        lastResult = mvc.post()
+                .uri("/api/v1/maintenance-tickets/{id}/close", lastTicketId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .exchange();
+    }
+
+    @Dado("que o técnico fechou o ticket")
+    public void technicianClosedTicket() {
+        technicianClosesTicket();
+        assertThat(lastResult).hasStatus(200);
+    }
+
+    private List<String> openTicketCodes() {
+        return scooterCodesOf(mvc.get()
+                .uri("/api/v1/franchises/{id}/maintenance-tickets", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
+                .exchange());
+    }
+
+    private static List<String> scooterCodesOf(MvcTestResult open) {
+        assertThat(open).hasStatus(200);
+        try {
+            return JsonPath.read(open.getResponse().getContentAsString(), "$[*].scooterCode");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** US14: the franchisee of the scenario's city sets its rates. */
     @Quando("o franqueado define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
     public void franchiseeDefinesTariff(int rateCents, int fineCents) {
+        defineTariffAs(franchiseeAuthorization(), rateCents, fineCents);
+    }
+
+    /** BR12: the franchisee of another city tries to set the rates of the scenario's city. */
+    @Quando("o franqueado de outra cidade define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
+    public void otherFranchiseeDefinesTariff(int rateCents, int fineCents) {
+        defineTariffAs(otherFranchiseeAuthorization(), rateCents, fineCents);
+    }
+
+    /** BR12: the Authorization header of the franchisee of another city (franchise and account created here). */
+    private String otherFranchiseeAuthorization() {
+        Franchise other = franchises.save(new Franchise("Outra cidade" + suffix));
+        Account otherFranchisee = accounts.save(Account.invitedFranchisee(
+                other.getId(), "franqueado.outra." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
+        return tokens.forAccount(otherFranchisee);
+    }
+
+    @Então("a tarifa não é alterada por falta de permissão")
+    public void tariffRefusedForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
+    private void defineTariffAs(String authorization, int rateCents, int fineCents) {
         lastResult = mvc.put()
                 .uri("/api/v1/franchises/{id}/tariff", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ratePerMinuteCents\": %d, \"finePerLateMinuteCents\": %d}"
                         .formatted(rateCents, fineCents))
@@ -150,6 +303,7 @@ public class UseSteps {
     public void tariffIs(int rateCents, int fineCents) {
         lastResult = mvc.get()
                 .uri("/api/v1/franchises/{id}/tariff", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
                 .exchange();
         assertThat(lastResult).hasStatus(200);
         assertThat(jsonNumber("$.ratePerMinuteCents").longValue()).isEqualTo(rateCents);
@@ -200,6 +354,7 @@ public class UseSteps {
     public void residentListsUses(String resident) {
         lastResult = mvc.get()
                 .uri("/api/v1/residents/{id}/uses", residentByName.get(resident).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .exchange();
     }
 
@@ -207,6 +362,7 @@ public class UseSteps {
     public void residentListsPayments(String resident) {
         lastResult = mvc.get()
                 .uri("/api/v1/residents/{id}/payments", residentByName.get(resident).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .exchange();
     }
 
@@ -248,9 +404,76 @@ public class UseSteps {
         return hubByName.get(hub).getId();
     }
 
+    /** US05: the resident's app reads the use they started in this scenario. */
+    @Quando("são {hora} e o residente {string} consulta a utilização")
+    public void residentReadsUseAt(LocalTime time, String resident) {
+        timeIs(time);
+        lastResult = mvc.get()
+                .uri("/api/v1/uses/{id}", activeUseByResident.get(resident))
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
+                .exchange();
+        assertThat(lastResult).hasStatus(200);
+    }
+
+    @Então("vê o aviso de que a utilização está a acabar")
+    public void seesEndsSoonWarning() {
+        assertThat(this.<String>json("$.returnWarning")).isEqualTo("ENDS_SOON");
+    }
+
+    @Então("vê o aviso de que está atrasado")
+    public void seesLateWarning() {
+        assertThat(this.<String>json("$.returnWarning")).isEqualTo("LATE");
+    }
+
+    @Então("não vê nenhum aviso")
+    public void seesNoWarning() {
+        assertThat(this.<String>json("$.returnWarning")).isNull();
+    }
+
     /** Lets other steps of the same scenario reach the use a resident started here. */
     Long activeUseOf(String resident) {
         return activeUseByResident.get(resident);
+    }
+
+    /** BR12: the Authorization header of a resident of this scenario, issued at the scenario's clock. */
+    String authorizationOf(String resident) {
+        return tokens.forAccount(accountByName.get(resident));
+    }
+
+    /** BR12: the Authorization header of the franchisee of the scenario's city (account created on demand). */
+    String franchiseeAuthorization() {
+        if (franchisee == null) {
+            franchisee = accounts.save(Account.invitedFranchisee(
+                    franchise().getId(), "franqueado." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
+        }
+        return tokens.forAccount(franchisee);
+    }
+
+    /** BR12: the Authorization header of the manager of a residence of this scenario (account created on demand). */
+    String managerAuthorizationOf(String residence) {
+        Account manager = managerByResidence.computeIfAbsent(residence, r -> accounts.save(Account.invitedManager(
+                subfleetByName.get(r).getId(), "gestor." + suffix.replace(" #", "") + "." + r.hashCode() + "@exemplo.pt",
+                clock.instant())));
+        return tokens.forAccount(manager);
+    }
+
+    /** The residence a hub of this scenario belongs to. */
+    String residenceOfHub(String hub) {
+        return subfleetByName.entrySet().stream()
+                .filter(e -> e.getValue().getId().equals(hubByName.get(hub).getSubfleet().getId()))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /** Lets other steps of the same scenario (e.g. {@link IndicatorsSteps}) reach its franchise. */
+    Long franchiseId() {
+        return franchise().getId();
+    }
+
+    /** The name a residence of this scenario has in the database (with the scenario's suffix). */
+    String subfleetNameOf(String residence) {
+        return subfleetByName.get(residence).getName();
     }
 
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */
