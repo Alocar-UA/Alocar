@@ -87,13 +87,13 @@ describe('App', () => {
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
-  it('shows the resident the hubs, Levantar and Utilização em curso', async () => {
+  it('shows the resident the hubs, Levantar, Utilização em curso and Histórico', async () => {
     signInAs('RESIDENT');
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso']);
+    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso', 'Histórico']);
     expect(screen.queryByRole('link', { name: 'Horário do hub' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Frota' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Franquias' })).not.toBeInTheDocument();
@@ -143,6 +143,36 @@ describe('App', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
     expect(screen.queryByRole('link', { name: 'Utilização em curso' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Histórico opens the history of the resident in the session', async () => {
+    signInAs('RESIDENT', 'residente@exemplo.pt', 'Residente', null, 3);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Histórico' }));
+
+    expect(screen.getByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não fez nenhuma utilização.')).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([url]) => url);
+    expect(urls).toContain('/api/v1/residents/3/uses');
+    expect(urls).toContain('/api/v1/residents/3/payments');
+  });
+
+  it('Histórico without a resident in the session asks nothing', () => {
+    signInAs('RESIDENT');
+    renderAt('/historico');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Histórico is only for residents', () => {
+    signInAs('MANAGER');
+    renderAt('/historico');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByRole('link', { name: 'Histórico' })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

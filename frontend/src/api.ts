@@ -151,6 +151,22 @@ export function fetchUses(residentId: number): Promise<Use[]> {
   return request<Use[]>(`/api/v1/residents/${residentId}/uses`);
 }
 
+/** US06: a payment of a use or of its fine (BR8), as the server returns it; amounts in euro cents. */
+export interface Payment {
+  id: number;
+  useId: number;
+  scooterCode: string;
+  kind: 'USE' | 'FINE';
+  amountCents: number;
+  status: 'PAID' | 'DECLINED';
+  createdAt: string;
+}
+
+/** US06: the resident's payments, most recent first. */
+export function fetchPayments(residentId: number): Promise<Payment[]> {
+  return request<Payment[]>(`/api/v1/residents/${residentId}/payments`);
+}
+
 /** US04: returns the scooter at a hub; it must be the pick-up hub (BR7). The answer has the delay and fine (BR8). */
 export function returnScooter(useId: number, hubId: number): Promise<Use> {
   return request<Use>(`/api/v1/uses/${useId}/return`, {
