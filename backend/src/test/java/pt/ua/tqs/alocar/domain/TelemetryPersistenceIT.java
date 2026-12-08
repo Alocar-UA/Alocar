@@ -98,4 +98,22 @@ class TelemetryPersistenceIT {
                         tr001.getId()))
                 .isEqualTo(1L);
     }
+
+    @Test
+    @Requirement("SCRUM-362")
+    void readingsRecordedBeforeTheCutoffAreDeletedAndTheOthersKept() {
+        Instant cutoff = T0;
+        readings.save(new TelemetryReading(tr001, cutoff.minusMillis(1), 40.6405, -8.6538, 0.0, cutoff));
+        readings.save(new TelemetryReading(tr001, cutoff, 40.6405, -8.6538, 0.0, cutoff));
+        readings.save(new TelemetryReading(tr001, cutoff.plusSeconds(5), 40.6405, -8.6538, 0.0, cutoff));
+
+        assertThat(readings.deleteRecordedBefore(cutoff)).isEqualTo(1);
+
+        assertThat(jdbc.queryForList(
+                        "SELECT recorded_at FROM telemetry_readings WHERE scooter_id = ? ORDER BY recorded_at",
+                        java.sql.Timestamp.class,
+                        tr001.getId()))
+                .extracting(java.sql.Timestamp::toInstant)
+                .containsExactly(cutoff, cutoff.plusSeconds(5));
+    }
 }
