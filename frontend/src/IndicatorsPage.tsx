@@ -75,10 +75,16 @@ function IndicatorCells({ indicators }: { indicators: SubfleetIndicators }) {
   );
 }
 
-/** US15 (UC7): the franchisee sees the use, revenue, fines and refused pick-ups of each subfleet. */
-export function IndicatorsPage() {
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [franchiseId, setFranchiseId] = useState<number | null>(null);
+/**
+ * US15 (UC7): the franchisee sees the use, revenue, fines and refused pick-ups of each subfleet.
+ * With `franchiseId` (the franchisee, BR12) there is no choice of franchise and no franchise list
+ * is requested; without it (the franchisor) the franchise is chosen from the list.
+ */
+export function IndicatorsPage({ franchiseId: ownFranchiseId }: { franchiseId?: number }) {
+  const [load, setLoad] = useState<Load>(
+    ownFranchiseId === undefined ? { status: 'loading' } : { status: 'loaded', franchises: [] },
+  );
+  const [franchiseId, setFranchiseId] = useState<number | null>(ownFranchiseId ?? null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [indicators, setIndicators] = useState<FranchiseIndicators | null>(null);
@@ -98,6 +104,16 @@ export function IndicatorsPage() {
   }, []);
 
   useEffect(() => {
+    if (ownFranchiseId !== undefined) {
+      fetchIndicators(ownFranchiseId)
+        .then((loaded) => {
+          setIndicators(loaded);
+          setFrom(loaded.from);
+          setTo(loaded.to);
+        })
+        .catch((e: Error) => setError(e.message));
+      return;
+    }
     fetchFranchises()
       .then(async (franchises) => {
         setLoad({ status: 'loaded', franchises });
@@ -106,7 +122,7 @@ export function IndicatorsPage() {
         }
       })
       .catch((e: Error) => setLoad({ status: 'error', message: e.message }));
-  }, [show]);
+  }, [ownFranchiseId, show]);
 
   if (load.status === 'loading') {
     return <p>A carregar franquias…</p>;
@@ -114,7 +130,7 @@ export function IndicatorsPage() {
   if (load.status === 'error') {
     return <p role="alert">Não foi possível carregar as franquias: {load.message}</p>;
   }
-  if (load.franchises.length === 0 || franchiseId === null) {
+  if (ownFranchiseId === undefined && (load.franchises.length === 0 || franchiseId === null)) {
     return <p>Ainda não existem franquias.</p>;
   }
 
@@ -130,18 +146,22 @@ export function IndicatorsPage() {
   return (
     <>
       <form onSubmit={submit}>
-        <label htmlFor="indicators-franchise">Franquia</label>{' '}
-        <select
-          id="indicators-franchise"
-          value={franchiseId}
-          onChange={(e) => show(Number(e.target.value), { from, to })}
-        >
-          {load.franchises.map((franchise) => (
-            <option key={franchise.id} value={franchise.id}>
-              {franchise.city}
-            </option>
-          ))}
-        </select>{' '}
+        {ownFranchiseId === undefined && (
+          <>
+            <label htmlFor="indicators-franchise">Franquia</label>{' '}
+            <select
+              id="indicators-franchise"
+              value={franchiseId ?? ''}
+              onChange={(e) => show(Number(e.target.value), { from, to })}
+            >
+              {load.franchises.map((franchise) => (
+                <option key={franchise.id} value={franchise.id}>
+                  {franchise.city}
+                </option>
+              ))}
+            </select>{' '}
+          </>
+        )}
         <label htmlFor="indicators-from">De</label>{' '}
         <input
           id="indicators-from"
