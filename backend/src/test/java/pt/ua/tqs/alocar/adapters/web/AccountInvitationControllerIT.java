@@ -132,6 +132,43 @@ class AccountInvitationControllerIT {
 
     @Test
     @Requirement("SCRUM-361")
+    void registeringAnExistingCityInAnotherCaseIsAConflict() {
+        MvcTestResult result = registerFranchise(tokens.franchisor(), "vale da ria", email("titular"));
+
+        assertThat(result).hasStatus(409);
+        assertThat(result).bodyJson().extractingPath("$.rule").isEqualTo("CITY_TAKEN");
+    }
+
+    /** A demo account re-invited to a real email is no longer a demo account (no demo password). */
+    @Test
+    @Requirement("SCRUM-361")
+    void reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount() {
+        long acacias = jdbc.queryForObject(
+                "SELECT id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'", Long.class);
+        String franchisee = tokens.franchisee();
+        String savedHash = jdbc.queryForObject(
+                "SELECT password_hash FROM accounts WHERE email = 'gestor.acacias@alocar.demo'", String.class);
+        jdbc.update("UPDATE accounts SET password_hash = NULL WHERE email = 'gestor.acacias@alocar.demo'");
+        try {
+            assertThat(inviteManager(franchisee, acacias, email("gestora"))).hasStatus(201);
+
+            assertThat(jdbc.queryForObject(
+                            "SELECT demo FROM accounts WHERE subfleet_id = ? AND role = 'MANAGER'",
+                            Boolean.class,
+                            acacias))
+                    .isFalse();
+        } finally {
+            jdbc.update(
+                    "UPDATE accounts SET email = 'gestor.acacias@alocar.demo', password_hash = ?, demo = true,"
+                            + " activation_token_hash = NULL, activation_expires_at = NULL"
+                            + " WHERE subfleet_id = ? AND role = 'MANAGER'",
+                    savedHash,
+                    acacias);
+        }
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
     void franchiseeCannotRegisterFranchises() {
         MvcTestResult result = registerFranchise(tokens.franchisee(), PREFIX + "Proibida " + suffix, email("t"));
 

@@ -36,6 +36,9 @@ INSERT INTO accounts (email, role, subfleet_id, demo)
 SELECT 'gestor.acacias@alocar.demo', 'MANAGER', id, true FROM subfleets WHERE name = 'Residencial Quinta das Acácias';
 
 -- Every existing resident gets an account without password; only the three residents seeded by V4 are
--- demonstration accounts. The others cannot log in until a password-reset flow exists.
+-- demonstration accounts, identified by the emails V6 gave them (a namesake who joined later is not one).
+-- The others cannot log in until a password-reset flow exists.
 INSERT INTO accounts (email, role, resident_id, demo)
-SELECT email, 'RESIDENT', id, name IN ('Tiago Mendes', 'Rita Faria', 'Hugo Pires') FROM residents;
+SELECT email, 'RESIDENT', id,
+       email IN ('tiago.mendes.1@exemplo.pt', 'rita.faria.2@exemplo.pt', 'hugo.pires.3@exemplo.pt')
+FROM residents;

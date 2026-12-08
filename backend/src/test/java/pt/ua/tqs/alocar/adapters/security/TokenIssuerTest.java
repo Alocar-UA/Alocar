@@ -3,6 +3,7 @@ package pt.ua.tqs.alocar.adapters.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
@@ -90,6 +91,18 @@ class TokenIssuerTest {
 
         clock.advanceMinutes(8 * 60 + 2);
 
+        assertThatThrownBy(() -> decoder.decode(issued.token())).isInstanceOf(JwtValidationException.class);
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew() {
+        IssuedToken issued = issuer.issue(withId(Account.invitedManager(5L, "gestor@alocar.demo", NOW), 42L));
+
+        clock.advanceSeconds(Duration.ofHours(8).toSeconds());
+        assertThat(decoder.decode(issued.token()).getExpiresAt()).isEqualTo(issued.expiresAt());
+
+        clock.advanceSeconds(1);
         assertThatThrownBy(() -> decoder.decode(issued.token())).isInstanceOf(JwtValidationException.class);
     }
 

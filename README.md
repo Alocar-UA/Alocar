@@ -82,7 +82,11 @@ The API needs a token (BR12): only login, account activation, sign-up through a 
 `gestor.acacias@alocar.demo` (manager of Quinta das Acácias) and the residents
 `tiago.mendes.1@exemplo.pt`, `rita.faria.2@exemplo.pt` and `hugo.pires.3@exemplo.pt`. Their password is
 whatever you set as `DEMO_PASSWORD` in `.env` (15 to 64 characters, not a common password, or the
-backend does not start; left empty, nobody can log in with them). Only these six accounts get it.
+backend does not start; left empty, nobody can log in with them). Only these six accounts get it,
+and only while they have no password yet (and no pending activation link): changing `DEMO_PASSWORD`
+later has no effect on an account that already got one. To rotate it, clear those hashes
+(`UPDATE accounts SET password_hash = NULL WHERE demo;`) and restart the backend. A demonstration
+account re-invited to another email stops being one.
 Other residents that existed before this deployment get an account without a password and cannot
 log in until a password-reset flow exists (the data is synthetic).
 

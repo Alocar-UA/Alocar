@@ -74,9 +74,11 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
 - SLO3, SLO4 e SLO6 não são medidos aqui (o SLO6 mede-se no Prometheus, SCRUM-360).
 - O `short` (1 min a carga constante, sem rampa) não substitui o `full` (10 min com rampa até 50 e 100
   utilizadores) que o QA Manual pede para validar os SLOs; o `full` ainda não correu.
-- SLO5 sem pagamento nem coima: o pagamento é feito ao iniciar a utilização (dentro do SLO1) e cada VU
-  devolve logo, por isso nunca há atraso nem coima. O QA Manual fala em «incluindo o pagamento em
-  sandbox»; o p95 do `/return` medido aqui não inclui esse custo.
+- SLO5 mede só devoluções a tempo: cada utilização é devolvida logo a seguir a começar, por isso não há
+  coima nem chamada ao gateway de pagamento na devolução (o pagamento da duração acontece no início, em
+  `POST /uses`). Uma devolução com coima precisa de 10 min de atraso depois de uma duração mínima de
+  10 min, o que não cabe nos perfis `short` (1 min) nem `full` (10 min). O ramo mais lento do SLO5 fica
+  por medir; um teste de integração ou um relógio controlável no backend seriam a forma de o cobrir.
 - Base de dados quase vazia (seed de demonstração mais o que o `setup()` cria) e k6, backend e PostgreSQL
   na mesma máquina, sem latência de rede: os p95 são otimistas face a dados representativos na VM.
 
