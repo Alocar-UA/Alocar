@@ -2,10 +2,14 @@ package pt.ua.tqs.alocar.domain;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ScooterRepository extends JpaRepository<Scooter, Long> {
+
+    /** SCRUM-362: the telemetry names a scooter by its code (TR-001). */
+    Optional<Scooter> findByCode(String code);
 
     List<Scooter> findByHubIdOrderByCodeAsc(Long hubId);
 
@@ -15,6 +19,9 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
 
     /** US11: every scooter at the hub counts for its capacity, whatever its state. */
     long countByHubId(Long hubId);
+
+    /** Scooters in a given state across the whole network (metric alocar.scooters.available). */
+    long countByStatus(ScooterStatus status);
 
     /** US11: the number in the code of the next scooter the franchisee registers (TR-007, ...). */
     @Query(value = "select nextval('scooter_code_seq')", nativeQuery = true)

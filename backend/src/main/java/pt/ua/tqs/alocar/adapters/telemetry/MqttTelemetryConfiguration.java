@@ -1,0 +1,24 @@
+package pt.ua.tqs.alocar.adapters.telemetry;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import pt.ua.tqs.alocar.application.TelemetryService;
+
+/** SCRUM-362: the telemetry adapter, only when alocar.telemetry.mqtt.enabled is true. */
+@Configuration
+@EnableConfigurationProperties(MqttProperties.class)
+@ConditionalOnBooleanProperty("alocar.telemetry.mqtt.enabled")
+public class MqttTelemetryConfiguration {
+
+    @Bean
+    TelemetryMessageHandler telemetryMessageHandler(MqttProperties mqtt, TelemetryService telemetry) {
+        return new TelemetryMessageHandler(new TelemetryMessageReader(mqtt.fleetId()), telemetry);
+    }
+
+    @Bean
+    MqttTelemetryListener mqttTelemetryListener(MqttProperties mqtt, TelemetryMessageHandler handler) {
+        return new MqttTelemetryListener(mqtt, handler);
+    }
+}

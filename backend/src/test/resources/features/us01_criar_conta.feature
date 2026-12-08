@@ -29,3 +29,9 @@ Funcionalidade: Criar conta pelo link de adesão (US01, UC1)
     Dado que "Marta Lopes" criou conta com o email "marta@exemplo.pt" pelo link da "Residência Ria Nova"
     Quando "Marta Lopes" cria conta com o email "MARTA@exemplo.pt" pelo link da "Residência Salinas"
     Então a conta não é criada porque o email já está registado
+
+  @BR12
+  Cenário: Quem cria conta pelo link entra com a sua password
+    Dado que "Marta Lopes" criou conta com o email "marta@exemplo.pt" pelo link da "Residência Ria Nova"
+    Quando "Marta Lopes" entra com o email "marta@exemplo.pt" e a sua password
+    Então "Marta Lopes" entra como residente

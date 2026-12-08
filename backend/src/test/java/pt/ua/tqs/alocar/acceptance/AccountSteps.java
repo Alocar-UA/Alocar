@@ -28,6 +28,9 @@ public class AccountSteps {
 
     private static final AtomicInteger SCENARIO = new AtomicInteger();
 
+    /** BR12: the password every resident of these scenarios chooses at sign-up (test data only). */
+    static final String PASSWORD = "uma frase longa e secreta para o teste";
+
     @Autowired
     private MockMvcTester mvc;
 
@@ -39,6 +42,7 @@ public class AccountSteps {
 
     private final int scenario = SCENARIO.incrementAndGet();
     private final Map<String, Subfleet> subfleetByName = new HashMap<>();
+    private final Map<String, Long> residentIdByName = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
 
@@ -63,6 +67,7 @@ public class AccountSteps {
     public void signedUpThroughResidenceLink(String name, String email, String residence) {
         signUpThroughResidenceLink(name, email, residence);
         assertThat(lastResult).hasStatus(201);
+        residentIdByName.put(name, this.<Number>json("$.id").longValue());
     }
 
     @Quando("{string} cria conta com o email {string} pelo link {string}")
@@ -70,9 +75,27 @@ public class AccountSteps {
         lastResult = mvc.post()
                 .uri("/api/v1/residents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"joinToken\": \"%s\", \"name\": \"%s\", \"email\": \"%s\"}"
-                        .formatted(joinToken, name, unique(email)))
+                .content("{\"joinToken\": \"%s\", \"name\": \"%s\", \"email\": \"%s\", \"password\": \"%s\"}"
+                        .formatted(joinToken, name, unique(email), PASSWORD))
                 .exchange();
+    }
+
+    /** BR12: login with the password chosen at sign-up. */
+    @Quando("{string} entra com o email {string} e a sua password")
+    public void logsInWithOwnPassword(String name, String email) {
+        lastResult = mvc.post()
+                .uri("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(unique(email), PASSWORD))
+                .exchange();
+    }
+
+    @Então("{string} entra como residente")
+    public void loggedInAsResident(String name) {
+        assertThat(lastResult).hasStatus(200);
+        assertThat(this.<String>json("$.token")).isNotBlank();
+        assertThat(this.<String>json("$.role")).isEqualTo("RESIDENT");
+        assertThat(this.<Number>json("$.residentId").longValue()).isEqualTo(residentIdByName.get(name));
     }
 
     @Então("a conta de {string} é criada na subfrota da {string}")

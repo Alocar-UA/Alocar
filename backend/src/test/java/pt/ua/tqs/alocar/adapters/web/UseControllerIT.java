@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,16 +18,18 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 
 /**
  * US03/US04/US06 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded
  * residence (Quinta das Acácias). Not transactional, so lazy loading and constraints behave as in
- * production; each test cleans up the uses it created.
+ * production; each test cleans up the uses it created. BR12: each request carries the token of the
+ * resident it acts for (the franchisee's where a resident that does not exist is read).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class UseControllerIT {
 
     @Autowired
@@ -37,6 +40,9 @@ class UseControllerIT {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private TestTokens tokens;
 
     private long tiago;
     private long rita;
@@ -79,6 +85,7 @@ class UseControllerIT {
         clock.setLocal(2026, 11, 23, 12, 49);
         assertThat(mvc.post()
                         .uri("/api/v1/uses/{id}/return", useId)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"hubId\": " + hubA + "}"))
                 .hasStatus(HttpStatus.OK)
@@ -88,11 +95,15 @@ class UseControllerIT {
                 .hasPathSatisfying("$.active", v -> assertThat(v).asBoolean().isFalse());
         assertThat(scooterStatus("TR-001")).isEqualTo("AVAILABLE");
 
-        assertThat(mvc.get().uri("/api/v1/residents/{id}/uses", tiago))
+        assertThat(mvc.get()
+                        .uri("/api/v1/residents/{id}/uses", tiago)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .hasPathSatisfying("$[0].scooterCode", v -> assertThat(v).asString().isEqualTo("TR-001"));
-        assertThat(mvc.get().uri("/api/v1/uses/{id}", useId))
+        assertThat(mvc.get()
+                        .uri("/api/v1/uses/{id}", useId)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .hasPathSatisfying("$.fineCents", v -> assertThat(v).asNumber().isEqualTo(280));
@@ -107,11 +118,14 @@ class UseControllerIT {
         clock.setLocal(2026, 11, 23, 12, 49);
         mvc.post()
                 .uri("/api/v1/uses/{id}/return", useId)
+                .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": " + hubA + "}")
                 .exchange();
 
-        assertThat(mvc.get().uri("/api/v1/residents/{id}/payments", tiago))
+        assertThat(mvc.get()
+                        .uri("/api/v1/residents/{id}/payments", tiago)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .hasPathSatisfying("$.length()", v -> assertThat(v).asNumber().isEqualTo(2))
@@ -128,7 +142,9 @@ class UseControllerIT {
     @Test
     @Requirement("SCRUM-94")
     void paymentsOfUnknownResidentAreNotFound() {
-        assertThat(mvc.get().uri("/api/v1/residents/{id}/payments", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get()
+                        .uri("/api/v1/residents/{id}/payments", 999_999)
+                        .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -171,6 +187,7 @@ class UseControllerIT {
 
         assertThat(mvc.post()
                         .uri("/api/v1/uses/{id}/return", useId)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"hubId\": " + hubB + "}"))
                 .hasStatus(HttpStatus.CONFLICT)
@@ -183,36 +200,92 @@ class UseControllerIT {
     void invalidRequestIsBadRequest() {
         assertThat(mvc.post()
                         .uri("/api/v1/uses")
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"residentId\": " + tiago + "}"))
+                        .content("{}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     @Requirement("SCRUM-92")
     void unknownUseIsNotFound() {
-        assertThat(mvc.get().uri("/api/v1/uses/{id}", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get()
+                        .uri("/api/v1/uses/{id}", 999_999)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago))).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
     @Requirement("SCRUM-90")
     void hubListsItsScootersWithStatus() {
-        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", hubA))
+        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", hubA).header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$[*].code")
                 .asArray()
                 .containsExactly("TR-001", "TR-002", "TR-003");
-        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/api/v1/hubs/{id}/scooters", 999_999).header(HttpHeaders.AUTHORIZATION, asResident(tiago))).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    @Requirement("SCRUM-93")
+    void us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate() {
+        MvcTestResult started = startUse(tiago, tr001, 240);
+        assertThat(started)
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+        long useId = id("SELECT id FROM uses WHERE resident_id = " + tiago);
+
+        clock.setLocal(2026, 11, 23, 12, 24);
+        assertThat(getUse(useId)).bodyJson().hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+
+        clock.setLocal(2026, 11, 23, 12, 25);
+        assertThat(getUse(useId))
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).asString().isEqualTo("ENDS_SOON"));
+
+        clock.setLocal(2026, 11, 23, 12, 35);
+        assertThat(getUse(useId))
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).asString().isEqualTo("LATE"));
+        assertThat(mvc.get().uri("/api/v1/residents/{id}/uses", tiago).header(HttpHeaders.AUTHORIZATION, asResident(tiago)))
+                .bodyJson()
+                .hasPathSatisfying("$[0].returnWarning", v -> assertThat(v).asString().isEqualTo("LATE"));
+
+        clock.setLocal(2026, 11, 23, 12, 36);
+        assertThat(mvc.post()
+                        .uri("/api/v1/uses/{id}/return", useId)
+                        .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"hubId\": " + hubA + "}"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+
+        clock.setLocal(2026, 11, 23, 13, 0);
+        assertThat(getUse(useId)).bodyJson().hasPathSatisfying("$.returnWarning", v -> assertThat(v).isNull());
+    }
+
+    private MvcTestResult getUse(long useId) {
+        return mvc.get()
+                .uri("/api/v1/uses/{id}", useId)
+                .header(HttpHeaders.AUTHORIZATION, asResident(tiago))
+                .exchange();
     }
 
     private MvcTestResult startUse(long residentId, long scooterId, int durationMinutes) {
         return mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, asResident(residentId))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": %d}"
-                        .formatted(residentId, scooterId, durationMinutes))
+                .content("{\"scooterId\": %d, \"durationMinutes\": %d}".formatted(scooterId, durationMinutes))
                 .exchange();
+    }
+
+    /** BR12: the token of a seeded resident, issued now (the tests move the clock). */
+    private String asResident(long residentId) {
+        String email = jdbc.queryForObject("SELECT email FROM residents WHERE id = ?", String.class, residentId);
+        return tokens.resident(email);
     }
 
     private String scooterStatus(String code) {

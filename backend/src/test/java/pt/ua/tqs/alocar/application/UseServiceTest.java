@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -11,6 +12,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Duration;
@@ -19,20 +23,27 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
+import pt.ua.tqs.alocar.domain.PickUpRefusal;
+import pt.ua.tqs.alocar.domain.PickUpRefusalRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -65,6 +76,14 @@ class UseServiceTest {
     @Mock
     private PaymentRepository paymentRepository;
 
+    @Mock
+    private PickUpRefusalRepository refusalRepository;
+
+    @Mock
+    private MaintenanceTicketRepository tickets;
+
+    private final Logger useServiceLogger = (Logger) LoggerFactory.getLogger(UseService.class);
+    private final ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
     private final Franchise valeDaRia = new Franchise("Vale da Ria");
     private Subfleet acacias;
     private Hub hubA;
@@ -81,6 +100,57 @@ class UseServiceTest {
         lenient().when(scooterRepository.findById(1000L)).thenReturn(Optional.of(scooter));
         lenient().when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(useRepository.save(any(Use.class))).thenAnswer(call -> call.getArgument(0));
+        logAppender.start();
+        useServiceLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void detachLogAppender() {
+        useServiceLogger.detachAppender(logAppender);
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void startLogsTheUseWithStructuredFields() {
+        when(useRepository.save(any(Use.class))).thenAnswer(call -> withId(call.getArgument(0, Use.class), 5L));
+
+        serviceAt(8, 35).start(100L, 1000L, 240);
+
+        ILoggingEvent event = singleEvent("Use started");
+        assertThat(keyValues(event))
+                .containsOnly(
+                        entry("useId", 5L),
+                        entry("residentId", 100L),
+                        entry("scooterId", 1000L),
+                        entry("hubId", 10L));
+    }
+
+    @Test
+    @Requirement("SCRUM-92")
+    void returnLogsTheFineWithStructuredFields() {
+        activeUseStartedAt(8, 35, 240);
+
+        serviceAt(12, 49).returnScooter(5L, 10L);
+
+        ILoggingEvent event = singleEvent("Scooter returned");
+        assertThat(keyValues(event))
+                .containsOnly(
+                        entry("useId", 5L),
+                        entry("residentId", 100L),
+                        entry("hubId", 10L),
+                        entry("fineCents", 14 * 20L));
+    }
+
+    private ILoggingEvent singleEvent(String message) {
+        List<ILoggingEvent> events = logAppender.list.stream()
+                .filter(event -> event.getFormattedMessage().equals(message))
+                .toList();
+        assertThat(events).hasSize(1);
+        return events.get(0);
+    }
+
+    private static Map<String, Object> keyValues(ILoggingEvent event) {
+        return event.getKeyValuePairs().stream().collect(Collectors.toMap(kv -> kv.key, kv -> kv.value));
     }
 
     private UseService serviceAt(int hour, int minute) {
@@ -94,6 +164,8 @@ class UseServiceTest {
                 scooterRepository,
                 residentRepository,
                 paymentRepository,
+                refusalRepository,
+                tickets,
                 paymentGateway,
                 tariff,
                 Clock.fixed(now, LISBON));
@@ -158,6 +230,58 @@ class UseServiceTest {
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
     }
 
+    /** US15: a scooter that is no longer available counts as a pick-up refused for lack of scooters. */
+    @Test
+    @Requirement("SCRUM-103")
+    void pickUpOfAScooterInUseIsRecordedAsARefusalAtItsHub() {
+        scooter.pickUp();
+
+        assertThatThrownBy(() -> serviceAt(10, 0).start(100L, 1000L, 60))
+                .isInstanceOf(ScooterNotAvailableException.class)
+                .extracting(e -> ((BusinessRuleException) e).getRule())
+                .isEqualTo("BR3");
+        PickUpRefusal refusal = savedRefusal();
+        assertThat(refusal.getHub()).isSameAs(hubA);
+        assertThat(refusal.getRefusedAt()).isEqualTo(Instant.parse("2026-11-23T10:00:00Z"));
+        verify(paymentGateway, never()).charge(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    @Requirement("SCRUM-103")
+    void pickUpOfAScooterInMaintenanceIsRecordedAsARefusal() {
+        ReflectionTestUtils.setField(scooter, "status", ScooterStatus.MAINTENANCE);
+
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR3");
+        assertThat(savedRefusal().getHub()).isSameAs(hubA);
+    }
+
+    /** US15: a pick-up refused by another rule is not a lack of scooters, even if the scooter is in use. */
+    @Test
+    @Requirement("SCRUM-103")
+    void pickUpsRefusedByOtherRulesAreNotRecordedAsRefusals() {
+        Subfleet salinas = withId(new Subfleet(valeDaRia, "Residência Salinas"), 2L);
+        Hub otherHub = withId(new Hub("Hub Salinas", "S", 4, salinas, null, null), 20L);
+        Scooter otherInUse = withId(new Scooter("TR-100", otherHub, ScooterStatus.IN_USE), 2000L);
+        when(scooterRepository.findById(2000L)).thenReturn(Optional.of(otherInUse));
+
+        assertRefused(() -> serviceAt(10, 0).start(100L, 2000L, 60), "BR2");
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 9), "BR4");
+        assertRefused(() -> serviceAt(6, 59).start(100L, 1000L, 60), "BR3");
+        assertRefused(() -> serviceAt(22, 0).start(100L, 1000L, 61), "BR5");
+        when(useRepository.existsByResidentIdAndEndedAtIsNull(100L)).thenReturn(true);
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
+
+        verify(refusalRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("SCRUM-103")
+    void acceptedPickUpIsNotRecordedAsARefusal() {
+        serviceAt(10, 0).start(100L, 1000L, 60);
+
+        verify(refusalRepository, never()).save(any());
+    }
+
     @Test
     @Requirement("SCRUM-91")
     void declinedPaymentDoesNotStartTheUse() {
@@ -200,6 +324,18 @@ class UseServiceTest {
 
         assertThat(ended.getFineCents()).isEqualTo(14 * 20);
         assertThat(ended.isActive()).isFalse();
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void aScooterWithAnOpenTicketGoesToMaintenanceWhenReturned() {
+        // SCRUM-362: the scooter detected a fault during the use (telemetry), so its ticket is open.
+        activeUseStartedAt(8, 35, 240);
+        when(tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())).thenReturn(true);
+
+        serviceAt(12, 0).returnScooter(5L, 10L);
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     @Test
@@ -360,6 +496,12 @@ class UseServiceTest {
         when(paymentRepository.findByResidentIdOrderByCreatedAtDescIdDesc(100L)).thenReturn(List.of(payment));
 
         assertThat(serviceAt(10, 0).payments(100L)).containsExactly(payment);
+    }
+
+    private PickUpRefusal savedRefusal() {
+        ArgumentCaptor<PickUpRefusal> refusal = ArgumentCaptor.forClass(PickUpRefusal.class);
+        verify(refusalRepository).save(refusal.capture());
+        return refusal.getValue();
     }
 
     private Payment savedPayment() {

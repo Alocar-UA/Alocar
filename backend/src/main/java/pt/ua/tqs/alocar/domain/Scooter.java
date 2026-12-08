@@ -66,6 +66,40 @@ public class Scooter {
     }
 
     /**
+     * SCRUM-362 (BR11): the scooter detected a fault during the use, so its ticket is already open;
+     * when it is returned it goes to maintenance instead of being available.
+     */
+    public void giveBackForRepair() {
+        if (status != ScooterStatus.IN_USE) {
+            throw new IllegalStateException("Scooter " + code + " is not in use");
+        }
+        status = ScooterStatus.MAINTENANCE;
+    }
+
+    /**
+     * US07 (UC5): a resident reported a fault, so the scooter goes to maintenance and cannot be
+     * picked up until its ticket is closed (BR11). Only an available scooter can be reported
+     * (Product Specs §3.3).
+     */
+    public void reportFault() {
+        if (!isAvailable()) {
+            throw new IllegalStateException("Scooter " + code + " is not available");
+        }
+        status = ScooterStatus.MAINTENANCE;
+    }
+
+    /**
+     * US13 (UC9): the technician repaired the scooter and closed its ticket, so it is available again
+     * (BR11). Only a scooter in maintenance is repaired.
+     */
+    public void repair() {
+        if (status != ScooterStatus.MAINTENANCE) {
+            throw new IllegalStateException("Scooter " + code + " is not in maintenance");
+        }
+        status = ScooterStatus.AVAILABLE;
+    }
+
+    /**
      * US11 (UC8): moves an available scooter to a hub of another subfleet of the same franchise
      * (BR1) and returns the record of the transfer. The target hub's capacity is checked by the
      * caller, who knows how many scooters are there.
