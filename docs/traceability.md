@@ -9,6 +9,9 @@ que cobre, para o Xray ligar o Test à história quando o CI importa os resultad
 a biblioteca não a lê na classe. Exceção: os testes de `OpenApiDocsIT` que não cobrem nenhuma história (o do esquema bearer cobre a SCRUM-361). Os cenários
 Gherkin não levam `@Requirement`: cada cenário tem a etiqueta `@SCRUM-n` da sua história (QA Manual §2.3) e a
 funcionalidade tem `@REQ_SCRUM-n`, que é a etiqueta que o Xray documenta para criar a ligação à história.
+Duas exceções, pela regra de só ligar às histórias: o `br12_ambito_por_papel.feature` não tem etiqueta de
+história, porque prova o login (tarefa SCRUM-361); o `scrum362_telemetria.feature` não tem `@REQ_SCRUM-n`,
+porque os seus cenários são de duas histórias (BR9 do mapa, `@SCRUM-100`; BR11 da avaria, `@SCRUM-101`).
 
 Os cenários ainda chegam ao Xray pelo import JUnit, como Tests Generic. A sincronização dos `.feature` como
 Tests Cucumber, a etiqueta `@TEST_SCRUM-n` e a importação do `cucumber.json` (QA Manual §2.3) ficam para a
