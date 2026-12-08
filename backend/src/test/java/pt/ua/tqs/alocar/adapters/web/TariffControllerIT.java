@@ -3,7 +3,10 @@ package pt.ua.tqs.alocar.adapters.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,16 +14,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 
-/** US14 through HTTP, service, JPA and Flyway on a real PostgreSQL. Each test has its own franchises. */
+/**
+ * US14 through HTTP, service, JPA and Flyway on a real PostgreSQL. Each test has its own franchises,
+ * each with its franchisee (BR12), who makes the requests.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestTokens.class})
 class TariffControllerIT {
 
     @Autowired
@@ -28,6 +38,14 @@ class TariffControllerIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private AccountRepository accounts;
+
+    @Autowired
+    private TestTokens tokens;
+
+    private final Map<Long, Account> franchiseeOf = new HashMap<>();
 
     private long portoSereno;
     private long serraClara;
@@ -40,6 +58,7 @@ class TariffControllerIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM accounts WHERE email LIKE '%@us14.teste.exemplo.pt'");
         jdbc.update("DELETE FROM franchises WHERE city LIKE '%(teste US14)'");
     }
 
@@ -96,8 +115,13 @@ class TariffControllerIT {
     @Test
     @Requirement("SCRUM-102")
     void tariffOfAnUnknownFranchiseIsNotFound() {
-        assertThat(mvc.get().uri("/api/v1/franchises/999999/tariff").exchange()).hasStatus(404);
-        assertThat(define(999_999L, "7", "35")).hasStatus(404);
+        assertThat(mvc.get()
+                        .uri("/api/v1/franchises/999999/tariff")
+                        .header(HttpHeaders.AUTHORIZATION, authorizationFor(portoSereno))
+                        .exchange())
+                .hasStatus(404);
+        String body = "{\"ratePerMinuteCents\": 7, \"finePerLateMinuteCents\": 35}";
+        assertThat(put(999_999L, authorizationFor(portoSereno), body)).hasStatus(404);
     }
 
     /** Definition of done: the API documentation shows the new operations. */
@@ -111,8 +135,16 @@ class TariffControllerIT {
                 .containsKeys("get", "put");
     }
 
+    /** A franchise and its franchisee's account (BR12). */
     private long newFranchise(String city) {
-        return jdbc.queryForObject("INSERT INTO franchises (city) VALUES (?) RETURNING id", Long.class, city);
+        long id = jdbc.queryForObject("INSERT INTO franchises (city) VALUES (?) RETURNING id", Long.class, city);
+        franchiseeOf.put(id, accounts.save(Account.invitedFranchisee(
+                id, "franqueado." + id + "@us14.teste.exemplo.pt", Instant.now())));
+        return id;
+    }
+
+    private String authorizationFor(long franchiseId) {
+        return tokens.forAccount(franchiseeOf.get(franchiseId));
     }
 
     private MvcTestResult define(long franchiseId, String rate, String fine) {
@@ -122,8 +154,13 @@ class TariffControllerIT {
     }
 
     private MvcTestResult put(long franchiseId, String body) {
+        return put(franchiseId, authorizationFor(franchiseId), body);
+    }
+
+    private MvcTestResult put(long franchiseId, String authorization, String body) {
         return mvc.put()
                 .uri("/api/v1/franchises/{id}/tariff", franchiseId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
@@ -131,7 +168,10 @@ class TariffControllerIT {
 
     private void assertTariff(long franchiseId, int rate, int fine) {
         MvcTestResult result =
-                mvc.get().uri("/api/v1/franchises/{id}/tariff", franchiseId).exchange();
+                mvc.get()
+                        .uri("/api/v1/franchises/{id}/tariff", franchiseId)
+                        .header(HttpHeaders.AUTHORIZATION, authorizationFor(franchiseId))
+                        .exchange();
         assertThat(result).hasStatus(200);
         assertThat(result).bodyJson().extractingPath("$.franchiseId").asNumber().isEqualTo((int) franchiseId);
         assertThat(result).bodyJson().extractingPath("$.ratePerMinuteCents").isEqualTo(rate);

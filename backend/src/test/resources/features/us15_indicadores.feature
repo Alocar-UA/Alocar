@@ -43,6 +43,11 @@ Funcionalidade: Ver a utilização e a receita por subfrota (US15, UC7)
       | Residência Salinas       |
     E o franqueado da outra franquia só vê a "Residência Farol Azul", com 1 utilização e 1 pedido recusado por falta de trotinetes
 
+  @BR12 @SCRUM-361
+  Cenário: Um franqueado não vê os indicadores de outra franquia
+    Quando o franqueado de outra cidade consulta os indicadores
+    Então os indicadores não são mostrados por falta de permissão
+
   @SCRUM-103 @BR3
   Cenário: Um levantamento recusado por a trotinete já estar em uso conta como falta de trotinetes
     Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:00 por 60 minutos

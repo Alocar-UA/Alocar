@@ -13,10 +13,13 @@ import java.time.LocalTime;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
+import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 
 /**
  * Steps for US09 (the residence manager sets the hub's opening days and hours). The hub, scooter,
@@ -34,11 +37,22 @@ public class HubHoursSteps {
     @Autowired
     private UseSteps uses;
 
+    @Autowired
+    private HubRepository hubs;
+
     private MvcTestResult lastResult;
 
     @Quando("o gestor define o horário do hub {string} {dias} das {hora} às {hora}")
     public void managerSetsHours(String hub, Set<DayOfWeek> days, LocalTime opening, LocalTime closing) {
-        lastResult = putOpeningHours(hub, days, "\"" + opening + "\"", "\"" + closing + "\"");
+        lastResult = putOpeningHours(
+                hub, uses.residenceOfHub(hub), days, "\"" + opening + "\"", "\"" + closing + "\"");
+    }
+
+    /** BR12: the manager of another residence tries to set the hours of this hub. */
+    @Quando("o gestor da residência {string} define o horário do hub {string} {dias} das {hora} às {hora}")
+    public void managerOfResidenceSetsHours(
+            String residence, String hub, Set<DayOfWeek> days, LocalTime opening, LocalTime closing) {
+        lastResult = putOpeningHours(hub, residence, days, "\"" + opening + "\"", "\"" + closing + "\"");
     }
 
     @Dado("que o gestor definiu o horário do hub {string} {dias} das {hora} às {hora}")
@@ -49,7 +63,7 @@ public class HubHoursSteps {
 
     @Dado("que o gestor definiu o hub {string} aberto 24 horas {dias}")
     public void managerHasSetOpenAllDay(String hub, Set<DayOfWeek> days) {
-        lastResult = putOpeningHours(hub, days, "null", "null");
+        lastResult = putOpeningHours(hub, uses.residenceOfHub(hub), days, "null", "null");
         hoursAccepted();
     }
 
@@ -69,6 +83,18 @@ public class HubHoursSteps {
         assertThat(lastResult).hasStatus(200);
     }
 
+    @Então("o horário é recusado por falta de permissão")
+    public void hoursForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
+    @E("o hub {string} mantém o horário das {hora} às {hora}")
+    public void hubKeepsHours(String hub, LocalTime opening, LocalTime closing) {
+        Hub saved = hubs.findById(uses.hubIdOf(hub)).orElseThrow();
+        assertThat(saved.getOpeningTime()).isEqualTo(opening);
+        assertThat(saved.getClosingTime()).isEqualTo(closing);
+    }
+
     @Então("o horário é recusado")
     public void hoursRefused() {
         assertThat(lastResult).hasStatus(400);
@@ -85,7 +111,10 @@ public class HubHoursSteps {
     }
 
     private boolean closingWarningOf(String resident) {
-        MvcTestResult use = mvc.get().uri("/api/v1/uses/{id}", uses.activeUseOf(resident)).exchange();
+        MvcTestResult use = mvc.get()
+                .uri("/api/v1/uses/{id}", uses.activeUseOf(resident))
+                .header(HttpHeaders.AUTHORIZATION, uses.authorizationOf(resident))
+                .exchange();
         assertThat(use).hasStatus(200);
         try {
             return JsonPath.read(use.getResponse().getContentAsString(), "$.hubClosesBeforeExpectedEnd");
@@ -94,10 +123,12 @@ public class HubHoursSteps {
         }
     }
 
-    private MvcTestResult putOpeningHours(String hub, Set<DayOfWeek> days, String opening, String closing) {
+    private MvcTestResult putOpeningHours(
+            String hub, String residence, Set<DayOfWeek> days, String opening, String closing) {
         String openDays = days.stream().sorted().map(d -> "\"" + d + "\"").collect(Collectors.joining(", "));
         return mvc.put()
                 .uri("/api/v1/hubs/{id}/opening-hours", uses.hubIdOf(hub))
+                .header(HttpHeaders.AUTHORIZATION, uses.managerAuthorizationOf(residence))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"openDays\": [%s], \"openingTime\": %s, \"closingTime\": %s}"
                         .formatted(openDays, opening, closing))

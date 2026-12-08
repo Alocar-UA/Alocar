@@ -48,3 +48,10 @@ Funcionalidade: Definir a tarifa por minuto e a coima por atraso (US14, UC8)
       | 5      | -1    |
       | 10001  | 20    |
       | 5      | 10001 |
+
+  @BR12 @SCRUM-361
+  Cenário: Um franqueado não gere outra franquia
+    Dado que o franqueado definiu a tarifa de 10 cêntimos por minuto e a coima de 30 cêntimos por minuto
+    Quando o franqueado de outra cidade define a tarifa de 1 cêntimos por minuto e a coima de 1 cêntimos por minuto
+    Então a tarifa não é alterada por falta de permissão
+    E a tarifa continua em 10 cêntimos por minuto e a coima em 30 cêntimos por minuto
