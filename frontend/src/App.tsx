@@ -5,6 +5,7 @@ import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
+import { JoinLinkPage } from './JoinLinkPage';
 import { EnterRoute } from './EnterRoute';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
@@ -14,6 +15,7 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
+    { to: '/gestor/link', label: 'Link de adesão' },
   ],
   FRANCHISEE: [
     { to: '/', label: 'Hubs' },
@@ -30,6 +32,16 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+/** US08: the join link of the signed-in manager's residence. */
+function ManagerJoinLink() {
+  const { session } = useSession();
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (subfleetId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <JoinLinkPage subfleetId={subfleetId} />;
 }
 
 function Header() {
@@ -99,6 +111,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/gestor/horario']}>
                 <h2>Horário do hub</h2>
                 <HubHoursPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/link"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/link']}>
+                <h2>Link de adesão</h2>
+                <ManagerJoinLink />
               </RequireRole>
             }
           />

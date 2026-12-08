@@ -105,18 +105,24 @@ describe('App', () => {
 
   it('shows the manager the join link of their residence (US08)', async () => {
     signInAs('MANAGER', 'gestor@alocar.demo', 'Residência Ria Nova', null, 7);
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () =>
-        Promise.resolve({
-          id: 7,
-          franchiseId: 1,
-          name: 'Residência Ria Nova',
-          joinLinkActive: true,
-          joinToken: 'tok-7',
-        }),
-    });
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve(
+            url === '/api/v1/subfleets/7'
+              ? {
+                  id: 7,
+                  franchiseId: 1,
+                  name: 'Residência Ria Nova',
+                  joinLinkActive: true,
+                  joinToken: 'tok-7',
+                }
+              : [],
+          ),
+      }),
+    );
     renderAt('/');
 
     await userEvent.click(screen.getByRole('link', { name: 'Link de adesão' }));
