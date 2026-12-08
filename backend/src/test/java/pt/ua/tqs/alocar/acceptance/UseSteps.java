@@ -301,7 +301,7 @@ public class UseSteps {
     }
 
     /** BR12: the Authorization header of the franchisee of the scenario's city (account created on demand). */
-    private String franchiseeAuthorization() {
+    String franchiseeAuthorization() {
         if (franchisee == null) {
             franchisee = accounts.save(Account.invitedFranchisee(
                     franchise().getId(), "franqueado." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));

@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,7 +26,10 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -49,15 +53,18 @@ import pt.ua.tqs.alocar.domain.UseRepository;
 /**
  * US15 through HTTP, service and the native query on a real PostgreSQL. Each test saves its own cities
  * (ending in "(teste US15)") with subfleets, hubs, scooters, residents, uses, payments and refusals at
- * chosen Lisbon times, and removes them afterwards. Not transactional, like the other ITs.
+ * chosen Lisbon times, and removes them afterwards. Not transactional, like the other ITs. Each request
+ * carries a token (BR12): the indicators are read by the franchisee of their city, the pick-ups are made
+ * by the resident; their accounts are saved here too. Who else may read them is in {@link AccessControlIT}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class IndicatorsControllerIT {
 
     private static final String TEST = " (teste US15)";
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
+    private static final String ACCOUNTS = ".us15@exemplo.pt";
 
     @Autowired
     private MockMvcTester mvc;
@@ -92,6 +99,12 @@ class IndicatorsControllerIT {
     @Autowired
     private PickUpRefusalRepository refusals;
 
+    @Autowired
+    private AccountRepository accounts;
+
+    @Autowired
+    private TestTokens tokens;
+
     private Franchise valeDaRia;
     private Subfleet riaNova;
     private Subfleet salinas;
@@ -116,6 +129,7 @@ class IndicatorsControllerIT {
         String franchiseIds = "SELECT id FROM franchises WHERE city LIKE '%" + TEST + "'";
         String subfleetIds = "SELECT id FROM subfleets WHERE franchise_id IN (" + franchiseIds + ")";
         String hubIds = "SELECT id FROM hubs WHERE subfleet_id IN (" + subfleetIds + ")";
+        jdbc.update("DELETE FROM accounts WHERE email LIKE ?", "%" + ACCOUNTS);
         jdbc.update("DELETE FROM payments WHERE use_id IN (SELECT id FROM uses WHERE hub_id IN (" + hubIds + "))");
         jdbc.update("DELETE FROM uses WHERE hub_id IN (" + hubIds + ")");
         jdbc.update("DELETE FROM pick_up_refusals WHERE hub_id IN (" + hubIds + ")");
@@ -269,7 +283,10 @@ class IndicatorsControllerIT {
     @Test
     @Requirement("SCRUM-103")
     void unknownFranchiseIsNotFound() {
-        assertThat(mvc.get().uri("/api/v1/franchises/{id}/indicators", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get()
+                        .uri("/api/v1/franchises/{id}/indicators", 999_999)
+                        .header(HttpHeaders.AUTHORIZATION, tokens.franchisor()))
+                .hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -290,7 +307,18 @@ class IndicatorsControllerIT {
     }
 
     private MvcTestResult indicators(Franchise franchise, String query) {
-        return mvc.get().uri("/api/v1/franchises/" + franchise.getId() + "/indicators" + query).exchange();
+        return mvc.get()
+                .uri("/api/v1/franchises/" + franchise.getId() + "/indicators" + query)
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization(franchise))
+                .exchange();
+    }
+
+    /** BR12: the token of the franchisee of that city (account saved on first use, issued at the clock). */
+    private String franchiseeAuthorization(Franchise franchise) {
+        String email = "franqueado." + franchise.getId() + ACCOUNTS;
+        Account franchisee = accounts.findByEmail(email)
+                .orElseGet(() -> accounts.save(Account.invitedFranchisee(franchise.getId(), email, clock.instant())));
+        return tokens.forAccount(franchisee);
     }
 
     /** Each subfleet in one line, so a failure shows the whole table. */
@@ -319,10 +347,18 @@ class IndicatorsControllerIT {
     private MvcTestResult pickUp(Resident resident, Scooter scooter, int minutes) {
         return mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, residentAuthorization(resident))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": %d}"
-                        .formatted(resident.getId(), scooter.getId(), minutes))
+                .content("{\"scooterId\": %d, \"durationMinutes\": %d}".formatted(scooter.getId(), minutes))
                 .exchange();
+    }
+
+    /** BR12: the token of the resident (account saved on first use, issued at the clock). */
+    private String residentAuthorization(Resident resident) {
+        Account account = accounts.findByEmail(resident.getEmail())
+                .orElseGet(() -> accounts.save(
+                        Account.resident(resident.getId(), resident.getEmail(), null, clock.instant())));
+        return tokens.forAccount(account);
     }
 
     private static void assertRefusedBy(MvcTestResult result, String rule) {

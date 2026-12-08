@@ -118,7 +118,7 @@ conta escolher a password inicial (rejeitado: o criador ficaria a saber a passwo
 | `POST /subfleets/{id}/manager` (convidar gestor) | | | | subfrota da franquia | |
 | `GET`/`POST /subfleets/{id}/hubs` | | | GET subfrota própria | subfrota da franquia | GET |
 | `POST /hubs/{id}/scooters`, `POST /scooters/{id}/transfers`, `GET .../transfers` | | | | dentro da franquia (origem e destino) | GET |
-| Indicadores do PR #37 | | | | franquia própria | sim (leitura) |
+| `GET /franchises/{id}/indicators` (US15, PR #37) | | | | franquia própria | sim (leitura) |
 
 Notas:
 
