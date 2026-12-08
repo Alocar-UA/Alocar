@@ -113,6 +113,12 @@ public class UseService {
         if (price > 0) {
             paymentRepository.save(new Payment(use, PaymentKind.USE, price, PaymentStatus.PAID, use.getStartedAt()));
         }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", residentId)
+                .addKeyValue("scooterId", scooterId)
+                .addKeyValue("hubId", hub.getId())
+                .log("Use started");
         return use;
     }
 
@@ -127,6 +133,12 @@ public class UseService {
         if (!Objects.equals(use.getHub().getId(), hubId)) {
             throw new BusinessRuleException("BR7", "A trotinete tem de ser devolvida no hub onde foi levantada");
         }
+        // TODO(US04, SCRUM-92): decided with Pedro (US13), waiting for the PO: BR13 «proposta». When a
+        // fault was reported during this use (open ticket on the scooter), the scooter goes to
+        // MAINTENANCE instead of AVAILABLE, the late fine is not charged now and the use's payment is
+        // kept pending until the technician closes the ticket (MaintenanceService.close): refund and
+        // no fine if the fault is real; charge kept plus a fixed fine if there was no fault. Needs a
+        // refund in PaymentGateway and a pending payment state. Not built yet.
         Instant now = clock.instant();
         Duration delay = use.delayAt(now);
         long fine = use.fineTariff(networkTariff).fineFor(delay);
@@ -135,6 +147,12 @@ public class UseService {
         if (fine > 0) {
             chargeFine(use, fine, now);
         }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", use.getResident().getId())
+                .addKeyValue("hubId", hubId)
+                .addKeyValue("fineCents", fine)
+                .log("Scooter returned");
         return use;
     }
 

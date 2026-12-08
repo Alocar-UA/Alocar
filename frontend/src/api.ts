@@ -281,3 +281,33 @@ export function fetchIndicators(
     `/api/v1/franchises/${franchiseId}/indicators${query === '' ? '' : `?${query}`}`,
   );
 }
+
+/** US13: a maintenance ticket opened by a fault report; closedAt is null while it is open. */
+export interface MaintenanceTicket {
+  id: number;
+  scooterId: number;
+  scooterCode: string;
+  hubId: number;
+  hubName: string;
+  description: string;
+  openedAt: string;
+  deadline: string;
+  closedAt: string | null;
+}
+
+/** The open tickets of the franchise, the nearest deadline first. */
+export function fetchMaintenanceTickets(franchiseId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/franchises/${franchiseId}/maintenance-tickets`);
+}
+
+/** BR12: the open tickets of one residence, for its manager (read only). */
+export function fetchSubfleetMaintenanceTickets(subfleetId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/subfleets/${subfleetId}/maintenance-tickets`);
+}
+
+/** The technician repaired the scooter: the ticket closes and the scooter is available again. */
+export function closeMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
+  return request<MaintenanceTicket>(`/api/v1/maintenance-tickets/${ticketId}/close`, {
+    method: 'POST',
+  });
+}
