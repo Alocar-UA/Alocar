@@ -2,10 +2,22 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { activateAccount } from './api';
 import { passwordProblem } from './password';
+import { useSession } from './SessionContext';
+
+const STORAGE_KEY = 'alocar.activation';
 
 export function ActivatePage() {
   const [searchParams] = useSearchParams();
-  const [token] = useState(() => searchParams.get('token'));
+  const { signOut } = useSession();
+  const [urlToken] = useState(() => searchParams.get('token'));
+  const [token] = useState(() => {
+    // Keep the token for this tab, so a reload of the cleaned address can still activate.
+    if (urlToken) {
+      sessionStorage.setItem(STORAGE_KEY, urlToken);
+      return urlToken;
+    }
+    return sessionStorage.getItem(STORAGE_KEY);
+  });
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -15,7 +27,11 @@ export function ActivatePage() {
   useEffect(() => {
     // Keep the one-time token out of the address bar, history and later Referer/log entries.
     window.history.replaceState(null, '', '/ativar');
-  }, []);
+    // Whoever opens an activation link is not the person who was signed in on this tab.
+    if (urlToken) {
+      signOut();
+    }
+  }, [urlToken, signOut]);
 
   if (!token) {
     return (
@@ -41,6 +57,7 @@ export function ActivatePage() {
     setError(null);
     try {
       await activateAccount(activationToken, password);
+      sessionStorage.removeItem(STORAGE_KEY);
       navigate('/entrar', { state: { activated: true } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível ativar a conta');

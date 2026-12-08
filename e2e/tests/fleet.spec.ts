@@ -2,11 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { FleetPage } from '../pages/FleetPage';
 import { LoginPage } from '../pages/LoginPage';
 import { DEMO } from '../support/accounts';
+import { apiAs, myFranchiseId, registerHub, subfleetIdByName } from '../support/api';
 import { demoPassword } from '../support/env';
 import { story } from '../support/story';
 import { unique } from '../support/unique';
 
 const SUBFLEET = 'Residencial Quinta das Acácias';
+const OTHER_SUBFLEET = 'Condomínio Jardim do Rio';
 
 async function openFleet(page: Page) {
   const login = new LoginPage(page);
@@ -49,24 +51,31 @@ test(
 );
 
 test(
-  'the franchisee transfers a scooter to another hub and sees the history',
+  'the franchisee transfers a scooter to a hub of another subfleet and sees the history',
   story('SCRUM-99'),
-  async ({ page }) => {
+  async ({ page, request }) => {
     const id = unique();
     const hub1 = `Hub E2E ${id}-a`;
     const hub2 = `Hub E2E ${id}-b`;
-    const fleet = await openFleet(page);
+    // US11/BR1: the target hub is in another subfleet of the same franchise.
+    const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
+    const franchiseId = await myFranchiseId(franchisee);
+    const otherSubfleetId = await subfleetIdByName(franchisee, franchiseId, OTHER_SUBFLEET);
+    await registerHub(franchisee, otherSubfleetId, { name: hub2, block: 'E2E', capacity: 5 });
 
+    const fleet = await openFleet(page);
     await registerNewHub(fleet, hub1);
-    await registerNewHub(fleet, hub2);
     const code = await addScooterAndReadCode(fleet, hub1);
 
-    await fleet.transfer(code, `${hub2} (${SUBFLEET})`);
+    await fleet.transfer(code, `${hub2} (${OTHER_SUBFLEET})`);
 
     await expect(fleet.status).toHaveText(`${code} transferida para ${hub2}`);
     await expect(fleet.transferHistory.getByRole('listitem').first()).toContainText(
       `${hub1} → ${hub2}`,
     );
+    await expect(fleet.hubSection(hub1).getByText('Sem trotinetes.')).toBeVisible();
+
+    await fleet.chooseSubfleet(OTHER_SUBFLEET);
     await expect(fleet.hubSection(hub2).getByRole('listitem')).toHaveText(`${code} (disponível)`);
   },
 );

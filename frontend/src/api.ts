@@ -31,7 +31,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 interface RequestOptions {
-  /** Login, activation and sign-up: no Bearer token, and every error carries the server's detail. */
+  /** Login, /me during login, activation and sign-up: no stored Bearer token, and every error carries the server's detail. */
   anonymous?: boolean;
 }
 
@@ -39,6 +39,7 @@ interface RequestOptions {
 async function request<T>(url: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const anonymous = options?.anonymous === true;
   const session = anonymous ? null : loadSession();
+  const sentToken = session?.token;
   // An Authorization header given by the caller wins over the stored session's token.
   const headers = {
     ...(session && { Authorization: `Bearer ${session.token}` }),
@@ -47,8 +48,12 @@ async function request<T>(url: string, init?: RequestInit, options?: RequestOpti
   const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
     if (!anonymous && response.status === 401) {
-      clearSession();
-      unauthorizedHandler?.();
+      // A late 401 for an older token must not end a session started since.
+      const current = loadSession();
+      if (current === null || current.token === sentToken) {
+        clearSession();
+        unauthorizedHandler?.();
+      }
       throw new Error('Sessão terminada');
     }
     if (!anonymous && response.status === 403) {
@@ -203,9 +208,16 @@ export function login(
   );
 }
 
-/** Takes the token explicitly: it is not stored until the sign-in completes. */
+/**
+ * Takes the token explicitly: it is not stored until the sign-in completes. It takes the anonymous
+ * path, so a 401 here is a failed login, not the end of a session.
+ */
 export function fetchMe(token: string): Promise<Me> {
-  return request<Me>('/api/v1/me', { headers: { Authorization: `Bearer ${token}` } });
+  return request<Me>(
+    '/api/v1/me',
+    { headers: { Authorization: `Bearer ${token}` } },
+    { anonymous: true },
+  );
 }
 
 export function activateAccount(token: string, password: string): Promise<void> {

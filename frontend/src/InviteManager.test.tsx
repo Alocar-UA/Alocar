@@ -86,4 +86,16 @@ describe('InviteManager', () => {
 
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/ativar?token=tok-1`);
   });
+
+  it('disables Convidar while the request is pending and sends it once', async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    render(<InviteManager subfleets={SUBFLEETS} />);
+    await userEvent.type(screen.getByLabelText('Email do gestor'), 'novo@alocar.demo');
+    const button = screen.getByRole('button', { name: 'Convidar' });
+
+    await userEvent.dblClick(button);
+
+    expect(button).toBeDisabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

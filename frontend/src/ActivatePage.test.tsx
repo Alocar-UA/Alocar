@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { saveSession } from './session';
 
 const fetchMock = vi.fn();
 const PASSWORD = 'uma-password-de-teste-longa';
@@ -115,5 +116,59 @@ describe('ActivatePage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('O link de ativação é inválido ou expirou');
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ativar' })).not.toBeInTheDocument();
+  });
+
+  it('signs out the current session when opening an activation link', async () => {
+    saveSession({
+      token: 'token-123',
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      me: {
+        accountId: 1,
+        email: 'gestor@alocar.demo',
+        role: 'MANAGER',
+        residentId: null,
+        subfleetId: null,
+        franchiseId: null,
+        scopeName: 'Aveiro',
+      },
+    });
+    fetchMock.mockResolvedValue(reply(204));
+    renderAt('/ativar?token=abc');
+
+    await waitFor(() => expect(sessionStorage.getItem('alocar.session')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    await fill(PASSWORD, PASSWORD);
+
+    expect(await screen.findByText('Conta ativada. Já pode entrar.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+  });
+
+  it('keeps the token for the tab so a reload can still activate', async () => {
+    renderAt('/ativar?token=abc');
+
+    expect(sessionStorage.getItem('alocar.activation')).toBe('abc');
+  });
+
+  it('uses the stored token when the address has none', async () => {
+    sessionStorage.setItem('alocar.activation', 'guardado');
+    fetchMock.mockResolvedValue(reply(204));
+    renderAt('/ativar');
+
+    await fill(PASSWORD, PASSWORD);
+
+    await screen.findByText('Conta ativada. Já pode entrar.');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      token: 'guardado',
+      password: PASSWORD,
+    });
+  });
+
+  it('forgets the stored token after a successful activation', async () => {
+    fetchMock.mockResolvedValue(reply(204));
+    renderAt('/ativar?token=abc');
+    await fill(PASSWORD, PASSWORD);
+
+    await screen.findByText('Conta ativada. Já pode entrar.');
+    expect(sessionStorage.getItem('alocar.activation')).toBeNull();
   });
 });

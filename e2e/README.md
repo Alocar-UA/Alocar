@@ -48,6 +48,6 @@ Relatório: `npx playwright show-report`. Trace de um teste que falhou:
 ## CI
 
 Job `e2e` em `.github/workflows/ci.yml`: lint, formatação e tipos de `e2e/`, `docker compose up`,
-`npx playwright test` (falha o pipeline se um teste falhar), relatório HTML e traces como artefacto
+`npx playwright test` (falha o pipeline se um teste falhar; um teste que só passa à segunda tentativa, «flaky», também falha o job), relatório HTML e traces como artefacto
 `playwright-report` quando há falhas, e importação do `junit.xml` no Xray em pull requests e
 na `main`. O Test Plan vem da variável de repositório `XRAY_TEST_PLAN_KEY` (SCRUM-106).
