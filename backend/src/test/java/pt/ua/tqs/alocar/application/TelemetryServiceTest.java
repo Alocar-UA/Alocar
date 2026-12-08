@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 import pt.ua.tqs.alocar.domain.MaintenanceTicket;
@@ -50,13 +51,16 @@ class TelemetryServiceTest {
     @Mock
     private MaintenanceService maintenance;
 
+    @Mock
+    private AlertService alerts;
+
     private TelemetryService service;
     private Scooter scooter;
 
     @BeforeEach
     void setUp() {
         service = new TelemetryService(
-                scooters, positions, readings, maintenance, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
+                scooters, positions, readings, maintenance, alerts, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         scooter = new Scooter("TR-001", new Hub("Hub Bloco A", "A", 8), ScooterStatus.AVAILABLE);
         ReflectionTestUtils.setField(scooter, "id", 1L);
     }
@@ -78,6 +82,8 @@ class TelemetryServiceTest {
         assertThat(saved.getValue().getLongitude()).isEqualTo(-8.6538);
         assertThat(saved.getValue().getSpeedKmh()).isEqualTo(12.5);
         assertThat(saved.getValue().getReceivedAt()).isEqualTo(NOW);
+        // US12 (BR10): the kept reading may open or close an alert.
+        verify(alerts).onReading(scooter, new GeoPoint(40.6405, -8.6538), 12.5, RECORDED);
     }
 
     @Test
@@ -89,6 +95,7 @@ class TelemetryServiceTest {
 
         assertThat(service.record("TR-001", RECORDED, 40.6405, -8.6538, 12.5)).isFalse();
         verify(readings, never()).save(any());
+        verify(alerts, never()).onReading(any(), any(), any(), any());
     }
 
     @Test
@@ -99,6 +106,7 @@ class TelemetryServiceTest {
         assertThat(service.record("LOAD-0001", RECORDED, 40.6405, -8.6538, 12.5)).isFalse();
         verify(positions, never()).moveTo(anyLong(), anyDouble(), anyDouble(), any(), any());
         verify(readings, never()).save(any());
+        verify(alerts, never()).onReading(any(), any(), any(), any());
     }
 
     @Test

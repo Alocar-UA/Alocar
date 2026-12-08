@@ -44,6 +44,7 @@ class AlertPersistenceIT {
 
     @BeforeEach
     void setUp() {
+        jdbc.update("DELETE FROM scooter_alerts");
         tr006 = scooters.findByCode("TR-006").orElseThrow();
     }
 

@@ -73,6 +73,8 @@ class MqttTelemetryIT {
         publisher.close();
         jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM scooter_positions WHERE scooter_id IN (?, ?)", tr001, tr002);
+        // US12: TR-001 is read away from Hub Bloco A, so a possible theft alert opens.
+        jdbc.update("DELETE FROM scooter_alerts WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE id IN (?, ?)", tr001, tr002);
     }
