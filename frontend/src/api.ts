@@ -259,3 +259,30 @@ export function inviteManager(subfleetId: number, email: string): Promise<Invita
     body: JSON.stringify({ email }),
   });
 }
+
+/** US01: the resident created through the join link, with the residence they joined. */
+export interface JoinedResident {
+  id: number;
+  name: string;
+  email: string;
+  subfleetId: number;
+  subfleetName: string;
+}
+
+/** US01: public sign-up with the token of the residence's join link (US08 shares it). */
+export function signUpResident(
+  joinToken: string,
+  name: string,
+  email: string,
+  password: string,
+): Promise<JoinedResident> {
+  return request<JoinedResident>(
+    '/api/v1/residents',
+    {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ joinToken, name, email, password }),
+    },
+    { anonymous: true },
+  );
+}

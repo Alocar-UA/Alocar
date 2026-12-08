@@ -6,6 +6,7 @@ import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { JoinLinkPage } from './JoinLinkPage';
+import { JoinPage } from './JoinPage';
 import { EnterRoute } from './EnterRoute';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
@@ -96,6 +97,7 @@ export default function App() {
         <Routes>
           <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/ativar" element={<ActivatePage />} />
+          <Route path="/aderir" element={<JoinPage />} />
           <Route
             path="/"
             element={
