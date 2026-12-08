@@ -10,9 +10,9 @@ a biblioteca não a lê na classe. Exceção: os testes de `OpenApiDocsIT` que n
 Gherkin não levam `@Requirement`: cada cenário tem a etiqueta `@SCRUM-n` da sua história (QA Manual §2.3) e a
 funcionalidade tem `@REQ_SCRUM-n`, que é a etiqueta que o Xray documenta para criar a ligação à história.
 
-Os ficheiros `.feature` são a fonte: num push para a `main` que os altere, o CI sincroniza-os com o Xray
-(`.github/scripts/sync-features-to-xray.sh`). A etiqueta `@TEST_SCRUM-n` de cada cenário e a importação do
-`cucumber.json` (QA Manual §2.3) ficam para depois da primeira sincronização, que dá as chaves dos Tests.
+Os cenários ainda chegam ao Xray pelo import JUnit, como Tests Generic. A sincronização dos `.feature` como
+Tests Cucumber, a etiqueta `@TEST_SCRUM-n` e a importação do `cucumber.json` (QA Manual §2.3) ficam para a
+SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existem.
 
 ## Histórias
 
