@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.Caller;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
@@ -44,6 +46,7 @@ public class AccessScope {
     private final UseRepository uses;
     private final ResidentRepository residents;
     private final FranchiseRepository franchises;
+    private final MaintenanceTicketRepository tickets;
 
     public AccessScope(
             HubRepository hubs,
@@ -51,13 +54,15 @@ public class AccessScope {
             ScooterRepository scooters,
             UseRepository uses,
             ResidentRepository residents,
-            FranchiseRepository franchises) {
+            FranchiseRepository franchises,
+            MaintenanceTicketRepository tickets) {
         this.hubs = hubs;
         this.subfleets = subfleets;
         this.scooters = scooters;
         this.uses = uses;
         this.residents = residents;
         this.franchises = franchises;
+        this.tickets = tickets;
     }
 
     public boolean isFranchisor(Authentication auth) {
@@ -142,6 +147,37 @@ public class AccessScope {
 
     public boolean transfer(Authentication auth, Long scooterId, Long targetHubId) {
         return scooter(auth, scooterId) && manageHub(auth, targetHubId);
+    }
+
+    /** US13: the franchisee of the franchise of the ticket's scooter closes it. */
+    public boolean ticket(Authentication auth, Long ticketId) {
+        Caller account = account(auth);
+        return account != null && franchiseeOwns(account, ticketId, id -> tickets.findById(id)
+                .map(t -> t.getScooter().getHub()).map(this::franchiseIdOf));
+    }
+
+    /**
+     * US13: the ticket is read by whoever closes it, by the franchisor and by the manager of the
+     * residence of its scooter. The resident who reported the fault does not read it.
+     */
+    public boolean readTicket(Authentication auth, Long ticketId) {
+        Caller account = account(auth);
+        if (account == null) {
+            return false;
+        }
+        return switch (account.role()) {
+            case FRANCHISOR -> true;
+            case FRANCHISEE -> ticket(auth, ticketId);
+            case MANAGER -> {
+                if (account.subfleetId() == null || ticketId == null) {
+                    yield false;
+                }
+                Optional<MaintenanceTicket> ticket = tickets.findById(ticketId);
+                yield ticket.isEmpty()
+                        || account.subfleetId().equals(subfleetIdOf(ticket.get().getScooter().getHub()));
+            }
+            case RESIDENT -> false;
+        };
     }
 
     /** A RESIDENT token that names its resident; one without the residentId claim acts as nobody. */

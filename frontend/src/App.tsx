@@ -5,6 +5,8 @@ import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
+import { IndicatorsPage } from './IndicatorsPage';
+import { MaintenancePage } from './MaintenancePage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { PickUpPage } from './PickUpPage';
@@ -19,13 +21,19 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
+    { to: '/gestor/manutencao', label: 'Manutenção' },
   ],
   FRANCHISEE: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/indicadores', label: 'Indicadores' },
+    { to: '/franqueado/manutencao', label: 'Manutenção' },
   ],
-  FRANCHISOR: [{ to: '/franqueador/franquias', label: 'Franquias' }],
+  FRANCHISOR: [
+    { to: '/franqueador/franquias', label: 'Franquias' },
+    { to: '/franqueado/indicadores', label: 'Indicadores' },
+  ],
 };
 
 function FranchiseFleet() {
@@ -35,6 +43,32 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+/** US13: the franchisee works on the own franchise's tickets, the manager reads the own residence's (BR12). */
+function Maintenance() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (session?.me.role === 'FRANCHISEE' && franchiseId !== null) {
+    return <MaintenancePage franchiseId={franchiseId} />;
+  }
+  if (session?.me.role === 'MANAGER' && subfleetId !== null) {
+    return <MaintenancePage subfleetId={subfleetId} />;
+  }
+  return <p role="alert">Sem permissão</p>;
+}
+
+function FranchiseIndicators() {
+  const { session } = useSession();
+  if (session?.me.role === 'FRANCHISOR') {
+    return <IndicatorsPage />;
+  }
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <IndicatorsPage franchiseId={franchiseId} />;
 }
 
 function Header() {
@@ -123,6 +157,33 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/franqueado/frota']}>
                 <h2>Frota da franquia</h2>
                 <FranchiseFleet />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/indicadores"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/indicadores']}>
+                <h2>Indicadores da franquia</h2>
+                <FranchiseIndicators />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/manutencao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/manutencao']}>
+                <h2>Tickets de manutenção</h2>
+                <Maintenance />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/manutencao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/manutencao']}>
+                <h2>Tickets de manutenção</h2>
+                <Maintenance />
               </RequireRole>
             }
           />
