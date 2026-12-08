@@ -12,9 +12,14 @@ const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
     role: 'franchisee',
     url: '/franqueado/frota',
     heading: 'Frota da franquia',
-    menu: ['Hubs', 'Horário do hub', 'Frota'],
+    menu: ['Hubs', 'Horário do hub', 'Frota', 'Indicadores'],
   },
-  { role: 'franchisor', url: '/franqueador/franquias', heading: 'Franquias', menu: ['Franquias'] },
+  {
+    role: 'franchisor',
+    url: '/franqueador/franquias',
+    heading: 'Franquias',
+    menu: ['Franquias', 'Indicadores'],
+  },
 ];
 
 for (const { role, url, heading, menu } of ROLES) {
