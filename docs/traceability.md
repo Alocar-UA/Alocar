@@ -52,9 +52,17 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   `SCOOTER_NOT_IN_MAINTENANCE`. O levantamento de uma trotinete em manutenção continua recusado com `BR3`.
   Não há atribuição de técnico nem aviso de prazo ultrapassado. A V14 abre um ticket para cada trotinete
   que já estava em manutenção (TR-003 no seed). Só se reporta uma trotinete disponível (Product Specs §3.3):
-  uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro; fica assim
-  até o PO decidir o contrário (`TODO(US07, SCRUM-95)` no `FaultService`). Falta a BR12 nos endpoints dos
-  tickets (`TODO(SCRUM-361, BR12)`).
+  uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro. Falta a BR12
+  nos endpoints dos tickets (`TODO(SCRUM-361, BR12)`).
+- BR13 «proposta» (US07 / US13 / US04, por decidir com o PO; não implementada): o residente pode reportar
+  uma avaria durante a sua utilização. Na devolução, a trotinete vai para manutenção e o pagamento da
+  utilização fica pendente. Ao fechar o ticket, o técnico indica se havia avaria: se havia, o residente é
+  reembolsado da utilização e não paga a coima de atraso (BR8); se não havia, mantém-se a cobrança da
+  utilização e cobra-se uma multa fixa por report falso (`alocar.maintenance.false-report-fine-cents`,
+  valor «proposta»). Tickets sem utilização associada (reportados no hub ou pela telemetria) não cobram
+  nada. Os pontos a mudar têm `TODO(US07, SCRUM-95)` no `FaultService`, `TODO(US04, SCRUM-92)` no
+  `UseService.returnScooter` e `TODO(US13, SCRUM-101)` no `MaintenanceService.close`; falta também um
+  reembolso no `PaymentGateway` e um estado de pagamento pendente.
 
 - BR7 com telemetria: hoje o residente indica o hub onde deixou a trotinete; falta confirmar com a
   localização enviada pelo simulador de frota.
