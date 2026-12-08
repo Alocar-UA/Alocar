@@ -95,7 +95,7 @@ describe('App', () => {
     signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Frota']);
+    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Frota', 'Indicadores']);
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
     expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
@@ -115,7 +115,15 @@ describe('App', () => {
     renderAt('/franqueador/franquias');
 
     expect(screen.getByRole('heading', { name: 'Franquias' })).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Franquias']);
+    expect(linkNames()).toEqual(['Franquias', 'Indicadores']);
+  });
+
+  it('says Sem permissão to a manager on the indicators, without calling the API', () => {
+    signInAs('MANAGER');
+    renderAt('/franqueado/indicadores');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('says Sem permissão when the role does not fit the page, without calling the API', () => {
