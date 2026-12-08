@@ -1,11 +1,16 @@
 package pt.ua.tqs.alocar.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 import pt.ua.tqs.alocar.domain.MaintenanceTicket;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -26,9 +31,13 @@ public class MaintenanceService {
     public static final String TICKET_CLOSED = "TICKET_CLOSED";
     public static final String SCOOTER_NOT_IN_MAINTENANCE = "SCOOTER_NOT_IN_MAINTENANCE";
 
+    private static final Logger LOG = LoggerFactory.getLogger(MaintenanceService.class);
+    private static final int MAX_DESCRIPTION = 500;
+
     private final MaintenanceTicketRepository tickets;
     private final ScooterRepository scooters;
     private final FranchiseRepository franchises;
+    private final MaintenancePolicy policy;
     private final SubfleetRepository subfleets;
     private final Clock clock;
 
@@ -36,13 +45,46 @@ public class MaintenanceService {
             MaintenanceTicketRepository tickets,
             ScooterRepository scooters,
             FranchiseRepository franchises,
+            MaintenancePolicy policy,
             SubfleetRepository subfleets,
             Clock clock) {
         this.tickets = tickets;
         this.scooters = scooters;
         this.franchises = franchises;
+        this.policy = policy;
         this.subfleets = subfleets;
         this.clock = clock;
+    }
+
+    /**
+     * SCRUM-362 (BR11): a fault the scooter detected itself (telemetry) opens a ticket, like a fault a
+     * resident reports (US07). An available scooter goes to maintenance now; a scooter in use stays in
+     * use and goes to maintenance when it is returned (UseService.returnScooter). Nothing is opened for
+     * an unknown scooter, for a scooter that already has an open ticket, or for a fault detected no
+     * later than the scooter's last repair (a delayed or repeated event). Returns the ticket opened.
+     */
+    public Optional<MaintenanceTicket> openDetectedFault(String scooterCode, String description, Instant detectedAt) {
+        Optional<Scooter> found = scooters.findByCode(scooterCode);
+        if (found.isEmpty()) {
+            LOG.debug("Fault of unknown scooter {} ignored", scooterCode);
+            return Optional.empty();
+        }
+        Scooter scooter = found.get();
+        if (tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())) {
+            LOG.info("Fault of {} ignored: it already has an open ticket", scooterCode);
+            return Optional.empty();
+        }
+        if (tickets.existsByScooterIdAndClosedAtGreaterThanEqual(scooter.getId(), detectedAt)) {
+            LOG.info("Fault of {} detected at {} ignored: repaired since", scooterCode, detectedAt);
+            return Optional.empty();
+        }
+        if (scooter.isAvailable()) {
+            scooter.reportFault();
+            // Saved now, so a pick-up that changed the scooter meanwhile is caught before the ticket.
+            scooters.saveAndFlush(scooter);
+        }
+        String text = description.length() > MAX_DESCRIPTION ? description.substring(0, MAX_DESCRIPTION) : description;
+        return Optional.of(tickets.save(MaintenanceTicket.open(scooter, text, clock.instant(), policy)));
     }
 
     /** The open tickets of a franchise, the nearest deadline first. */

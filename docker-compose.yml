@@ -24,11 +24,15 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # SCRUM-362: fleet telemetry from the simulator's broker (BR9); the deploy override inherits it.
+      MQTT_URL: tcp://mqtt:1883
       # JSON (ECS) logs on the console, ready for a log collector.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     depends_on:
       db:
         condition: service_healthy
+      mqtt:
+        condition: service_started
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     restart: unless-stopped

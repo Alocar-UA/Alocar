@@ -39,6 +39,7 @@ import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
 import pt.ua.tqs.alocar.domain.PickUpRefusal;
@@ -77,6 +78,9 @@ class UseServiceTest {
 
     @Mock
     private PickUpRefusalRepository refusalRepository;
+
+    @Mock
+    private MaintenanceTicketRepository tickets;
 
     private final Logger useServiceLogger = (Logger) LoggerFactory.getLogger(UseService.class);
     private final ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
@@ -161,6 +165,7 @@ class UseServiceTest {
                 residentRepository,
                 paymentRepository,
                 refusalRepository,
+                tickets,
                 paymentGateway,
                 tariff,
                 Clock.fixed(now, LISBON));
@@ -319,6 +324,18 @@ class UseServiceTest {
 
         assertThat(ended.getFineCents()).isEqualTo(14 * 20);
         assertThat(ended.isActive()).isFalse();
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void aScooterWithAnOpenTicketGoesToMaintenanceWhenReturned() {
+        // SCRUM-362: the scooter detected a fault during the use (telemetry), so its ticket is open.
+        activeUseStartedAt(8, 35, 240);
+        when(tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())).thenReturn(true);
+
+        serviceAt(12, 0).returnScooter(5L, 10L);
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     @Test
