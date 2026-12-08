@@ -10,7 +10,7 @@ import { PickUpPage } from '../pages/PickUpPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
 import { newResidentWithScooter } from '../support/resident';
-import { story } from '../support/story';
+import { story, task } from '../support/story';
 
 async function violationsOf(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -23,7 +23,7 @@ async function signIn(page: Page, email: string) {
   await login.signIn(email, demoPassword());
 }
 
-test('the sign-in page has no axe violations', story('SCRUM-359'), async ({ page }) => {
+test('the sign-in page has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await new LoginPage(page).goto();
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
 
@@ -37,7 +37,7 @@ test('the sign-up page has no axe violations', story('SCRUM-89'), async ({ page 
   expect(await violationsOf(page)).toEqual([]);
 });
 
-test('the hub list has no axe violations', story('SCRUM-359'), async ({ page }) => {
+test('the hub list has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.resident.email);
   await expect(new AppShell(page).heading('Hubs')).toBeVisible();
   await expect(new HubsPage(page).list).toBeVisible();
@@ -83,7 +83,7 @@ test(
   },
 );
 
-test('the opening hours form has no axe violations', story('SCRUM-359'), async ({ page }) => {
+test('the opening hours form has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.manager.email);
   await page
     .getByRole('navigation', { name: 'Páginas' })
@@ -95,7 +95,7 @@ test('the opening hours form has no axe violations', story('SCRUM-359'), async (
   expect(await violationsOf(page)).toEqual([]);
 });
 
-test('the fleet page has no axe violations', story('SCRUM-359'), async ({ page }) => {
+test('the fleet page has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.franchisee.email);
   await expect(page).toHaveURL(/\/franqueado\/frota$/);
   await expect(new AppShell(page).heading('Frota da franquia')).toBeVisible();
@@ -104,7 +104,7 @@ test('the fleet page has no axe violations', story('SCRUM-359'), async ({ page }
   expect(await violationsOf(page)).toEqual([]);
 });
 
-test('the franchises page has no axe violations', story('SCRUM-359'), async ({ page }) => {
+test('the franchises page has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.franchisor.email);
   await expect(new AppShell(page).heading('Franquias')).toBeVisible();
   await expect(new FranchisesPage(page).list).toBeVisible();

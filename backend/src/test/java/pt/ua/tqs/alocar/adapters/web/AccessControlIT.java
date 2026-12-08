@@ -49,6 +49,9 @@ class AccessControlIT {
     /** A use that does not exist: the roles below are refused whatever the use is. */
     private static final long NO_USE = 999_999L;
 
+    /** A maintenance ticket that does not exist: the roles below may never close or read it. */
+    private static final long NO_TICKET = 999_999L;
+
     @Autowired
     private MockMvcTester mvc;
 
@@ -110,6 +113,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/1/hubs"),
                 get("/api/v1/franchises/1/tariff"),
                 put("/api/v1/franchises/1/tariff", tariff()),
+                get("/api/v1/franchises/1/indicators"),
                 get("/api/v1/subfleets/1"),
                 post("/api/v1/subfleets/1/join-link", null),
                 delete("/api/v1/subfleets/1/join-link"),
@@ -118,7 +122,12 @@ class AccessControlIT {
                 post("/api/v1/subfleets/1/hubs", newHub()),
                 post("/api/v1/hubs/1/scooters", null),
                 post("/api/v1/scooters/1/transfers", hubBody(1)),
-                get("/api/v1/scooters/1/transfers"));
+                get("/api/v1/scooters/1/transfers"),
+                post("/api/v1/scooters/1/faults", fault()),
+                get("/api/v1/franchises/1/maintenance-tickets"),
+                get("/api/v1/subfleets/1/maintenance-tickets"),
+                get("/api/v1/maintenance-tickets/1"),
+                post("/api/v1/maintenance-tickets/1/close", null));
     }
 
     @ParameterizedTest
@@ -199,6 +208,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/%d/hubs".formatted(valeDaRia)),
                 get("/api/v1/franchises/%d/tariff".formatted(valeDaRia)),
                 put("/api/v1/franchises/%d/tariff".formatted(valeDaRia), tariff()),
+                get("/api/v1/franchises/%d/indicators".formatted(valeDaRia)),
                 get("/api/v1/subfleets/%d".formatted(acacias)),
                 post("/api/v1/subfleets/%d/join-link".formatted(acacias), null),
                 delete("/api/v1/subfleets/%d/join-link".formatted(acacias)),
@@ -207,13 +217,18 @@ class AccessControlIT {
                 post("/api/v1/subfleets/%d/hubs".formatted(acacias), newHub()),
                 post("/api/v1/hubs/%d/scooters".formatted(hubA), null),
                 post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA)),
-                get("/api/v1/scooters/%d/transfers".formatted(tr001))));
+                get("/api/v1/scooters/%d/transfers".formatted(tr001)),
+                get("/api/v1/franchises/%d/maintenance-tickets".formatted(valeDaRia)),
+                get("/api/v1/subfleets/%d/maintenance-tickets".formatted(acacias)),
+                get("/api/v1/maintenance-tickets/%d".formatted(NO_TICKET)),
+                post("/api/v1/maintenance-tickets/%d/close".formatted(NO_TICKET), null)));
     }
 
     @Test
     @Requirement("SCRUM-361")
     void managerCannotUseTheseEndpoints() {
         assertForbidden(tokens.manager(), List.of(
+                post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
                 post("/api/v1/uses", startUse(tr001)),
                 get("/api/v1/uses/%d".formatted(NO_USE)),
                 post("/api/v1/uses/%d/return".formatted(NO_USE), hubBody(hubA)),
@@ -227,6 +242,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/%d/hubs".formatted(valeDaRia)),
                 get("/api/v1/franchises/%d/tariff".formatted(valeDaRia)),
                 put("/api/v1/franchises/%d/tariff".formatted(valeDaRia), tariff()),
+                get("/api/v1/franchises/%d/indicators".formatted(valeDaRia)),
                 get("/api/v1/subfleets/%d".formatted(jardim)),
                 post("/api/v1/subfleets/%d/join-link".formatted(acacias), null),
                 delete("/api/v1/subfleets/%d/join-link".formatted(acacias)),
@@ -235,13 +251,17 @@ class AccessControlIT {
                 post("/api/v1/subfleets/%d/hubs".formatted(acacias), newHub()),
                 post("/api/v1/hubs/%d/scooters".formatted(hubA), null),
                 post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA)),
-                get("/api/v1/scooters/%d/transfers".formatted(tr001))));
+                get("/api/v1/scooters/%d/transfers".formatted(tr001)),
+                get("/api/v1/franchises/%d/maintenance-tickets".formatted(valeDaRia)),
+                get("/api/v1/subfleets/%d/maintenance-tickets".formatted(jardim)),
+                post("/api/v1/maintenance-tickets/%d/close".formatted(NO_TICKET), null)));
     }
 
     @Test
     @Requirement("SCRUM-361")
     void franchiseeCannotUseTheseEndpoints() {
         assertForbidden(tokens.franchisee(), List.of(
+                post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
                 post("/api/v1/uses", startUse(tr001)),
                 post("/api/v1/uses/%d/return".formatted(NO_USE), hubBody(hubA)),
                 post("/api/v1/franchises", newFranchise()),
@@ -251,12 +271,15 @@ class AccessControlIT {
                 get("/api/v1/franchises/%d/hubs".formatted(portoSereno)),
                 get("/api/v1/franchises/%d/tariff".formatted(portoSereno)),
                 put("/api/v1/franchises/%d/tariff".formatted(portoSereno), tariff()),
+                get("/api/v1/franchises/%d/indicators".formatted(portoSereno)),
                 get("/api/v1/subfleets/%d".formatted(farol)),
                 post("/api/v1/subfleets/%d/join-link".formatted(farol), null),
                 delete("/api/v1/subfleets/%d/join-link".formatted(farol)),
                 post("/api/v1/subfleets/%d/manager".formatted(farol), invite("gestor")),
                 get("/api/v1/subfleets/%d/hubs".formatted(farol)),
-                post("/api/v1/subfleets/%d/hubs".formatted(farol), newHub())));
+                post("/api/v1/subfleets/%d/hubs".formatted(farol), newHub()),
+                get("/api/v1/franchises/%d/maintenance-tickets".formatted(portoSereno)),
+                get("/api/v1/subfleets/%d/maintenance-tickets".formatted(farol))));
     }
 
     @Test
@@ -264,6 +287,7 @@ class AccessControlIT {
     void franchisorCannotUseTheseEndpoints() {
         assertForbidden(tokens.franchisor(), List.of(
                 put("/api/v1/hubs/%d/opening-hours".formatted(hubA), openingHours()),
+                post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
                 post("/api/v1/uses", startUse(tr001)),
                 get("/api/v1/uses/%d".formatted(NO_USE)),
                 post("/api/v1/uses/%d/return".formatted(NO_USE), hubBody(hubA)),
@@ -276,7 +300,20 @@ class AccessControlIT {
                 post("/api/v1/subfleets/%d/manager".formatted(acacias), invite("gestor")),
                 post("/api/v1/subfleets/%d/hubs".formatted(acacias), newHub()),
                 post("/api/v1/hubs/%d/scooters".formatted(hubA), null),
-                post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA))));
+                post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA)),
+                post("/api/v1/maintenance-tickets/%d/close".formatted(NO_TICKET), null)));
+    }
+
+    /** US15: the indicators are read by the franchisee of the franchise and by the franchisor. */
+    @Test
+    @Requirement("SCRUM-361")
+    void franchiseeOfTheFranchiseAndFranchisorReadTheIndicators() {
+        Endpoint valeDaRiaIndicators = get("/api/v1/franchises/%d/indicators".formatted(valeDaRia));
+        Endpoint portoSerenoIndicators = get("/api/v1/franchises/%d/indicators".formatted(portoSereno));
+
+        assertThat(call(valeDaRiaIndicators, tokens.franchisee())).hasStatus(HttpStatus.OK);
+        assertThat(call(valeDaRiaIndicators, tokens.franchisor())).hasStatus(HttpStatus.OK);
+        assertThat(call(portoSerenoIndicators, tokens.franchisor())).hasStatus(HttpStatus.OK);
     }
 
     // --- helpers ---
@@ -311,6 +348,11 @@ class AccessControlIT {
 
     private static String startUse(long scooterId) {
         return "{\"scooterId\": %d, \"durationMinutes\": 30}".formatted(scooterId);
+    }
+
+    /** US07: reporting a fault is for residents only. */
+    private static String fault() {
+        return "{\"description\": \"Pneu furado\"}";
     }
 
     private static String hubBody(long hubId) {

@@ -3,7 +3,7 @@ import { AppShell } from '../pages/AppShell';
 import { LoginPage } from '../pages/LoginPage';
 import { DEMO, type Role } from '../support/accounts';
 import { demoPassword } from '../support/env';
-import { story } from '../support/story';
+import { task } from '../support/story';
 
 const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
   {
@@ -12,20 +12,25 @@ const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
     heading: 'Hubs',
     menu: ['Hubs', 'Levantar', 'Utilização em curso'],
   },
-  { role: 'manager', url: '/', heading: 'Hubs', menu: ['Hubs', 'Horário do hub'] },
+  { role: 'manager', url: '/', heading: 'Hubs', menu: ['Hubs', 'Horário do hub', 'Manutenção'] },
   {
     role: 'franchisee',
     url: '/franqueado/frota',
     heading: 'Frota da franquia',
-    menu: ['Hubs', 'Horário do hub', 'Frota'],
+    menu: ['Hubs', 'Horário do hub', 'Frota', 'Indicadores', 'Manutenção'],
   },
-  { role: 'franchisor', url: '/franqueador/franquias', heading: 'Franquias', menu: ['Franquias'] },
+  {
+    role: 'franchisor',
+    url: '/franqueador/franquias',
+    heading: 'Franquias',
+    menu: ['Franquias', 'Indicadores'],
+  },
 ];
 
 for (const { role, url, heading, menu } of ROLES) {
   test(
     `the ${role} signs in and lands on the home page of the role`,
-    story('SCRUM-361'),
+    task('SCRUM-361'),
     async ({ page }) => {
       const login = new LoginPage(page);
       const shell = new AppShell(page);
@@ -42,7 +47,7 @@ for (const { role, url, heading, menu } of ROLES) {
 
 test(
   'a wrong password shows an error and stays on the sign-in page',
-  story('SCRUM-361'),
+  task('SCRUM-361'),
   async ({ page }) => {
     const login = new LoginPage(page);
 
@@ -56,7 +61,7 @@ test(
 
 test(
   'without a session a protected page asks to sign in and then returns to it',
-  story('SCRUM-361'),
+  task('SCRUM-361'),
   async ({ page }) => {
     const login = new LoginPage(page);
 
@@ -70,7 +75,7 @@ test(
   },
 );
 
-test('a resident is denied the franchise fleet page', story('SCRUM-361'), async ({ page }) => {
+test('a resident is denied the franchise fleet page', task('SCRUM-361'), async ({ page }) => {
   const login = new LoginPage(page);
 
   await login.goto();
@@ -82,7 +87,7 @@ test('a resident is denied the franchise fleet page', story('SCRUM-361'), async 
   await expect(page.getByRole('alert')).toHaveText('Sem permissão');
 });
 
-test('signing out ends the session', story('SCRUM-361'), async ({ page }) => {
+test('signing out ends the session', task('SCRUM-361'), async ({ page }) => {
   const login = new LoginPage(page);
   const shell = new AppShell(page);
 
