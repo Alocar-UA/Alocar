@@ -38,10 +38,23 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
-| BR11 | Avaria reportada: a trotinete disponível passa a «em manutenção» e abre-se um ticket com prazo (48 h); não pode ser levantada até o ticket fechar; fechar o ticket volta a pô-la disponível | `ScooterFaultTest`, `FaultServiceTest`, `ScooterRepairTest`, `MaintenanceTicketTest`, `MaintenancePolicyTest`, `MaintenanceServiceTest` | `@BR11` em US07 e US13, `FaultControllerIT.br11ScooterWithAReportedFaultCannotBePickedUp`, `MaintenanceControllerIT.br11ScooterStaysUnavailableWhileTheTicketIsOpen`, `MaintenanceControllerIT.closingTheTicketMakesTheScooterAvailableAgain` |
-| BR9, BR10, BR12 | Telemetria, alerta de roubo, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; os indicadores da US15 só mostram as subfrotas da franquia do URL, com `@BR12` em US15 e `IndicatorsControllerIT.br12SubfleetsOfAnotherFranchiseAreNotShown`; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar; a tarifa da US14 recebe a franquia no URL) |
+| BR11 | Avaria reportada (ou detetada pela própria trotinete, SCRUM-362): a trotinete disponível passa a «em manutenção» e abre-se um ticket com prazo (48 h); não pode ser levantada até o ticket fechar; fechar o ticket volta a pô-la disponível. Uma trotinete em uso com ticket aberto fica em manutenção quando é devolvida | `ScooterFaultTest`, `FaultServiceTest`, `ScooterRepairTest`, `MaintenanceTicketTest`, `MaintenancePolicyTest`, `MaintenanceServiceTest`, `MaintenanceServiceDetectedFaultTest`, `ScooterReturnForRepairTest`, `UseServiceTest.aScooterWithAnOpenTicketGoesToMaintenanceWhenReturned` | `@BR11` em US07, US13 e `scrum362_telemetria.feature`, `FaultControllerIT.br11ScooterWithAReportedFaultCannotBePickedUp`, `MaintenanceControllerIT.br11ScooterStaysUnavailableWhileTheTicketIsOpen`, `MaintenanceControllerIT.closingTheTicketMakesTheScooterAvailableAgain`, `MqttTelemetryIT.aFaultRaisedOnTheBrokerOpensATicketAndTakesTheScooterToMaintenance` |
+| BR9 | Telemetria (posição e velocidade) de 5 em 5 s pelo broker MQTT; o backend guarda as leituras (7 dias) e a última posição, e ignora leituras repetidas ou mais antigas | `TelemetryReadingTest`, `TelemetryServiceTest`, `TelemetryRetentionTest`, `TelemetryRetentionJobTest`, `TelemetryContractTest` (exemplos do contrato 1.0.0), `TelemetryMessageReaderTest`, `TelemetryMessageHandlerTest` | `@BR9` em `scrum362_telemetria.feature`, `TelemetryPersistenceIT`, `MqttTelemetryIT` (Mosquitto 2.0.22). O mapa é da US12 |
+| BR10, BR12 | Alerta de roubo, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; os indicadores da US15 só mostram as subfrotas da franquia do URL, com `@BR12` em US15 e `IndicatorsControllerIT.br12SubfleetsOfAnotherFranchiseAreNotShown`; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar; a tarifa da US14 recebe a franquia no URL) |
 
 ## Ainda em aberto
+
+- SCRUM-362 (telemetria): o backend subscreve `fleet/alocar/vehicles/+/telemetry` e `.../events` (contrato
+  1.0.0 do simulador, `simulator/contract`) com o cliente Eclipse Paho (MQTT 5), em `adapters/telemetry`.
+  Cada leitura com posição fica em `telemetry_readings` (V16) e passa a ser a última posição da trotinete
+  (`scooter_positions`, separada de `scooters` para não mexer no optimistic lock dos levantamentos). Leituras
+  com a mesma hora ou mais antigas que a última (entregas repetidas do QoS 1, mensagens retidas antigas),
+  sem posição ou de trotinetes desconhecidas (por exemplo `LOAD-0001` do teste de carga) são ignoradas.
+  As leituras são apagadas ao fim de 7 dias, todas as noites às 03:00 (`alocar.telemetry.retention`,
+  «proposta», RGPD). Um `FAULT_RAISED`, de qualquer severidade, abre um ticket de manutenção (BR11), a não
+  ser que a trotinete já tenha um aberto ou que a avaria seja anterior à última reparação; um
+  `FAULT_CLEARED` não fecha o ticket, porque é o técnico que o fecha. Falta dar ao backend
+  `MQTT_URL=tcp://mqtt:1883` no docker compose, quando a importação do simulador estiver no `main`.
 
 - US07 / US13: reportar uma avaria (`POST /api/v1/scooters/{id}/faults`) passa a trotinete a «em manutenção» e
   guarda um ticket na base de dados (V15, `maintenance_tickets`) com prazo de 48 h depois da abertura
