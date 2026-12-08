@@ -301,7 +301,7 @@ public class UseSteps {
     }
 
     /** BR12: the Authorization header of the franchisee of the scenario's city (account created on demand). */
-    private String franchiseeAuthorization() {
+    String franchiseeAuthorization() {
         if (franchisee == null) {
             franchisee = accounts.save(Account.invitedFranchisee(
                     franchise().getId(), "franqueado." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
@@ -324,6 +324,16 @@ public class UseSteps {
                 .map(Map.Entry::getKey)
                 .findFirst()
                 .orElseThrow();
+    }
+
+    /** Lets other steps of the same scenario (e.g. {@link IndicatorsSteps}) reach its franchise. */
+    Long franchiseId() {
+        return franchise().getId();
+    }
+
+    /** The name a residence of this scenario has in the database (with the scenario's suffix). */
+    String subfleetNameOf(String residence) {
+        return subfleetByName.get(residence).getName();
     }
 
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */

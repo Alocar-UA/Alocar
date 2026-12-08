@@ -96,8 +96,13 @@ curl -s -X POST http://localhost:8080/api/v1/auth/login -H 'Content-Type: applic
 # then: curl -H "Authorization: Bearer <token>" http://localhost:8080/api/v1/hubs
 ```
 
-In Swagger UI, log in through `POST /api/v1/auth/login` and paste the token in *Authorize*. Until the
-frontend gets its login page (a separate pull request), the web pages that call the API receive 401.
+In the web app, open `/entrar` and log in with one of these accounts; the menu shows only the pages of
+that role. New accounts (a franchise holder registered by the franchisor, a manager invited by the
+franchisee) get an activation link `/ativar?token=...`, shown once on screen to copy and send. It is
+valid for 24 hours and sets the first password. The session lives in the browser tab (`sessionStorage`)
+and ends when the tab closes or after 8 hours.
+
+In Swagger UI, log in through `POST /api/v1/auth/login` and paste the token in *Authorize*.
 See [`docs/deployment.md`](docs/deployment.md) for the secrets on the VM.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the workflow and [`AGENTS.md`](AGENTS.md) for AI agent instructions.
