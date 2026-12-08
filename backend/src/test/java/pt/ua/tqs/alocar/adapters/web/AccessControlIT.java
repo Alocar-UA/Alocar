@@ -49,6 +49,9 @@ class AccessControlIT {
     /** A use that does not exist: the roles below are refused whatever the use is. */
     private static final long NO_USE = 999_999L;
 
+    /** A maintenance ticket that does not exist: the roles below may never close or read it. */
+    private static final long NO_TICKET = 999_999L;
+
     @Autowired
     private MockMvcTester mvc;
 
@@ -119,7 +122,11 @@ class AccessControlIT {
                 post("/api/v1/hubs/1/scooters", null),
                 post("/api/v1/scooters/1/transfers", hubBody(1)),
                 get("/api/v1/scooters/1/transfers"),
-                post("/api/v1/scooters/1/faults", fault()));
+                post("/api/v1/scooters/1/faults", fault()),
+                get("/api/v1/franchises/1/maintenance-tickets"),
+                get("/api/v1/subfleets/1/maintenance-tickets"),
+                get("/api/v1/maintenance-tickets/1"),
+                post("/api/v1/maintenance-tickets/1/close", null));
     }
 
     @ParameterizedTest
@@ -199,7 +206,11 @@ class AccessControlIT {
                 post("/api/v1/subfleets/%d/hubs".formatted(acacias), newHub()),
                 post("/api/v1/hubs/%d/scooters".formatted(hubA), null),
                 post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA)),
-                get("/api/v1/scooters/%d/transfers".formatted(tr001))));
+                get("/api/v1/scooters/%d/transfers".formatted(tr001)),
+                get("/api/v1/franchises/%d/maintenance-tickets".formatted(valeDaRia)),
+                get("/api/v1/subfleets/%d/maintenance-tickets".formatted(acacias)),
+                get("/api/v1/maintenance-tickets/%d".formatted(NO_TICKET)),
+                post("/api/v1/maintenance-tickets/%d/close".formatted(NO_TICKET), null)));
     }
 
     @Test
@@ -229,7 +240,10 @@ class AccessControlIT {
                 post("/api/v1/subfleets/%d/hubs".formatted(acacias), newHub()),
                 post("/api/v1/hubs/%d/scooters".formatted(hubA), null),
                 post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA)),
-                get("/api/v1/scooters/%d/transfers".formatted(tr001))));
+                get("/api/v1/scooters/%d/transfers".formatted(tr001)),
+                get("/api/v1/franchises/%d/maintenance-tickets".formatted(valeDaRia)),
+                get("/api/v1/subfleets/%d/maintenance-tickets".formatted(jardim)),
+                post("/api/v1/maintenance-tickets/%d/close".formatted(NO_TICKET), null)));
     }
 
     @Test
@@ -252,7 +266,9 @@ class AccessControlIT {
                 delete("/api/v1/subfleets/%d/join-link".formatted(farol)),
                 post("/api/v1/subfleets/%d/manager".formatted(farol), invite("gestor")),
                 get("/api/v1/subfleets/%d/hubs".formatted(farol)),
-                post("/api/v1/subfleets/%d/hubs".formatted(farol), newHub())));
+                post("/api/v1/subfleets/%d/hubs".formatted(farol), newHub()),
+                get("/api/v1/franchises/%d/maintenance-tickets".formatted(portoSereno)),
+                get("/api/v1/subfleets/%d/maintenance-tickets".formatted(farol))));
     }
 
     @Test
@@ -273,7 +289,8 @@ class AccessControlIT {
                 post("/api/v1/subfleets/%d/manager".formatted(acacias), invite("gestor")),
                 post("/api/v1/subfleets/%d/hubs".formatted(acacias), newHub()),
                 post("/api/v1/hubs/%d/scooters".formatted(hubA), null),
-                post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA))));
+                post("/api/v1/scooters/%d/transfers".formatted(tr001), hubBody(hubA)),
+                post("/api/v1/maintenance-tickets/%d/close".formatted(NO_TICKET), null)));
     }
 
     /** US15: the indicators are read by the franchisee of the franchise and by the franchisor. */

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,11 +22,16 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
 import pt.ua.tqs.alocar.application.FaultService;
 import pt.ua.tqs.alocar.application.NotFoundException;
-import pt.ua.tqs.alocar.application.port.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.MaintenancePolicy;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.Scooter;
+import pt.ua.tqs.alocar.domain.ScooterStatus;
 
 /**
  * US07: the HTTP contract of a fault report, with the service mocked (no database needed). The
@@ -46,26 +52,28 @@ class FaultControllerTest {
 
     @Test
     @Requirement("SCRUM-95")
-    void reportAnswers201WithTheTicketAndNoLocation() {
+    void reportAnswers201WithTheTicketAndItsLocation() {
         when(faultService.report(100L, 2L, "Pneu furado"))
-                .thenReturn(new MaintenanceTicket(7L, 2L, "Pneu furado", NOW));
+                .thenReturn(ticket(7L, 2L, "Pneu furado"));
 
+        // US13 (SCRUM-101): the ticket has a URL now, so the 201 carries its Location (TODO of US07).
         assertThat(report(2L, "{\"description\": \"  Pneu furado  \"}"))
                 .hasStatus(HttpStatus.CREATED)
-                .doesNotContainHeader(HttpHeaders.LOCATION)
+                .hasHeader(HttpHeaders.LOCATION, "/api/v1/maintenance-tickets/7")
                 .bodyJson()
                 .hasPathSatisfying("$.ticketId", v -> assertThat(v).asNumber().isEqualTo(7))
                 .hasPathSatisfying("$.scooterId", v -> assertThat(v).asNumber().isEqualTo(2))
                 .hasPathSatisfying("$.scooterStatus", v -> assertThat(v).asString().isEqualTo("MAINTENANCE"))
                 .hasPathSatisfying("$.description", v -> assertThat(v).asString().isEqualTo("Pneu furado"))
-                .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"));
+                .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"))
+                .hasPathSatisfying("$.deadline", v -> assertThat(v).asString().isEqualTo("2026-11-25T08:35:00Z"));
     }
 
     @Test
     @Requirement("SCRUM-95")
     void descriptionMustHaveTextAndAtMost500Characters() {
         when(faultService.report(anyLong(), anyLong(), anyString()))
-                .thenReturn(new MaintenanceTicket(7L, 2L, "a".repeat(500), NOW));
+                .thenReturn(ticket(7L, 2L, "a".repeat(500)));
 
         assertThat(report(2L, body("a".repeat(501)))).as("501 characters").hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(report(2L, body("   "))).as("only spaces").hasStatus(HttpStatus.BAD_REQUEST);
@@ -76,7 +84,7 @@ class FaultControllerTest {
     @Test
     @Requirement("SCRUM-95")
     void theResidentIsTheTokensNotOneInTheBody() {
-        when(faultService.report(100L, 2L, "Pneu furado")).thenReturn(new MaintenanceTicket(7L, 2L, "Pneu furado", NOW));
+        when(faultService.report(100L, 2L, "Pneu furado")).thenReturn(ticket(7L, 2L, "Pneu furado"));
 
         assertThat(report(2L, "{\"residentId\": 999, \"description\": \"Pneu furado\"}"))
                 .hasStatus(HttpStatus.CREATED);
@@ -133,5 +141,15 @@ class FaultControllerTest {
                 .claim("residentId", residentId)
                 .build();
         return new JwtAuthenticationToken(jwt);
+    }
+
+    /** US13 (SCRUM-101): the ticket is the database entity now, opened as a fault report opens it. */
+    private static MaintenanceTicket ticket(long id, long scooterId, String description) {
+        Scooter scooter = new Scooter("TR-002", new Hub("Hub Bloco A", "A", 8), ScooterStatus.MAINTENANCE);
+        ReflectionTestUtils.setField(scooter, "id", scooterId);
+        MaintenanceTicket ticket =
+                MaintenanceTicket.open(scooter, description, NOW, new MaintenancePolicy(Duration.ofHours(48)));
+        ReflectionTestUtils.setField(ticket, "id", id);
+        return ticket;
     }
 }
