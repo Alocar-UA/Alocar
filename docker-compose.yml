@@ -51,6 +51,7 @@ services:
       - --web.enable-remote-write-receiver
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready"]
@@ -59,8 +60,16 @@ services:
       retries: 10
     depends_on:
       - backend
+      - blackbox
     ports:
       - "${PROMETHEUS_PORT:-9090}:9090"
+    restart: unless-stopped
+
+  # SLO6: probes GET /actuator/health for Prometheus (default config, module http_2xx).
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    depends_on:
+      - backend
     restart: unless-stopped
 
   grafana:

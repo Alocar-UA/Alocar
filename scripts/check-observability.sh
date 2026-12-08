@@ -31,6 +31,18 @@ backend_up() {
   [ "$value" = "1" ]
 }
 
+health_probe_ok() {
+  local value
+  value=$(curl -fsG "$PROMETHEUS_URL/api/v1/query" --data-urlencode 'query=probe_success{job="alocar-health"}' \
+    | jq -r '.data.result[0].value[1]')
+  [ "$value" = "1" ]
+}
+
+slo_alerts_loaded() {
+  curl -fs "$PROMETHEUS_URL/api/v1/rules" \
+    | jq -e '[.data.groups[].rules[].name] | index("AlocarSLO6Availability") != null'
+}
+
 grafana_db_ok() {
   [ "$(curl -fs "$GRAFANA_URL/api/health" | jq -r '.database')" = "ok" ]
 }
@@ -42,6 +54,8 @@ dashboard_found() {
 
 retry "Prometheus is ready ($PROMETHEUS_URL)" prometheus_ready
 retry "Prometheus scrapes the backend (up{job=\"alocar-backend\"} == 1)" backend_up
+retry "The health probe succeeds (probe_success{job=\"alocar-health\"} == 1, SLO6)" health_probe_ok
+retry "Prometheus loaded the SLO alert rules" slo_alerts_loaded
 retry "Grafana is healthy, database ok ($GRAFANA_URL)" grafana_db_ok
 retry "Grafana has the dashboard alocar-overview (anonymous viewer)" dashboard_found
 echo "Observability checks passed."
