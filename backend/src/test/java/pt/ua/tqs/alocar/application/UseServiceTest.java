@@ -41,6 +41,8 @@ import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
+import pt.ua.tqs.alocar.domain.PickUpRefusal;
+import pt.ua.tqs.alocar.domain.PickUpRefusalRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -72,6 +74,9 @@ class UseServiceTest {
 
     @Mock
     private PaymentRepository paymentRepository;
+
+    @Mock
+    private PickUpRefusalRepository refusalRepository;
 
     private final Logger useServiceLogger = (Logger) LoggerFactory.getLogger(UseService.class);
     private final ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
@@ -155,6 +160,7 @@ class UseServiceTest {
                 scooterRepository,
                 residentRepository,
                 paymentRepository,
+                refusalRepository,
                 paymentGateway,
                 tariff,
                 Clock.fixed(now, LISBON));
@@ -217,6 +223,58 @@ class UseServiceTest {
         when(useRepository.existsByResidentIdAndEndedAtIsNull(100L)).thenReturn(true);
 
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
+    }
+
+    /** US15: a scooter that is no longer available counts as a pick-up refused for lack of scooters. */
+    @Test
+    @Requirement("SCRUM-103")
+    void pickUpOfAScooterInUseIsRecordedAsARefusalAtItsHub() {
+        scooter.pickUp();
+
+        assertThatThrownBy(() -> serviceAt(10, 0).start(100L, 1000L, 60))
+                .isInstanceOf(ScooterNotAvailableException.class)
+                .extracting(e -> ((BusinessRuleException) e).getRule())
+                .isEqualTo("BR3");
+        PickUpRefusal refusal = savedRefusal();
+        assertThat(refusal.getHub()).isSameAs(hubA);
+        assertThat(refusal.getRefusedAt()).isEqualTo(Instant.parse("2026-11-23T10:00:00Z"));
+        verify(paymentGateway, never()).charge(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    @Requirement("SCRUM-103")
+    void pickUpOfAScooterInMaintenanceIsRecordedAsARefusal() {
+        ReflectionTestUtils.setField(scooter, "status", ScooterStatus.MAINTENANCE);
+
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR3");
+        assertThat(savedRefusal().getHub()).isSameAs(hubA);
+    }
+
+    /** US15: a pick-up refused by another rule is not a lack of scooters, even if the scooter is in use. */
+    @Test
+    @Requirement("SCRUM-103")
+    void pickUpsRefusedByOtherRulesAreNotRecordedAsRefusals() {
+        Subfleet salinas = withId(new Subfleet(valeDaRia, "Residência Salinas"), 2L);
+        Hub otherHub = withId(new Hub("Hub Salinas", "S", 4, salinas, null, null), 20L);
+        Scooter otherInUse = withId(new Scooter("TR-100", otherHub, ScooterStatus.IN_USE), 2000L);
+        when(scooterRepository.findById(2000L)).thenReturn(Optional.of(otherInUse));
+
+        assertRefused(() -> serviceAt(10, 0).start(100L, 2000L, 60), "BR2");
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 9), "BR4");
+        assertRefused(() -> serviceAt(6, 59).start(100L, 1000L, 60), "BR3");
+        assertRefused(() -> serviceAt(22, 0).start(100L, 1000L, 61), "BR5");
+        when(useRepository.existsByResidentIdAndEndedAtIsNull(100L)).thenReturn(true);
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
+
+        verify(refusalRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("SCRUM-103")
+    void acceptedPickUpIsNotRecordedAsARefusal() {
+        serviceAt(10, 0).start(100L, 1000L, 60);
+
+        verify(refusalRepository, never()).save(any());
     }
 
     @Test
@@ -421,6 +479,12 @@ class UseServiceTest {
         when(paymentRepository.findByResidentIdOrderByCreatedAtDescIdDesc(100L)).thenReturn(List.of(payment));
 
         assertThat(serviceAt(10, 0).payments(100L)).containsExactly(payment);
+    }
+
+    private PickUpRefusal savedRefusal() {
+        ArgumentCaptor<PickUpRefusal> refusal = ArgumentCaptor.forClass(PickUpRefusal.class);
+        verify(refusalRepository).save(refusal.capture());
+        return refusal.getValue();
     }
 
     private Payment savedPayment() {

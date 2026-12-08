@@ -12,6 +12,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
+import pt.ua.tqs.alocar.domain.Role;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
@@ -265,6 +267,29 @@ class FleetServiceTest {
 
         assertThatThrownBy(() -> service.hubsOfFranchise(99L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.hubsOfSubfleet(98L)).isInstanceOf(NotFoundException.class);
+    }
+
+    /** BR12: the franchisor sees the whole network, a franchisee only their own franchise. */
+    @Test
+    @Requirement("SCRUM-361")
+    void franchisorListsAllFranchisesAndFranchiseeOnlyTheirs() {
+        Franchise portoSereno = new Franchise("Porto Sereno");
+        when(franchiseRepository.findAllByOrderByCityAsc()).thenReturn(List.of(portoSereno, valeDaRia));
+        when(franchiseRepository.findById(7L)).thenReturn(Optional.of(valeDaRia));
+
+        assertThat(service.franchises(new Caller(1L, Role.FRANCHISOR, null, null, null)))
+                .containsExactly(portoSereno, valeDaRia);
+        assertThat(service.franchises(new Caller(2L, Role.FRANCHISEE, null, null, 7L)))
+                .containsExactly(valeDaRia);
+    }
+
+    @Test
+    @Requirement("SCRUM-361")
+    void otherRolesOrAFranchiseeWithoutFranchiseListNoFranchises() {
+        assertThat(service.franchises(new Caller(2L, Role.FRANCHISEE, null, null, null))).isEmpty();
+        assertThat(service.franchises(new Caller(3L, Role.MANAGER, null, 5L, null))).isEmpty();
+        assertThat(service.franchises(new Caller(4L, Role.RESIDENT, 9L, null, null))).isEmpty();
+        verify(franchiseRepository, never()).findAllByOrderByCityAsc();
     }
 
     private Scooter scooterAt(Hub hub, ScooterStatus status) {

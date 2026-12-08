@@ -47,19 +47,23 @@ class PrometheusEndpointIT {
     @Test
     void metricsAreNotServedOnTheApiPort() throws Exception {
         assertThat(managementPort).isNotEqualTo(serverPort);
-        assertThat(get(serverPort, "/actuator/prometheus").statusCode()).isEqualTo(404);
+        HttpResponse<String> response = get(serverPort, "/actuator/prometheus");
+
+        // Refused by the security chain (the endpoint only matches on the management port) or not found.
+        assertThat(response.statusCode()).isIn(401, 404);
+        assertThat(response.body()).doesNotContain("alocar_uses_active");
     }
 
     @Test
     void httpRequestsHaveAHistogramWithTheApplicationTagAndTheSlo300msBucket() throws Exception {
-        assertThat(get(serverPort, "/api/v1/hubs").statusCode()).isEqualTo(200);
+        assertThat(get(serverPort, "/v3/api-docs").statusCode()).isEqualTo(200);
 
         String text = scrape();
 
         assertThat(text)
                 .contains("http_server_requests_seconds_bucket{")
                 .contains("application=\"alocar\"")
-                .contains("uri=\"/api/v1/hubs\"")
+                .contains("uri=\"/v3/api-docs\"")
                 .contains("le=\"0.3\"");
     }
 

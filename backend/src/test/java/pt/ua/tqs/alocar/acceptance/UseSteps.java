@@ -17,10 +17,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
+import pt.ua.tqs.alocar.TestTokens;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
@@ -36,7 +40,8 @@ import pt.ua.tqs.alocar.domain.SubfleetRepository;
 /**
  * Steps for US03 (pick up), US04 (return), US06 (history of uses and payments) and US14 (tariff). Each scenario creates its own residence, hub, scooters
  * and residents (names get a unique suffix in the database), so scenarios do not depend on each other.
- * Requests go through the REST API.
+ * Requests go through the REST API; each resident has a login account (BR12) and calls with its own token,
+ * and so does the franchisee of the scenario's city.
  */
 public class UseSteps {
 
@@ -63,14 +68,23 @@ public class UseSteps {
     @Autowired
     private ResidentRepository residents;
 
+    @Autowired
+    private AccountRepository accounts;
+
+    @Autowired
+    private TestTokens tokens;
+
     private final String suffix = " #" + SCENARIO.incrementAndGet();
     private final Map<String, Subfleet> subfleetByName = new HashMap<>();
     private final Map<String, Hub> hubByName = new HashMap<>();
     private final Map<String, Scooter> scooterByCode = new HashMap<>();
     private final Map<String, Resident> residentByName = new HashMap<>();
+    private final Map<String, Account> accountByName = new HashMap<>();
+    private final Map<String, Account> managerByResidence = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Franchise franchise;
+    private Account franchisee;
 
     @Dado("a residência {string} com o hub {string} aberto das {hora} às {hora}")
     public void residenceWithHub(String residence, String hub, LocalTime opening, LocalTime closing) {
@@ -86,7 +100,11 @@ public class UseSteps {
 
     @Dado("o residente {string} da residência {string}")
     public void resident(String name, String residence) {
-        residentByName.put(name, residents.save(new Resident(name, emailOf(name), subfleetByName.get(residence))));
+        Resident resident = residents.save(new Resident(name, emailOf(name), subfleetByName.get(residence)));
+        residentByName.put(name, resident);
+        // BR12: the account that signs the resident's requests; created directly, as sign-up is US01.
+        accountByName.put(
+                name, accounts.save(Account.resident(resident.getId(), resident.getEmail(), null, clock.instant())));
     }
 
     @Dado("que são {hora} de segunda-feira")
@@ -105,9 +123,10 @@ public class UseSteps {
     public void residentPicksUp(String resident, String code, int minutes) {
         lastResult = mvc.post()
                 .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"residentId\": %d, \"scooterId\": %d, \"durationMinutes\": %d}"
-                        .formatted(residentByName.get(resident).getId(), scooterByCode.get(code).getId(), minutes))
+                .content("{\"scooterId\": %d, \"durationMinutes\": %d}"
+                        .formatted(scooterByCode.get(code).getId(), minutes))
                 .exchange();
         if (lastResult.getResponse().getStatus() == 201) {
             activeUseByResident.put(resident, jsonNumber("$.id").longValue());
@@ -119,6 +138,7 @@ public class UseSteps {
         timeIs(time);
         lastResult = mvc.post()
                 .uri("/api/v1/uses/{id}/return", activeUseByResident.get(resident))
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": %d}".formatted(hubByName.get(hub).getId()))
                 .exchange();
@@ -127,8 +147,27 @@ public class UseSteps {
     /** US14: the franchisee of the scenario's city sets its rates. */
     @Quando("o franqueado define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
     public void franchiseeDefinesTariff(int rateCents, int fineCents) {
+        defineTariffAs(franchiseeAuthorization(), rateCents, fineCents);
+    }
+
+    /** BR12: the franchisee of another city tries to set the rates of the scenario's city. */
+    @Quando("o franqueado de outra cidade define a tarifa de {int} cêntimos por minuto e a coima de {int} cêntimos por minuto")
+    public void otherFranchiseeDefinesTariff(int rateCents, int fineCents) {
+        Franchise other = franchises.save(new Franchise("Outra cidade" + suffix));
+        Account otherFranchisee = accounts.save(Account.invitedFranchisee(
+                other.getId(), "franqueado.outra." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
+        defineTariffAs(tokens.forAccount(otherFranchisee), rateCents, fineCents);
+    }
+
+    @Então("a tarifa não é alterada por falta de permissão")
+    public void tariffRefusedForbidden() {
+        assertThat(lastResult).hasStatus(403);
+    }
+
+    private void defineTariffAs(String authorization, int rateCents, int fineCents) {
         lastResult = mvc.put()
                 .uri("/api/v1/franchises/{id}/tariff", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ratePerMinuteCents\": %d, \"finePerLateMinuteCents\": %d}"
                         .formatted(rateCents, fineCents))
@@ -150,6 +189,7 @@ public class UseSteps {
     public void tariffIs(int rateCents, int fineCents) {
         lastResult = mvc.get()
                 .uri("/api/v1/franchises/{id}/tariff", franchise().getId())
+                .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
                 .exchange();
         assertThat(lastResult).hasStatus(200);
         assertThat(jsonNumber("$.ratePerMinuteCents").longValue()).isEqualTo(rateCents);
@@ -200,6 +240,7 @@ public class UseSteps {
     public void residentListsUses(String resident) {
         lastResult = mvc.get()
                 .uri("/api/v1/residents/{id}/uses", residentByName.get(resident).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .exchange();
     }
 
@@ -207,6 +248,7 @@ public class UseSteps {
     public void residentListsPayments(String resident) {
         lastResult = mvc.get()
                 .uri("/api/v1/residents/{id}/payments", residentByName.get(resident).getId())
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .exchange();
     }
 
@@ -251,6 +293,47 @@ public class UseSteps {
     /** Lets other steps of the same scenario reach the use a resident started here. */
     Long activeUseOf(String resident) {
         return activeUseByResident.get(resident);
+    }
+
+    /** BR12: the Authorization header of a resident of this scenario, issued at the scenario's clock. */
+    String authorizationOf(String resident) {
+        return tokens.forAccount(accountByName.get(resident));
+    }
+
+    /** BR12: the Authorization header of the franchisee of the scenario's city (account created on demand). */
+    String franchiseeAuthorization() {
+        if (franchisee == null) {
+            franchisee = accounts.save(Account.invitedFranchisee(
+                    franchise().getId(), "franqueado." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
+        }
+        return tokens.forAccount(franchisee);
+    }
+
+    /** BR12: the Authorization header of the manager of a residence of this scenario (account created on demand). */
+    String managerAuthorizationOf(String residence) {
+        Account manager = managerByResidence.computeIfAbsent(residence, r -> accounts.save(Account.invitedManager(
+                subfleetByName.get(r).getId(), "gestor." + suffix.replace(" #", "") + "." + r.hashCode() + "@exemplo.pt",
+                clock.instant())));
+        return tokens.forAccount(manager);
+    }
+
+    /** The residence a hub of this scenario belongs to. */
+    String residenceOfHub(String hub) {
+        return subfleetByName.entrySet().stream()
+                .filter(e -> e.getValue().getId().equals(hubByName.get(hub).getSubfleet().getId()))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /** Lets other steps of the same scenario (e.g. {@link IndicatorsSteps}) reach its franchise. */
+    Long franchiseId() {
+        return franchise().getId();
+    }
+
+    /** The name a residence of this scenario has in the database (with the scenario's suffix). */
+    String subfleetNameOf(String residence) {
+        return subfleetByName.get(residence).getName();
     }
 
     /** "Tiago" in scenario 7 gets tiago.7@exemplo.pt, so accounts never clash between scenarios. */

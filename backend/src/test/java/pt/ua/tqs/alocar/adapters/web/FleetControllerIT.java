@@ -1,11 +1,14 @@
 package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -18,22 +21,30 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.application.BusinessRuleException;
+import pt.ua.tqs.alocar.application.FleetService;
+import pt.ua.tqs.alocar.domain.Account;
+import pt.ua.tqs.alocar.domain.AccountRepository;
 
 /**
  * US11 through HTTP, service, JPA and Flyway on a real PostgreSQL, using the seeded franchises (Vale
  * da Ria with Quinta das Acácias and Jardim do Rio; Porto Sereno with Farol Azul). The hubs these
- * tests register start with a common prefix and are removed afterwards, with their scooters.
+ * tests register start with a common prefix and are removed afterwards, with their scooters. BR12:
+ * requests are made by the franchisee of the franchise (the demonstration one for Vale da Ria, an
+ * account created here for Porto Sereno) or, for reading other franchises, by the franchisor.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class FleetControllerIT {
 
     private static final String PREFIX = "Hub teste US11";
@@ -46,6 +57,17 @@ class FleetControllerIT {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private TestTokens tokens;
+
+    @Autowired
+    private AccountRepository accounts;
+
+    @Autowired
+    private FleetService fleetService;
+
+    private Account portoSerenoFranchisee;
 
     private long valeDaRia;
     private long portoSereno;
@@ -61,6 +83,8 @@ class FleetControllerIT {
         quinta = id("SELECT id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'");
         jardim = id("SELECT id FROM subfleets WHERE name = 'Condomínio Jardim do Rio'");
         farol = id("SELECT id FROM subfleets WHERE name = 'Residência Farol Azul'");
+        portoSerenoFranchisee = accounts.save(
+                Account.invitedFranchisee(portoSereno, "franqueado.us11." + UUID.randomUUID() + "@teste.exemplo.pt", Instant.now()));
     }
 
     @AfterEach
@@ -70,12 +94,13 @@ class FleetControllerIT {
                 + testHubs + ")");
         jdbc.update("DELETE FROM scooters WHERE hub_id IN (" + testHubs + ")");
         jdbc.update("DELETE FROM hubs WHERE name ILIKE ?", PREFIX + "%");
+        accounts.delete(portoSerenoFranchisee);
     }
 
     @Test
     @Requirement("SCRUM-99")
     void franchisesAreListedByCity() {
-        assertThat(mvc.get().uri("/api/v1/franchises"))
+        assertThat(mvc.get().uri("/api/v1/franchises").header(HttpHeaders.AUTHORIZATION, tokens.franchisor()))
                 .hasStatus(200)
                 .bodyJson()
                 .extractingPath("$[*].city")
@@ -95,19 +120,21 @@ class FleetControllerIT {
         assertThat(result).bodyJson().extractingPath("$.openDays").asArray().hasSize(7);
         assertThat(result).bodyJson().extractingPath("$.scooters").asArray().isEmpty();
 
-        assertThat(mvc.get().uri("/api/v1/subfleets/{id}/hubs", jardim))
+        assertThat(asFranchisee("/api/v1/subfleets/{id}/hubs", jardim))
                 .hasStatus(200)
                 .bodyJson()
                 .extractingPath("$[*].name")
                 .asArray()
                 .containsExactly(PREFIX + " Jardim");
-        assertThat(mvc.get().uri("/api/v1/franchises/{id}/hubs", valeDaRia))
+        assertThat(asFranchisee("/api/v1/franchises/{id}/hubs", valeDaRia))
                 .hasStatus(200)
                 .bodyJson()
                 .extractingPath("$[*].name")
                 .asArray()
                 .contains("Hub Bloco A", "Hub Bloco B", "Hub Garagem Central", PREFIX + " Jardim");
-        assertThat(mvc.get().uri("/api/v1/franchises/{id}/hubs", portoSereno))
+        assertThat(mvc.get()
+                        .uri("/api/v1/franchises/{id}/hubs", portoSereno)
+                        .header(HttpHeaders.AUTHORIZATION, tokens.franchisor()))
                 .bodyJson()
                 .extractingPath("$[*].name")
                 .asArray()
@@ -135,6 +162,7 @@ class FleetControllerIT {
     void seededHubNameCannotBeRepeatedInTheSameCity() {
         MvcTestResult result = mvc.post()
                 .uri("/api/v1/subfleets/{id}/hubs", jardim)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"Hub Bloco A\", \"block\": \"A\", \"capacity\": 4}")
                 .exchange();
@@ -156,6 +184,7 @@ class FleetControllerIT {
 
         assertThat(mvc.post()
                         .uri("/api/v1/subfleets/{id}/hubs", jardim)
+                        .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \" \", \"block\": \"A\", \"capacity\": 4}"))
                 .hasStatus(400);
@@ -197,13 +226,13 @@ class FleetControllerIT {
         assertThat(result).bodyJson().extractingPath("$.transferredAt").isEqualTo("2026-11-30T10:00:00Z");
         assertThat(jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, scooter))
                 .isEqualTo(to);
-        assertThat(mvc.get().uri("/api/v1/scooters/{id}/transfers", scooter))
+        assertThat(asFranchisee("/api/v1/scooters/{id}/transfers", scooter))
                 .hasStatus(200)
                 .bodyJson()
                 .extractingPath("$[*].toHubName")
                 .asArray()
                 .containsExactly(PREFIX + " Quinta");
-        assertThat(mvc.get().uri("/api/v1/subfleets/{id}/hubs", quinta))
+        assertThat(asFranchisee("/api/v1/subfleets/{id}/hubs", quinta))
                 .bodyJson()
                 .extractingPath("$[?(@.name == '" + PREFIX + " Quinta')].scooters[*].id")
                 .asArray()
@@ -219,7 +248,13 @@ class FleetControllerIT {
         long scooter = scooterId(addScooter(from));
         addScooter(full);
 
-        assertRefused(transfer(scooter, otherCity), "BR1");
+        // BR12 refuses a target hub of another franchise (403) before BR1 is checked; the service still
+        // refuses it with BR1 for any caller that reaches it.
+        assertThat(transfer(scooter, otherCity)).hasStatus(403);
+        assertThatThrownBy(() -> fleetService.transfer(scooter, otherCity))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("rule")
+                .isEqualTo("BR1");
         assertRefused(transfer(scooter, from), "SAME_HUB");
         assertRefused(transfer(scooter, full), "HUB_FULL");
         jdbc.update("UPDATE scooters SET status = 'MAINTENANCE' WHERE id = ?", scooter);
@@ -228,14 +263,14 @@ class FleetControllerIT {
 
         assertThat(jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, scooter))
                 .isEqualTo(from);
-        assertThat(mvc.get().uri("/api/v1/scooters/{id}/transfers", scooter))
+        assertThat(asFranchisee("/api/v1/scooters/{id}/transfers", scooter))
                 .bodyJson()
                 .extractingPath("$")
                 .asArray()
                 .isEmpty();
         assertThat(transfer(999_999L, target)).hasStatus(404);
         assertThat(transfer(scooter, 999_999L)).hasStatus(404);
-        assertThat(mvc.get().uri("/api/v1/scooters/{id}/transfers", 999_999L)).hasStatus(404);
+        assertThat(asFranchisee("/api/v1/scooters/{id}/transfers", 999_999L)).hasStatus(404);
     }
 
     /** Two transfers race for the last place of a hub: the hub row is locked, so only one gets it. */
@@ -273,18 +308,30 @@ class FleetControllerIT {
     private MvcTestResult registerHub(long subfleetId, String name, int capacity) {
         return mvc.post()
                 .uri("/api/v1/subfleets/{id}/hubs", subfleetId)
+                .header(HttpHeaders.AUTHORIZATION, subfleetId == farol
+                        ? tokens.forAccount(portoSerenoFranchisee)
+                        : tokens.franchisee())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"%s\", \"block\": \"Entrada\", \"capacity\": %d}".formatted(name, capacity))
                 .exchange();
     }
 
+    /** BR12: a read by the franchisee of Vale da Ria. */
+    private MockMvcTester.MockMvcRequestBuilder asFranchisee(String uri, Object id) {
+        return mvc.get().uri(uri, id).header(HttpHeaders.AUTHORIZATION, tokens.franchisee());
+    }
+
     private MvcTestResult addScooter(long hubId) {
-        return mvc.post().uri("/api/v1/hubs/{id}/scooters", hubId).exchange();
+        return mvc.post()
+                .uri("/api/v1/hubs/{id}/scooters", hubId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
+                .exchange();
     }
 
     private MvcTestResult transfer(long scooterId, long hubId) {
         return mvc.post()
                 .uri("/api/v1/scooters/{id}/transfers", scooterId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"hubId\": " + hubId + "}")
                 .exchange();

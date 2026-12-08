@@ -9,8 +9,8 @@ import jakarta.persistence.Table;
 
 /**
  * One city of the Alocar network, run by a franchisee with one fleet split into subfleets (Product
- * Specs, section 3.1). Registering a franchise and its owner is US16; for now franchises come from
- * the database seed.
+ * Specs, section 3.1). The franchisor registers a franchise and invites its holder (US16, minimal
+ * version in AccountService); the first ones come from the database seed.
  */
 @Entity
 @Table(name = "franchises")
