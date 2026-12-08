@@ -38,7 +38,7 @@ para as linhas dos SLOs (0,3 s, 0,5 s e 1 s) ficarem sempre visíveis.
 ## Sonda de health e alertas (SLO6)
 
 O serviço `blackbox` (`prom/blackbox-exporter:v0.30.0`, configuração de origem, módulo `http_2xx`) faz
-`GET http://backend:8080/actuator/health` a cada 5 s para o Prometheus (job `alocar-health`, métrica
+`GET http://backend:8081/actuator/health` a cada 5 s para o Prometheus (job `alocar-health`, métrica
 `probe_success`). As regras em `observability/prometheus/alerts.yml` aparecem no Grafana em
 **Alerting → Alert rules** (regras geridas pela fonte de dados):
 

@@ -18,7 +18,7 @@ scrape_configs:
     params:
       module: [http_2xx]
     static_configs:
-      - targets: ["http://backend:8080/actuator/health"]
+      - targets: ["http://backend:8081/actuator/health"]
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
