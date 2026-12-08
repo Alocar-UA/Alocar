@@ -100,8 +100,8 @@ sua entrada ao `MENU.RESIDENT` e a sua rota a `ROUTE_ROLES`.
 - E2E (Playwright, `e2e/tests/`): cada teste prepara os seus dados pela API com o franqueado de
   demonstração (subfrota nova, hub novo sem horário, isto é aberto sempre, uma trotinete, link de
   adesão), por isso não depende da hora a que corre nem mexe nos dados de demonstração.
-  - US01 `resident-signup.spec.ts`: abre `/aderir?token=…`, cria conta, entra, vê a residência no
-    cabeçalho.
+  - US01 `resident-signup.spec.ts`: abre `/aderir?token=…`, cria conta, vê «Conta criada na residência
+    <nome>», entra e vê o menu do residente (o cabeçalho do residente mostra o nome dele, não a residência).
   - US03 `pick-up.spec.ts`: residente novo levanta a trotinete e vê o preço e a confirmação.
   - US04 `return.spec.ts`: levanta e devolve; vê «Sem coima».
   - US06 `history.spec.ts`: depois de levantar e devolver vê a utilização e o pagamento.
