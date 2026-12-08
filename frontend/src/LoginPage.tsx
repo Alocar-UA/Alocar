@@ -1,16 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { fetchMe, login } from './api';
-import { homeFor, ROUTE_ROLES, useSession } from './SessionContext';
+import { useSession } from './SessionContext';
 
 interface LoginState {
-  from?: string;
   activated?: boolean;
 }
 
 export function LoginPage() {
   const { signIn } = useSession();
-  const navigate = useNavigate();
   const state = (useLocation().state ?? {}) as LoginState;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,9 +23,7 @@ export function LoginPage() {
       const { token, expiresAt } = await login(email, password);
       const me = await fetchMe(token);
       signIn({ token, expiresAt, me });
-      const { from } = state;
-      const target = from && ROUTE_ROLES[from]?.includes(me.role) ? from : homeFor(me.role);
-      navigate(target, { replace: true });
+      // EnterRoute sees the new session and sends the user on.
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível entrar');
       setBusy(false);

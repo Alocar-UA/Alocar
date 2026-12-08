@@ -19,6 +19,7 @@ export function FranchisesPage() {
   const [holderEmail, setHolderEmail] = useState('');
   const [registered, setRegistered] = useState<RegisteredFranchise | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     return fetchFranchises()
@@ -32,6 +33,10 @@ export function FranchisesPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
+    setBusy(true);
     setError(null);
     setRegistered(null);
     try {
@@ -41,6 +46,8 @@ export function FranchisesPage() {
       await load();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -78,7 +85,9 @@ export function FranchisesPage() {
             value={holderEmail}
             onChange={(e) => setHolderEmail(e.target.value)}
           />{' '}
-          <button type="submit">Registar</button>
+          <button type="submit" disabled={busy}>
+            Registar
+          </button>
         </form>
         {error && <p role="alert">{error}</p>}
         {registered && (

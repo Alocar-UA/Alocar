@@ -8,9 +8,14 @@ export function InviteManager({ subfleets }: { subfleets: Subfleet[] }) {
   const [email, setEmail] = useState('');
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
+    setBusy(true);
     setError(null);
     setInvitation(null);
     try {
@@ -18,6 +23,8 @@ export function InviteManager({ subfleets }: { subfleets: Subfleet[] }) {
       setEmail('');
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -45,7 +52,9 @@ export function InviteManager({ subfleets }: { subfleets: Subfleet[] }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />{' '}
-        <button type="submit">Convidar</button>
+        <button type="submit" disabled={busy}>
+          Convidar
+        </button>
       </form>
       {error && <p role="alert">{error}</p>}
       {invitation && (

@@ -103,4 +103,19 @@ describe('FranchisesPage', () => {
     );
     expect(screen.queryByLabelText('Link de ativação')).not.toBeInTheDocument();
   });
+
+  it('disables Registar while the request is pending and sends it once', async () => {
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise(() => {}) : Promise.resolve(json(200, [])),
+    );
+    render(<FranchisesPage />);
+    await userEvent.type(await screen.findByLabelText('Cidade'), 'Braga');
+    await userEvent.type(screen.getByLabelText('Email do titular'), 'titular@braga.pt');
+    const button = screen.getByRole('button', { name: 'Registar' });
+
+    await userEvent.dblClick(button);
+
+    expect(button).toBeDisabled();
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1);
+  });
 });

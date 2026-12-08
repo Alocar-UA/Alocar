@@ -15,8 +15,12 @@ import pt.ua.tqs.alocar.domain.AccountRepository;
  * BR12: the repository is public, so V13 seeds the demonstration accounts without a password. When
  * alocar.demo.password (env DEMO_PASSWORD) is set, this gives it to them at startup. Demonstration
  * accounts are exactly the six that V13 marks with {@code demo = true} (franchisor, franchisee of Vale
- * da Ria, manager of Quinta das Acácias and the residents Tiago Mendes, Rita Faria and Hugo Pires);
- * no other account ever gets it, whatever its email.
+ * da Ria, manager of Quinta das Acácias and the residents tiago.mendes.1, rita.faria.2 and
+ * hugo.pires.3@exemplo.pt); no other account ever gets it, whatever its email.
+ *
+ * <p>It is applied only to demo accounts that have no password and no pending activation link (an
+ * invitation in progress decides who sets the password). An account that already has a password keeps
+ * it, so changing DEMO_PASSWORD later has no effect on it.
  */
 @Component
 public class DemoAccountsInitializer implements ApplicationRunner {
@@ -48,6 +52,7 @@ public class DemoAccountsInitializer implements ApplicationRunner {
         List<Account> demoAccounts = accounts.findByDemoTrueAndPasswordHashIsNull().stream()
                 .filter(Account::isDemo)
                 .filter(account -> !account.isActive())
+                .filter(account -> account.getActivationTokenHash() == null)
                 .toList();
         demoAccounts.forEach(account -> account.applyDemoPassword(passwordEncoder.encode(demoPassword)));
         accounts.saveAll(demoAccounts);
