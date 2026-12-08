@@ -11,14 +11,13 @@ import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
+import pt.ua.tqs.alocar.domain.SubfleetRepository;
 
 /**
  * Use case UC9 / US13: the franchisee follows the open maintenance tickets of the franchise and the
- * technician closes each one after repairing its scooter, which becomes available again (BR11).
- *
- * <p>TODO(SCRUM-361, BR12): no access control yet, like the other endpoints before PR #42. Decided
- * with Pedro: when #42 is in main, the franchisee only sees and closes the tickets of their own
- * franchise and the franchisor only reads; add the guards and authenticated tests in this PR.
+ * technician closes each one after repairing its scooter, which becomes available again (BR11). The
+ * manager of a residence follows the tickets of its scooters. Who may read or close is decided in
+ * {@code MaintenanceController} (BR12).
  */
 @Service
 @Transactional
@@ -30,16 +29,19 @@ public class MaintenanceService {
     private final MaintenanceTicketRepository tickets;
     private final ScooterRepository scooters;
     private final FranchiseRepository franchises;
+    private final SubfleetRepository subfleets;
     private final Clock clock;
 
     public MaintenanceService(
             MaintenanceTicketRepository tickets,
             ScooterRepository scooters,
             FranchiseRepository franchises,
+            SubfleetRepository subfleets,
             Clock clock) {
         this.tickets = tickets;
         this.scooters = scooters;
         this.franchises = franchises;
+        this.subfleets = subfleets;
         this.clock = clock;
     }
 
@@ -50,6 +52,15 @@ public class MaintenanceService {
             throw new NotFoundException("Franchise " + franchiseId + " not found");
         }
         return tickets.findOpenOfFranchise(franchiseId);
+    }
+
+    /** The open tickets of a residence (subfleet), the nearest deadline first. */
+    @Transactional(readOnly = true)
+    public List<MaintenanceTicket> openTicketsOfSubfleet(Long subfleetId) {
+        if (!subfleets.existsById(subfleetId)) {
+            throw new NotFoundException("Subfleet " + subfleetId + " not found");
+        }
+        return tickets.findOpenOfSubfleet(subfleetId);
     }
 
     @Transactional(readOnly = true)

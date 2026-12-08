@@ -20,4 +20,12 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
             WHERE t.scooter.hub.subfleet.franchise.id = :franchiseId AND t.closedAt IS NULL
             ORDER BY t.deadline, t.id""")
     List<MaintenanceTicket> findOpenOfFranchise(Long franchiseId);
+
+    /** BR12: the open tickets of one residence (subfleet), for its manager, the most urgent first. */
+    @EntityGraph(attributePaths = {"scooter", "scooter.hub"})
+    @Query("""
+            SELECT t FROM MaintenanceTicket t
+            WHERE t.scooter.hub.subfleet.id = :subfleetId AND t.closedAt IS NULL
+            ORDER BY t.deadline, t.id""")
+    List<MaintenanceTicket> findOpenOfSubfleet(Long subfleetId);
 }

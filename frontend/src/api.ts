@@ -300,6 +300,11 @@ export function fetchMaintenanceTickets(franchiseId: number): Promise<Maintenanc
   return request<MaintenanceTicket[]>(`/api/v1/franchises/${franchiseId}/maintenance-tickets`);
 }
 
+/** BR12: the open tickets of one residence, for its manager (read only). */
+export function fetchSubfleetMaintenanceTickets(subfleetId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/subfleets/${subfleetId}/maintenance-tickets`);
+}
+
 /** The technician repaired the scooter: the ticket closes and the scooter is available again. */
 export function closeMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
   return request<MaintenanceTicket>(`/api/v1/maintenance-tickets/${ticketId}/close`, {

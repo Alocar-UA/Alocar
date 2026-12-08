@@ -1,62 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   closeMaintenanceTicket,
-  fetchFranchises,
   fetchMaintenanceTickets,
-  type Franchise,
+  fetchSubfleetMaintenanceTickets,
   type MaintenanceTicket,
 } from './api';
 
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'loaded'; franchises: Franchise[] };
+  | { status: 'loaded'; tickets: MaintenanceTicket[]; loadedAt: number };
 
 type Feedback = { kind: 'done'; message: string } | { kind: 'error'; message: string } | null;
+
+/** The franchisee's franchise (reads and closes) or the manager's residence (reads only, BR12). */
+type Scope =
+  { franchiseId: number; subfleetId?: never } | { subfleetId: number; franchiseId?: never };
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString('pt-PT');
 
 /**
  * US13 (UC9): the franchisee follows the open maintenance tickets of the franchise and closes each
- * one once the scooter is repaired, which makes it available again (BR11).
+ * one once the scooter is repaired, which makes it available again (BR11). The manager of a
+ * residence follows the tickets of its scooters, without closing them (BR12).
  */
-export function MaintenancePage() {
+export function MaintenancePage({ franchiseId, subfleetId }: Scope) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [franchiseId, setFranchiseId] = useState<number | null>(null);
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
-  // When the tickets were loaded: a deadline before it is shown as missed.
-  const [loadedAt, setLoadedAt] = useState(0);
   const [closing, setClosing] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
-
-  const showError = (action: string) => (error: Error) =>
-    setFeedback({ kind: 'error', message: `Não foi possível ${action}: ${error.message}` });
-
-  const chooseFranchise = useCallback(async (id: number) => {
-    setFranchiseId(id);
-    setTickets(await fetchMaintenanceTickets(id));
-    setLoadedAt(Date.now());
-  }, []);
+  const canClose = franchiseId !== undefined;
 
   useEffect(() => {
-    fetchFranchises()
-      .then(async (franchises) => {
-        setLoad({ status: 'loaded', franchises });
-        if (franchises.length > 0) {
-          await chooseFranchise(franchises[0].id);
-        }
+    let ignore = false;
+    const tickets =
+      franchiseId !== undefined
+        ? fetchMaintenanceTickets(franchiseId)
+        : fetchSubfleetMaintenanceTickets(subfleetId!);
+    tickets
+      .then((loaded) => {
+        // When the tickets were loaded: a deadline before it is shown as missed.
+        if (!ignore) setLoad({ status: 'loaded', tickets: loaded, loadedAt: Date.now() });
       })
-      .catch((error: Error) => setLoad({ status: 'error', message: error.message }));
-  }, [chooseFranchise]);
+      .catch((error: Error) => {
+        if (!ignore) setLoad({ status: 'error', message: error.message });
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [franchiseId, subfleetId]);
 
   if (load.status === 'loading') {
-    return <p>A carregar franquias…</p>;
+    return <p>A carregar tickets…</p>;
   }
   if (load.status === 'error') {
-    return <p role="alert">Não foi possível carregar as franquias: {load.message}</p>;
-  }
-  if (load.franchises.length === 0 || franchiseId === null) {
-    return <p>Ainda não existem franquias.</p>;
+    return <p role="alert">Não foi possível carregar os tickets: {load.message}</p>;
   }
 
   async function close(ticket: MaintenanceTicket) {
@@ -64,38 +61,28 @@ export function MaintenancePage() {
     setClosing(ticket.id);
     try {
       await closeMaintenanceTicket(ticket.id);
-      setTickets((current) => current.filter((t) => t.id !== ticket.id));
+      setLoad((current) =>
+        current.status === 'loaded'
+          ? { ...current, tickets: current.tickets.filter((t) => t.id !== ticket.id) }
+          : current,
+      );
       setFeedback({
         kind: 'done',
         message: `Ticket fechado: a ${ticket.scooterCode} está disponível`,
       });
     } catch (error) {
-      showError('fechar o ticket')(error as Error);
+      setFeedback({
+        kind: 'error',
+        message: `Não foi possível fechar o ticket: ${(error as Error).message}`,
+      });
     } finally {
       setClosing(null);
     }
   }
 
+  const { tickets, loadedAt } = load;
   return (
     <>
-      <p>
-        <label htmlFor="franchise">Franquia</label>{' '}
-        <select
-          id="franchise"
-          value={franchiseId}
-          onChange={(e) => {
-            setFeedback(null);
-            chooseFranchise(Number(e.target.value)).catch(showError('carregar os tickets'));
-          }}
-        >
-          {load.franchises.map((franchise) => (
-            <option key={franchise.id} value={franchise.id}>
-              {franchise.city}
-            </option>
-          ))}
-        </select>
-      </p>
-
       {feedback?.kind === 'done' && <p role="status">{feedback.message}</p>}
       {feedback?.kind === 'error' && <p role="alert">{feedback.message}</p>}
 
@@ -110,7 +97,7 @@ export function MaintenancePage() {
               <th scope="col">Avaria</th>
               <th scope="col">Aberto em</th>
               <th scope="col">Prazo</th>
-              <th scope="col">Reparação</th>
+              {canClose && <th scope="col">Reparação</th>}
             </tr>
           </thead>
           <tbody>
@@ -124,11 +111,13 @@ export function MaintenancePage() {
                   {formatDate(ticket.deadline)}
                   {Date.parse(ticket.deadline) < loadedAt && <strong> (prazo ultrapassado)</strong>}
                 </td>
-                <td>
-                  <button type="button" disabled={closing !== null} onClick={() => close(ticket)}>
-                    Fechar ticket
-                  </button>
-                </td>
+                {canClose && (
+                  <td>
+                    <button type="button" disabled={closing !== null} onClick={() => close(ticket)}>
+                      Fechar ticket
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -136,8 +125,9 @@ export function MaintenancePage() {
       )}
       <p>
         <small>
-          Fechar o ticket depois da reparação volta a pôr a trotinete disponível; enquanto está
-          aberto, a trotinete não pode ser levantada.
+          {canClose
+            ? 'Fechar o ticket depois da reparação volta a pôr a trotinete disponível; enquanto está aberto, a trotinete não pode ser levantada.'
+            : 'Enquanto o ticket está aberto, a trotinete não pode ser levantada; o franqueado fecha-o depois da reparação.'}
         </small>
       </p>
     </>
