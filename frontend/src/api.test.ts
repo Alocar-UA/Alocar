@@ -5,8 +5,10 @@ import {
   fetchHubTariff,
   fetchHubs,
   fetchMe,
+  fetchUses,
   inviteManager,
   login,
+  returnScooter,
   setUnauthorizedHandler,
   signUp,
   startUse,
@@ -200,6 +202,36 @@ describe('api client', () => {
     startSession();
     fetchMock.mockResolvedValue(reply(409, { detail: 'O hub está fechado' }));
     await expect(startUse(1, 60)).rejects.toThrow('O hub está fechado');
+  });
+
+  it('fetchUses reads the uses of the resident with the bearer token', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(200, [{ id: 11, active: true }]));
+    await expect(fetchUses(3)).resolves.toEqual([{ id: 11, active: true }]);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/residents/3/uses');
+    expect(headersOfCall().Authorization).toBe('Bearer token-123');
+  });
+
+  it('returnScooter posts the hub to /api/v1/uses/{id}/return', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(200, { id: 11, active: false, lateMinutes: 0 }));
+    await expect(returnScooter(11, 4)).resolves.toMatchObject({ id: 11, active: false });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/uses/11/return');
+    expect(init.method).toBe('POST');
+    expect(init.headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(init.body)).toEqual({ hubId: 4 });
+    expect(headersOfCall().Authorization).toBe('Bearer token-123');
+  });
+
+  it('returnScooter rejects with the server detail of a refused rule', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(
+      reply(409, { detail: 'A trotinete tem de ser devolvida no hub onde foi levantada' }),
+    );
+    await expect(returnScooter(11, 5)).rejects.toThrow(
+      'A trotinete tem de ser devolvida no hub onde foi levantada',
+    );
   });
 
   it('a 401 for an older token does not clear a newer session', async () => {

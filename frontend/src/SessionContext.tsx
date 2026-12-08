@@ -66,6 +66,7 @@ export function homeFor(role: Role): string {
 export const ROUTE_ROLES: Record<string, Role[]> = {
   '/': ['RESIDENT', 'MANAGER', 'FRANCHISEE'],
   '/levantar': ['RESIDENT'],
+  '/utilizacao': ['RESIDENT'],
   '/gestor/horario': ['MANAGER', 'FRANCHISEE'],
   '/franqueado/frota': ['FRANCHISEE'],
   '/franqueador/franquias': ['FRANCHISOR'],

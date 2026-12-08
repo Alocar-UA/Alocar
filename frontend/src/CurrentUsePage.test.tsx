@@ -1,0 +1,266 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CurrentUsePage } from './CurrentUsePage';
+import type { Hub, Use } from './api';
+import { saveSession } from './session';
+
+const HUBS: Hub[] = [
+  {
+    id: 1,
+    name: 'Hub Bloco A',
+    block: 'A',
+    capacity: 8,
+    openingTime: null,
+    closingTime: null,
+    openDays: ['MONDAY'],
+    availableScooters: 1,
+  },
+  {
+    id: 2,
+    name: 'Hub Bloco B',
+    block: 'B',
+    capacity: 4,
+    openingTime: null,
+    closingTime: null,
+    openDays: ['MONDAY'],
+    availableScooters: 0,
+  },
+];
+
+const ACTIVE: Use = {
+  id: 11,
+  residentId: 3,
+  scooterId: 1,
+  scooterCode: 'TR-001',
+  hubId: 1,
+  startedAt: '2026-12-08T13:30:00Z',
+  durationMinutes: 60,
+  expectedEndAt: '2026-12-08T14:30:00Z',
+  amountPaidCents: 300,
+  endedAt: null,
+  lateMinutes: null,
+  fineCents: null,
+  active: true,
+  hubClosesBeforeExpectedEnd: false,
+};
+
+const PREVIOUS: Use = {
+  ...ACTIVE,
+  id: 7,
+  scooterId: 2,
+  scooterCode: 'TR-002',
+  hubId: 2,
+  startedAt: '2026-12-07T09:00:00Z',
+  expectedEndAt: '2026-12-07T09:30:00Z',
+  endedAt: '2026-12-07T09:20:00Z',
+  lateMinutes: 0,
+  fineCents: 0,
+  active: false,
+};
+
+function returned(lateMinutes: number, fineCents: number | null): Use {
+  return {
+    ...ACTIVE,
+    endedAt: '2026-12-08T14:45:00Z',
+    lateMinutes,
+    fineCents,
+    active: false,
+  };
+}
+
+function reply(status: number, body?: unknown) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => (body === undefined ? Promise.reject(new Error('no body')) : Promise.resolve(body)),
+  });
+}
+
+/** Answers like the server: the resident's uses, the hubs and the return. */
+function server(overrides: Record<string, () => ReturnType<typeof reply>> = {}) {
+  return vi.fn((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url}`;
+    if (overrides[key]) {
+      return overrides[key]();
+    }
+    switch (key) {
+      case 'GET /api/v1/residents/3/uses':
+        return reply(200, [ACTIVE, PREVIOUS]);
+      case 'GET /api/v1/hubs':
+        return reply(200, HUBS);
+      case 'POST /api/v1/uses/11/return':
+        return reply(200, returned(0, 0));
+      default:
+        return reply(404, { detail: `unexpected ${key}` });
+    }
+  });
+}
+
+let fetchMock: ReturnType<typeof server>;
+
+function useServer(overrides?: Record<string, () => ReturnType<typeof reply>>) {
+  fetchMock = server(overrides);
+  vi.stubGlobal('fetch', fetchMock);
+}
+
+function renderPage() {
+  render(
+    <MemoryRouter>
+      <CurrentUsePage residentId={3} />
+    </MemoryRouter>,
+  );
+}
+
+async function giveBack() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' }));
+}
+
+describe('CurrentUsePage', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    saveSession({
+      token: 'token-123',
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      me: {
+        accountId: 1,
+        email: 'residente@exemplo.pt',
+        role: 'RESIDENT',
+        residentId: 3,
+        subfleetId: null,
+        franchiseId: null,
+        scopeName: 'Residente',
+      },
+    });
+    useServer();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it('says when there is no use in progress and links to Levantar', async () => {
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, [PREVIOUS]) });
+    renderPage();
+
+    expect(await screen.findByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Levantar' })).toHaveAttribute('href', '/levantar');
+    expect(screen.queryByRole('button', { name: /Devolver/ })).not.toBeInTheDocument();
+  });
+
+  it('says the same for a resident who never used a scooter', async () => {
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, []) });
+    renderPage();
+
+    expect(await screen.findByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+  });
+
+  it('shows the scooter, hub, start, expected end and amount paid of the use in progress', async () => {
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    expect(screen.getByText('Trotinete').nextElementSibling).toHaveTextContent('TR-001');
+    expect(screen.getByText('Hub').nextElementSibling).toHaveTextContent('Hub Bloco A');
+    expect(screen.getByText('Início').nextElementSibling).toHaveTextContent('13:30');
+    expect(screen.getByText('Fim previsto').nextElementSibling).toHaveTextContent('14:30');
+    expect(screen.getByText('Pago').nextElementSibling).toHaveTextContent('3,00 €');
+    expect(screen.queryByText('TR-002')).not.toBeInTheDocument();
+  });
+
+  it('reads the uses of the resident in the session with the bearer token', async () => {
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    const [, init] = fetchMock.mock.calls.find(([url]) => url === '/api/v1/residents/3/uses') ?? [];
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-123');
+  });
+
+  it('returns the scooter at the pick-up hub (BR7)', async () => {
+    renderPage();
+
+    await giveBack();
+
+    await screen.findByRole('status');
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST') ?? [];
+    expect(url).toBe('/api/v1/uses/11/return');
+    expect(JSON.parse(init?.body as string)).toEqual({ hubId: 1 });
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-123');
+  });
+
+  it('on time: no fine, and then no use in progress', async () => {
+    renderPage();
+
+    await giveBack();
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Trotinete devolvida. Sem coima.');
+    expect(screen.getByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Devolver/ })).not.toBeInTheDocument();
+  });
+
+  it('on time with no fine recorded at all: no fine', async () => {
+    useServer({ 'POST /api/v1/uses/11/return': () => reply(200, returned(0, null)) });
+    renderPage();
+
+    await giveBack();
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Trotinete devolvida. Sem coima.');
+  });
+
+  it('less than 10 min late: the delay, but no fine (BR8)', async () => {
+    useServer({ 'POST /api/v1/uses/11/return': () => reply(200, returned(5, 0)) });
+    renderPage();
+
+    await giveBack();
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Trotinete devolvida com 5 min de atraso. Sem coima (só a partir de 10 min).',
+    );
+  });
+
+  it('10 min late or more: the delay and the fine (BR8)', async () => {
+    useServer({ 'POST /api/v1/uses/11/return': () => reply(200, returned(14, 280)) });
+    renderPage();
+
+    await giveBack();
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Trotinete devolvida com 14 min de atraso. Coima: 2,80 €.',
+    );
+  });
+
+  it('shows the server refusal as it comes and lets the resident try again', async () => {
+    useServer({
+      'POST /api/v1/uses/11/return': () =>
+        reply(409, { detail: 'A trotinete tem de ser devolvida no hub onde foi levantada' }),
+    });
+    renderPage();
+
+    await giveBack();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A trotinete tem de ser devolvida no hub onde foi levantada',
+    );
+    expect(screen.getByRole('button', { name: 'Devolver no Hub Bloco A' })).toBeEnabled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('says when the uses cannot be loaded', async () => {
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(500, { detail: 'Erro interno' }) });
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar a utilização: Erro interno',
+    );
+  });
+
+  it('says when the hubs cannot be loaded', async () => {
+    useServer({ 'GET /api/v1/hubs': () => reply(500, { detail: 'Erro interno' }) });
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar a utilização: Erro interno',
+    );
+  });
+});

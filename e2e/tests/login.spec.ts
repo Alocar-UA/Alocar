@@ -6,7 +6,12 @@ import { demoPassword } from '../support/env';
 import { story } from '../support/story';
 
 const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
-  { role: 'resident', url: '/', heading: 'Hubs', menu: ['Hubs', 'Levantar'] },
+  {
+    role: 'resident',
+    url: '/',
+    heading: 'Hubs',
+    menu: ['Hubs', 'Levantar', 'Utilização em curso'],
+  },
   { role: 'manager', url: '/', heading: 'Hubs', menu: ['Hubs', 'Horário do hub'] },
   {
     role: 'franchisee',
