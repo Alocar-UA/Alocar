@@ -28,6 +28,23 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
 | US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
 
+## Testes end-to-end (Playwright, `e2e/`)
+
+Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste que comprova uma Story tem
+`story('SCRUM-n')`, que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o
+ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359) têm `task('SCRUM-n')`:
+só a etiqueta, porque o Xray recusa Tasks como requisito.
+
+| História / regra | Jira | Testes E2E |
+| ---------------- | ---- | ---------- |
+| US02 Ver trotinetes livres e horário do hub | SCRUM-90 | `hubs.spec.ts`, `hub-hours.spec.ts` (o residente vê o horário novo) |
+| US09 Horário do hub | SCRUM-97 | `hub-hours.spec.ts` (guardar dias e horas; pedir as horas sem «Aberto 24 horas») |
+| US11 Registar hubs e trotinetes e transferir | SCRUM-99 | `fleet.spec.ts` (registar hub, adicionar trotinete, transferir e ver o histórico) |
+| Login, ativação e BR12 (inclui US16 parcial) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
+| Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, hubs, horário, frota, franquias) |
+
+US01, US03, US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do seu ecrã.
+
 ## Regras de negócio
 
 | Regra | Resumo | Testes unitários | Aceitação / integração |

@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FleetPage } from './FleetPage';
@@ -326,5 +327,58 @@ describe('FleetPage (US11)', () => {
     render(<FleetPage franchiseId={1} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500');
+  });
+
+  it('a late answer to an earlier load does not reset the chosen subfleet', async () => {
+    // Strict Mode runs the effect twice in development: the first request may answer last.
+    let answerFirstLoad: () => void = () => {};
+    let deferred = false;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      const answer = backend.fetchMock(url, init);
+      if (!deferred && url === '/api/v1/franchises/1/subfleets') {
+        deferred = true;
+        return new Promise((resolve) => (answerFirstLoad = () => resolve(answer)));
+      }
+      return answer;
+    });
+    render(
+      <StrictMode>
+        <FleetPage franchiseId={1} />
+      </StrictMode>,
+    );
+
+    await screen.findByRole('region', { name: 'Hub Jardim' });
+    await userEvent.selectOptions(subfleetSelect(), 'Residência Ria Nova');
+    await act(async () => answerFirstLoad());
+
+    expect(subfleetSelect()).toHaveValue('10');
+  });
+
+  it('a late hubs answer to an earlier load does not overwrite a hub registered meanwhile', async () => {
+    // Strict Mode runs the effect twice in development: the first hubs request may answer last.
+    let answerFirstLoad: () => void = () => {};
+    let deferred = false;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      const answer = backend.fetchMock(url, init);
+      if (!deferred && url === '/api/v1/franchises/1/hubs') {
+        deferred = true;
+        return new Promise((resolve) => (answerFirstLoad = () => resolve(answer)));
+      }
+      return answer;
+    });
+    render(
+      <StrictMode>
+        <FleetPage franchiseId={1} />
+      </StrictMode>,
+    );
+
+    await screen.findByRole('region', { name: 'Hub Jardim' });
+    await userEvent.type(screen.getByLabelText('Nome do hub'), 'Hub Central');
+    await userEvent.type(screen.getByLabelText('Bloco'), 'C');
+    await userEvent.click(screen.getByRole('button', { name: 'Registar hub' }));
+    await screen.findByRole('region', { name: 'Hub Central' });
+    await act(async () => answerFirstLoad());
+
+    expect(screen.getByRole('region', { name: 'Hub Central' })).toBeInTheDocument();
   });
 });
