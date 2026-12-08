@@ -43,19 +43,21 @@ class FaultControllerTest {
 
     @Test
     @Requirement("SCRUM-95")
-    void reportAnswers201WithTheTicketAndNoLocation() {
+    void reportAnswers201WithTheTicketAndItsLocation() {
         when(faultService.report(100L, 2L, "Pneu furado"))
                 .thenReturn(ticket(7L, 2L, "Pneu furado"));
 
+        // US13 (SCRUM-101): the ticket has a URL now, so the 201 carries its Location (TODO of US07).
         assertThat(report(2L, "{\"residentId\": 100, \"description\": \"  Pneu furado  \"}"))
                 .hasStatus(HttpStatus.CREATED)
-                .doesNotContainHeader(HttpHeaders.LOCATION)
+                .hasHeader(HttpHeaders.LOCATION, "/api/v1/maintenance-tickets/7")
                 .bodyJson()
                 .hasPathSatisfying("$.ticketId", v -> assertThat(v).asNumber().isEqualTo(7))
                 .hasPathSatisfying("$.scooterId", v -> assertThat(v).asNumber().isEqualTo(2))
                 .hasPathSatisfying("$.scooterStatus", v -> assertThat(v).asString().isEqualTo("MAINTENANCE"))
                 .hasPathSatisfying("$.description", v -> assertThat(v).asString().isEqualTo("Pneu furado"))
-                .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"));
+                .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"))
+                .hasPathSatisfying("$.deadline", v -> assertThat(v).asString().isEqualTo("2026-11-25T08:35:00Z"));
     }
 
     @Test

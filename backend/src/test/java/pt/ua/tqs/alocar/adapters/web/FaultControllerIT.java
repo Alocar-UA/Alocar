@@ -64,17 +64,22 @@ class FaultControllerIT {
     void residentReportsAFaultAndTheScooterGoesToMaintenance() {
         MvcTestResult reported = report(tr002, "Travão traseiro não trava");
 
+        // US13 (SCRUM-101): the ticket has a URL now, so the 201 carries its Location (TODO of US07).
         assertThat(reported)
                 .hasStatus(HttpStatus.CREATED)
-                .doesNotContainHeader(HttpHeaders.LOCATION)
+                .containsHeader(HttpHeaders.LOCATION)
                 .bodyJson()
                 .hasPathSatisfying("$.ticketId", v -> assertThat(v).asNumber().isNotNull())
                 .hasPathSatisfying("$.scooterId", v -> assertThat(v).asNumber().isEqualTo((int) tr002))
                 .hasPathSatisfying("$.scooterStatus", v -> assertThat(v).asString().isEqualTo("MAINTENANCE"))
                 .hasPathSatisfying(
                         "$.description", v -> assertThat(v).asString().isEqualTo("Travão traseiro não trava"))
-                .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"));
+                .hasPathSatisfying("$.reportedAt", v -> assertThat(v).asString().isEqualTo("2026-11-23T08:35:00Z"))
+                .hasPathSatisfying("$.deadline", v -> assertThat(v).asString().isEqualTo("2026-11-25T08:35:00Z"));
         assertThat(scooterStatus("TR-002")).isEqualTo("MAINTENANCE");
+        assertThat(mvc.get().uri(reported.getResponse().getHeader(HttpHeaders.LOCATION)))
+                .as("the Location opens the ticket")
+                .hasStatus(HttpStatus.OK);
     }
 
     @Test
