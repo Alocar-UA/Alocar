@@ -134,14 +134,16 @@ jobs:
     needs: [backend, frontend]
     env:
       DB_PASSWORD: ci-only-password
+      JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
     steps:
       - uses: actions/checkout@v7
       - name: Start the stack
         run: docker compose up --build -d --wait
-      - name: API is reachable through the frontend proxy
+      # 401 proves the backend answers through the proxy and that the API needs a token (BR12).
+      - name: API is reachable through the frontend proxy and protected
         run: |
           for i in $(seq 1 30); do
-            curl -fs http://localhost/api/v1/hubs && exit 0
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/hubs)" = 401 && exit 0
             sleep 2
           done
           docker compose logs backend

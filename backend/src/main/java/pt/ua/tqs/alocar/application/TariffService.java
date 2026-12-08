@@ -8,8 +8,8 @@ import pt.ua.tqs.alocar.domain.Tariff;
 
 /**
  * Use case UC8 (manage the fleet), part of US14: the franchisee sets the rate per minute (BR4) and
- * the fine per late minute (BR8) of their city. BR12 (only their own franchise) needs authentication
- * and is left to the authentication story.
+ * the fine per late minute (BR8) of their city. BR12 (only their own franchise) is checked by the
+ * controller with {@code AccessScope}.
  */
 @Service
 @Transactional
