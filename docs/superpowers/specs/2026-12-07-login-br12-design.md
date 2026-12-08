@@ -128,6 +128,10 @@ Notas:
   os pagamentos dos residentes da franquia, porque é quem recebe os pagamentos. Não pode agir em nome
   de um residente (iniciar ou devolver utilizações).
 - O franqueador só lê dentro das franquias (BR12: «vê a rede») e só escreve ao registar franquias.
+  «Ver a rede» é ver dados agregados (franquias, subfrotas, hubs, trotinetes e indicadores), nunca os
+  dados individuais dos residentes: não lê `GET /uses/{id}` nem `GET /residents/{id}/uses` ou
+  `/payments` (decisão do benny, 8 Dez 2026; minimização de dados pessoais). Esses dados ficam com quem
+  opera a franquia.
 
 ## 6. Design
 
