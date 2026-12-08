@@ -45,6 +45,18 @@ describe('App', () => {
     expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
   });
 
+  it("shows the franchisee's indicators page (US15)", async () => {
+    renderAt('/franqueado/indicadores');
+
+    expect(screen.getByRole('heading', { name: 'Indicadores da franquia' })).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
+    expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Indicadores' }));
+    expect(screen.getByRole('heading', { name: 'Indicadores da franquia' })).toBeInTheDocument();
+  });
+
   it("shows the franchisee's maintenance page (US13)", async () => {
     renderAt('/franqueado/manutencao');
 
