@@ -18,10 +18,11 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
-| US07 Reportar uma avaria | SCRUM-95 | Feito (API; ticket em memória até à US13) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT` |
+| US07 Reportar uma avaria | SCRUM-95 | Feito (API) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT` |
 | US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
 | US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API; BR12 por fazer) | `us10_criar_subfrota.feature` (6 cenários) | `SubfleetControllerIT` |
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI; BR12 por fazer) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT` |
+| US13 Abrir ticket de manutenção a partir das avarias | SCRUM-101 | Feito (API; BR12 por fazer) | `us13_ticket_manutencao.feature` (5 cenários) | `MaintenanceControllerIT`, `FaultControllerIT.residentReportsAFaultAndTheScooterGoesToMaintenance` (`Location` e prazo) |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API; BR12 por fazer) | `us14_definir_tarifa.feature` (4 cenários) | `TariffControllerIT` |
 
 ## Regras de negócio
@@ -36,18 +37,24 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
 | BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*` | `@BR8` em US04, US06 e US14 |
-| BR11 | Avaria reportada: a trotinete disponível passa a «em manutenção» e não pode ser levantada até o ticket fechar | `ScooterFaultTest`, `FaultServiceTest` | `@BR11` em US07, `FaultControllerIT.br11ScooterWithAReportedFaultCannotBePickedUp` (o fecho do ticket é da US13) |
+| BR11 | Avaria reportada: a trotinete disponível passa a «em manutenção» e abre-se um ticket com prazo (48 h); não pode ser levantada até o ticket fechar; fechar o ticket volta a pô-la disponível | `ScooterFaultTest`, `FaultServiceTest`, `ScooterRepairTest`, `MaintenanceTicketTest`, `MaintenancePolicyTest`, `MaintenanceServiceTest` | `@BR11` em US07 e US13, `FaultControllerIT.br11ScooterWithAReportedFaultCannotBePickedUp`, `MaintenanceControllerIT.br11ScooterStaysUnavailableWhileTheTicketIsOpen`, `MaintenanceControllerIT.closingTheTicketMakesTheScooterAvailableAgain` |
 | BR9, BR10, BR12 | Telemetria, alerta de roubo, âmbito por papel | — | Por implementar (BR12 precisa da história de autenticação; na US10, criar e listar recebem a franquia no URL, mas ver uma subfrota e mudar o link só recebem a subfrota, por isso a verificação tem de a carregar; a tarifa da US14 recebe a franquia no URL) |
 
 ## Ainda em aberto
 
 - US07 / US13: reportar uma avaria (`POST /api/v1/scooters/{id}/faults`) passa a trotinete a «em manutenção» e
-  abre um ticket pela porta `MaintenanceTickets`. Por agora a única implementação é `InMemoryMaintenanceTickets`:
-  os tickets e as descrições perdem-se quando a aplicação reinicia e nada os fecha. A US13 (SCRUM-101) deve criar
-  o ticket na base de dados com prazo (a V12 está livre), implementar a porta com ele, apagar o adaptador em
-  memória e, quando houver `GET` de um ticket, devolver o `Location` no 201. Os `TODO(US13, SCRUM-101)` no código
-  marcam os pontos a mudar. Só se reporta uma trotinete disponível (Product Specs §3.3); uma em uso é recusada
-  com `SCOOTER_NOT_AVAILABLE`.
+  guarda um ticket na base de dados (V14, `maintenance_tickets`) com prazo de 48 h depois da abertura
+  (`alocar.maintenance.ticket-deadline`, «proposta»); o 201 traz o `Location` do ticket. Só há um ticket
+  aberto por trotinete (índice único parcial). O franqueado vê os tickets abertos da franquia, o prazo mais
+  próximo primeiro (`GET /api/v1/franchises/{id}/maintenance-tickets`), e o técnico fecha-os
+  (`POST /api/v1/maintenance-tickets/{id}/close`): a trotinete volta a disponível. Fechar um ticket já fechado
+  dá 409 `TICKET_CLOSED`; fechar com a trotinete fora de manutenção (por exemplo em uso) dá 409
+  `SCOOTER_NOT_IN_MAINTENANCE`. O levantamento de uma trotinete em manutenção continua recusado com `BR3`.
+  Não há atribuição de técnico nem aviso de prazo ultrapassado. A V14 abre um ticket para cada trotinete
+  que já estava em manutenção (TR-003 no seed). Só se reporta uma trotinete disponível (Product Specs §3.3):
+  uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro; fica assim
+  até o PO decidir o contrário (`TODO(US07, SCRUM-95)` no `FaultService`). Falta a BR12 nos endpoints dos
+  tickets (`TODO(SCRUM-361, BR12)`).
 
 - BR7 com telemetria: hoje o residente indica o hub onde deixou a trotinete; falta confirmar com a
   localização enviada pelo simulador de frota.
