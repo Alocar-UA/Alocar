@@ -6,11 +6,15 @@ import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { JoinPage } from './JoinPage';
 import { LoginPage } from './LoginPage';
+import { PickUpPage } from './PickUpPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
 const MENU: Record<Role, { to: string; label: string }[]> = {
-  RESIDENT: [{ to: '/', label: 'Hubs' }],
+  RESIDENT: [
+    { to: '/', label: 'Hubs' },
+    { to: '/levantar', label: 'Levantar' },
+  ],
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
@@ -92,6 +96,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/']}>
                 <h2>Hubs</h2>
                 <HubList />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/levantar"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/levantar']}>
+                <h2>Levantar trotinete</h2>
+                <PickUpPage />
               </RequireRole>
             }
           />

@@ -83,3 +83,24 @@ export async function generateJoinLink(api: Api, subfleetId: number): Promise<st
   };
   return link.token;
 }
+
+/** Adds a new, available scooter to the hub (the franchisee of the hub's city). */
+export async function addScooter(api: Api, hubId: number): Promise<{ id: number; code: string }> {
+  return (await api.post(`/api/v1/hubs/${hubId}/scooters`, {})) as { id: number; code: string };
+}
+
+/** US01 through the API: the public sign-up with the residence's join link, without a token. */
+export async function signUpResident(
+  request: APIRequestContext,
+  joinToken: string,
+  name: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  const response = await request.post('/api/v1/residents', {
+    data: { joinToken, name, email, password },
+  });
+  if (!response.ok()) {
+    throw new Error(`Sign-up of ${email} failed with status ${response.status()}`);
+  }
+}
