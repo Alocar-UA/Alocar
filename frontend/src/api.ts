@@ -104,6 +104,84 @@ export interface Scooter {
   status: ScooterStatus;
 }
 
+/** US03: the scooters at a hub (the resident picks one of the AVAILABLE ones). */
+export function fetchHubScooters(hubId: number): Promise<Scooter[]> {
+  return request<Scooter[]>(`/api/v1/hubs/${hubId}/scooters`);
+}
+
+/** US03: the tariff of the uses that start now at the hub, in euro cents (BR4, BR8). */
+export interface HubTariff {
+  hubId: number;
+  ratePerMinuteCents: number;
+  finePerLateMinuteCents: number;
+  fineThresholdMinutes: number;
+  minDurationMinutes: number;
+  maxDurationMinutes: number;
+}
+
+export function fetchHubTariff(hubId: number): Promise<HubTariff> {
+  return request<HubTariff>(`/api/v1/hubs/${hubId}/tariff`);
+}
+
+/** A use of a scooter (UC2–UC4), as the server returns it; instants in ISO 8601. */
+export interface Use {
+  id: number;
+  residentId: number;
+  scooterId: number;
+  scooterCode: string;
+  hubId: number;
+  startedAt: string;
+  durationMinutes: number;
+  expectedEndAt: string;
+  amountPaidCents: number;
+  endedAt: string | null;
+  lateMinutes: number | null;
+  fineCents: number | null;
+  active: boolean;
+  hubClosesBeforeExpectedEnd: boolean;
+}
+
+/** US03: picks up the scooter and pays the chosen duration up front; the resident comes from the token. */
+export function startUse(scooterId: number, durationMinutes: number): Promise<Use> {
+  return request<Use>('/api/v1/uses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scooterId, durationMinutes }),
+  });
+}
+
+/** US04, US06: the resident's current and previous uses, most recent first. */
+export function fetchUses(residentId: number): Promise<Use[]> {
+  return request<Use[]>(`/api/v1/residents/${residentId}/uses`);
+}
+
+/** US06: a payment of a use or of its fine (BR8), as the server returns it; amounts in euro cents. */
+export interface Payment {
+  id: number;
+  useId: number;
+  scooterCode: string;
+  /** USE: the chosen duration (BR4); FINE: late return (BR8); LOSS: scooter declared lost (US12). */
+  kind: 'USE' | 'FINE' | 'LOSS';
+  amountCents: number;
+  /** REFUNDED / WAIVED: a loss fine given back or cancelled because the scooter came back (US12). */
+  status: 'PAID' | 'DECLINED' | 'REFUNDED' | 'WAIVED';
+  createdAt: string;
+}
+
+/** US06: the resident's payments, most recent first. */
+export function fetchPayments(residentId: number): Promise<Payment[]> {
+  return request<Payment[]>(`/api/v1/residents/${residentId}/payments`);
+}
+
+/** US04: returns the scooter at a hub; it must be the pick-up hub (BR7). The answer has the delay and fine (BR8). */
+export function returnScooter(useId: number, hubId: number): Promise<Use> {
+  return request<Use>(`/api/v1/uses/${useId}/return`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hubId }),
+  });
+}
+
 export interface Franchise {
   id: number;
   city: string;
@@ -153,6 +231,22 @@ export interface NewHub {
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+/**
+ * US08: a subfleet as its manager (or franchisee) reads it. The token of the join link only comes
+ * while the link is active.
+ */
+export interface SubfleetDetail {
+  id: number;
+  franchiseId: number;
+  name: string;
+  joinLinkActive: boolean;
+  joinToken?: string | null;
+}
+
+export function fetchSubfleet(subfleetId: number): Promise<SubfleetDetail> {
+  return request<SubfleetDetail>(`/api/v1/subfleets/${subfleetId}`);
+}
 
 export function fetchFranchises(): Promise<Franchise[]> {
   return request<Franchise[]>('/api/v1/franchises');

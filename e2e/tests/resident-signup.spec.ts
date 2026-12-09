@@ -39,7 +39,12 @@ test(
     await expect(page).toHaveURL(/\/$/);
     const shell = new AppShell(page);
     await expect(shell.heading('Hubs')).toBeVisible();
-    await expect(shell.menu.getByRole('link')).toHaveText(['Hubs']);
+    await expect(shell.menu.getByRole('link')).toHaveText([
+      'Hubs',
+      'Levantar',
+      'Utilização em curso',
+      'Histórico',
+    ]);
     await expect(page.getByText(`${email} · ${name}`)).toBeVisible();
   },
 );

@@ -37,6 +37,7 @@ test(
         'Horário do hub',
         'Mapa',
         'Manutenção',
+        'Link de adesão',
       ]);
       await expect(managerPage.getByText(`${managerEmail} · ${subfleetName}`)).toBeVisible();
     });

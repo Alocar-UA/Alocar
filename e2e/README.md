@@ -6,11 +6,12 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 ## Estrutura
 
 - `tests/` — um ficheiro por fluxo (`login`, `hubs`, `hub-hours`, `fleet`, `franchises`, `manager`,
-  `resident-signup`, `live-map`, `a11y`).
+  `resident-signup`, `pick-up`, `return`, `history`, `live-map`, `a11y`).
 - `pages/` — Page Objects: só sabem encontrar e usar os elementos de um ecrã, pelos papéis e nomes
   acessíveis (`getByRole`, `getByLabel`), com os textos copiados de `frontend/src`.
 - `support/` — contas de demonstração (`accounts.ts`), password do ambiente (`env.ts`), sufixos
-  únicos (`unique.ts`), preparação de dados pela API (`api.ts`), ativação de conta noutro browser
+  únicos (`unique.ts`), preparação de dados pela API (`api.ts`), um residente novo com hub e
+  trotinete próprios (`resident.ts`), ativação de conta noutro browser
   (`activation.ts`), leituras de telemetria publicadas no broker MQTT da stack (`telemetry.ts`, para
   trotinetes criadas pelo teste, que o simulador não mexe; `E2E_MQTT_URL`, por omissão
   `mqtt://localhost:1883`) e a ligação à história no Jira (`story.ts`).
