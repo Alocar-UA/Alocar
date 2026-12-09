@@ -390,16 +390,30 @@ describe('MapPage (US12)', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('the franchisee gives a stolen scooter up as lost', async () => {
+  it('the franchisee gives a stolen scooter up as lost after confirming', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<MapPage franchiseId={1} />);
     const row = await findAlertRow('TR-004');
 
     await user().click(within(row).getByRole('button', { name: 'Perdida' }));
 
+    expect(confirm).toHaveBeenCalledWith(
+      'Dar a TR-004 como perdida? Sai da frota e não volta a ser usada.',
+    );
     expect(await screen.findByRole('status')).toHaveTextContent(
       'TR-004 dada como perdida: saiu da frota',
     );
     expect(backend.posts).toEqual(['/api/v1/alerts/40/loss']);
+  });
+
+  it('a stolen scooter stays in the fleet when the franchisee does not confirm', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-004');
+
+    await user().click(within(row).getByRole('button', { name: 'Perdida' }));
+
+    expect(backend.posts).toEqual([]);
   });
 
   it('the franchisee dismisses a speeding alert or sends the scooter to maintenance', async () => {
