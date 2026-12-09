@@ -106,7 +106,7 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchisorRegistersAFranchiseAndGetsTheHolderActivationLink() {
         String city = PREFIX + "Cidade Teste " + suffix;
 
@@ -122,7 +122,7 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void registeringAnExistingCityIsAConflict() {
         MvcTestResult result = registerFranchise(tokens.franchisor(), "Vale da Ria", email("titular"));
 
@@ -131,7 +131,7 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void registeringAnExistingCityInAnotherCaseIsAConflict() {
         MvcTestResult result = registerFranchise(tokens.franchisor(), "vale da ria", email("titular"));
 
@@ -141,7 +141,6 @@ class AccountInvitationControllerIT {
 
     /** A demo account re-invited to a real email is no longer a demo account (no demo password). */
     @Test
-    @Requirement("SCRUM-361")
     void reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount() {
         long acacias = jdbc.queryForObject(
                 "SELECT id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'", Long.class);
@@ -168,7 +167,7 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchiseeCannotRegisterFranchises() {
         MvcTestResult result = registerFranchise(tokens.franchisee(), PREFIX + "Proibida " + suffix, email("t"));
 
@@ -177,7 +176,7 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void registeringWithoutTokenIsUnauthorized() {
         MvcTestResult result = registerFranchise(null, PREFIX + "Sem Token " + suffix, email("t"));
 
@@ -185,7 +184,6 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void franchiseeCannotInviteAManagerInAnotherFranchise() {
         long farolAzul = jdbc.queryForObject("SELECT id FROM subfleets WHERE name = 'Residência Farol Azul'", Long.class);
 
@@ -198,7 +196,6 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void franchiseeInvitesTheManagerOfTheirSubfleet() {
         MvcTestResult result = inviteManager(tokens.franchisee(), ownSubfleet, email("gestor"));
 
@@ -211,13 +208,12 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void managerCannotInviteAManager() {
         assertThat(inviteManager(tokens.manager(), ownSubfleet, email("gestor"))).hasStatus(403);
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchisorInvitesTheHolderOfAFranchise() {
         MvcTestResult registered = registerFranchise(tokens.franchisor(), PREFIX + "Titular " + suffix, email("t1"));
         Number franchiseId = JsonPath.read(contentOf(registered), "$.franchiseId");
@@ -238,7 +234,6 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void activationFollowedByLoginSucceeds() throws Exception {
         String token = read(inviteManager(tokens.franchisee(), ownSubfleet, email("gestor")), "$.activationToken");
 
@@ -251,7 +246,6 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void usedOrUnknownLinkIsGoneWithTheSameAnswer() throws Exception {
         String token = read(inviteManager(tokens.franchisee(), ownSubfleet, email("gestor")), "$.activationToken");
         assertThat(activate(token, PASSWORD)).hasStatus(204);
@@ -266,7 +260,6 @@ class AccountInvitationControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void weakPasswordIsABadRequestAndTheLinkStillWorks() throws Exception {
         String token = read(inviteManager(tokens.franchisee(), ownSubfleet, email("gestor")), "$.activationToken");
 

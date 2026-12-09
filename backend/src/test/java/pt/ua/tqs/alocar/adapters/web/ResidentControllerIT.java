@@ -104,7 +104,7 @@ class ResidentControllerIT {
 
     /** BR12: the resident chooses the password at sign-up; it logs in with it afterwards. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void residentWhoSignsUpLogsInWithTheirPassword() {
         assertThat(signUp(acaciasJoinToken, "Marta Lopes", "Marta@teste.exemplo.pt")).hasStatus(201);
 
@@ -121,7 +121,7 @@ class ResidentControllerIT {
     }
 
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void signUpWithoutPasswordIsABadRequest() {
         MvcTestResult result = mvc.post()
                 .uri("/api/v1/residents")
@@ -138,7 +138,7 @@ class ResidentControllerIT {
 
     /** BR12: 14 characters is one short of the minimum; the policy says why. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void passwordShorterThanThePolicyIsABadRequestWithItsMessage() {
         MvcTestResult result = signUp(acaciasJoinToken, "Marta Lopes", "marta@teste.exemplo.pt", "catorze-letras");
 
@@ -152,7 +152,7 @@ class ResidentControllerIT {
 
     /** BR12: an email already used by another account (here the demo manager) is refused. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void emailOfAnotherAccountIsTaken() {
         MvcTestResult result = signUp(acaciasJoinToken, "Marta Lopes", "gestor.acacias@alocar.demo");
 
@@ -165,7 +165,7 @@ class ResidentControllerIT {
 
     /** BR12: demo accounts are the seeded emails, not names; a namesake who signs up is not one. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount() {
         assertThat(signUp(acaciasJoinToken, "Tiago Mendes", "tiago.mendes@teste.exemplo.pt")).hasStatus(201);
 

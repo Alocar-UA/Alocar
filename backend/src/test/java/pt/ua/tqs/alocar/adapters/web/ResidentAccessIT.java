@@ -76,7 +76,7 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement({"SCRUM-361", "SCRUM-91"})
+    @Requirement("SCRUM-91")
     void residentStartsAUseWithoutSayingWhoAndItIsTheirs() {
         MvcTestResult started = startUse(tokens.resident(tiagoEmail));
 
@@ -87,7 +87,7 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-92")
     void anotherResidentCannotReadOrReturnTheUse() {
         long useId = useOfTiago();
         String rita = tokens.resident(ritaEmail);
@@ -100,7 +100,7 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-94")
     void anotherResidentCannotReadTheHistoryOrThePayments() {
         String rita = tokens.resident(ritaEmail);
 
@@ -109,7 +109,7 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-94")
     void franchiseeOfTheResidentsFranchiseReadsTheirUsesAndPayments() {
         long useId = useOfTiago();
         String franchisee = tokens.franchisee();
@@ -120,7 +120,7 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement({"SCRUM-91", "SCRUM-92"})
     void franchiseeCannotStartOrReturnUsesOnBehalfOfAResident() {
         assertThat(startUse(tokens.franchisee())).hasStatus(HttpStatus.FORBIDDEN);
 
@@ -129,7 +129,7 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-94")
     void managerCannotReadTheResidentsHistory() {
         String manager = tokens.manager();
 
@@ -139,7 +139,6 @@ class ResidentAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void withoutATokenEveryUseEndpointIsUnauthorized() {
         long useId = useOfTiago();
 
@@ -152,7 +151,7 @@ class ResidentAccessIT {
 
     /** A RESIDENT token without the residentId claim says nobody: no use is started (never a 500). */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-91")
     void residentTokenWithoutResidentIdCannotStartAUse() {
         // Other tests share this database, so compare before and after instead of expecting none.
         int usesBefore = jdbc.queryForObject("SELECT count(*) FROM uses", Integer.class);

@@ -49,7 +49,6 @@ class AccountsMigrationIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void residentDemoAccountsAreTheSeededEmailsNotTheirNames() {
         assertThat(jdbc.queryForList("SELECT email FROM accounts WHERE demo AND role = 'RESIDENT'", String.class))
                 .containsExactlyInAnyOrder(
@@ -60,7 +59,7 @@ class AccountsMigrationIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchiseCityIsUniqueIgnoringCase() {
         assertThatThrownBy(() -> jdbc.update("INSERT INTO franchises (city) VALUES ('VALE DA RIA')"))
                 .isInstanceOf(DataIntegrityViolationException.class);
