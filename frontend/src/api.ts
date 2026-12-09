@@ -150,6 +150,20 @@ export function startUse(scooterId: number, durationMinutes: number): Promise<Us
   });
 }
 
+/** US04, US06: the resident's current and previous uses, most recent first. */
+export function fetchUses(residentId: number): Promise<Use[]> {
+  return request<Use[]>(`/api/v1/residents/${residentId}/uses`);
+}
+
+/** US04: returns the scooter at a hub; it must be the pick-up hub (BR7). The answer has the delay and fine (BR8). */
+export function returnScooter(useId: number, hubId: number): Promise<Use> {
+  return request<Use>(`/api/v1/uses/${useId}/return`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hubId }),
+  });
+}
+
 export interface Franchise {
   id: number;
   city: string;

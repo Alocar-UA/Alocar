@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { AppShell } from '../pages/AppShell';
+import { CurrentUsePage } from '../pages/CurrentUsePage';
 import { FranchisesPage } from '../pages/FranchisesPage';
 import { HubsPage } from '../pages/HubsPage';
 import { JoinPage } from '../pages/JoinPage';
@@ -58,6 +59,29 @@ test('the pick-up page has no axe violations', story('SCRUM-91'), async ({ page,
 
   expect(await violationsOf(page)).toEqual([]);
 });
+
+test(
+  'the use in progress page has no axe violations',
+  story('SCRUM-92'),
+  async ({ page, request }) => {
+    const resident = await newResidentWithScooter(request);
+    const login = new LoginPage(page);
+    await login.goto();
+    await login.signIn(resident.email, resident.password);
+    await expect(new AppShell(page).heading('Hubs')).toBeVisible();
+    const pickUp = new PickUpPage(page);
+    await pickUp.goto();
+    await pickUp.chooseHub(resident.hubName);
+    await pickUp.chooseScooter(resident.scooterCode);
+    await pickUp.pay();
+    await expect(pickUp.confirmation).toBeVisible();
+    const currentUse = new CurrentUsePage(page);
+    await currentUse.goto();
+    await expect(currentUse.returnButton(resident.hubName)).toBeVisible();
+
+    expect(await violationsOf(page)).toEqual([]);
+  },
+);
 
 test('the opening hours form has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.manager.email);

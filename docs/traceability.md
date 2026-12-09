@@ -28,7 +28,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 | US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API + UI, ecrã `/aderir`) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`, `aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount`), `PasswordPolicyTest`, `SignUpRequestTest`; frontend: `JoinPage.test.tsx`, `api.test.ts` (`signUp`), `App.test.tsx` (`/aderir` com e sem sessão); E2E: `resident-signup.spec.ts` |
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | Feito (API) | — | `HubControllerIT.listHubsShowsOpeningHoursAndFreeScooters`, `UseControllerIT.hubListsItsScootersWithStatus` |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API + UI, ecrã `/levantar`) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT`, `TariffServiceTest` (`forHub`), `TariffControllerIT` (`GET /api/v1/hubs/{hubId}/tariff`: residente da subfrota 200, de outra subfrota 403, sem token 401, hub inexistente 404), `AccessControlIT`; frontend: `PickUpPage.test.tsx`, `format.test.ts`, `api.test.ts` (`fetchHubScooters`, `fetchHubTariff`, `startUse`), `App.test.tsx` (menu e rota `/levantar`); E2E: `pick-up.spec.ts` |
-| US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
+| US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API + UI, ecrã `/utilizacao`) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`; frontend: `CurrentUsePage.test.tsx` (sem utilização ativa, detalhes, devolução sem atraso, atraso abaixo de 10 min, coima, recusa do servidor), `api.test.ts` (`fetchUses`, `returnScooter`), `PickUpPage.test.tsx` (link «Ver utilização em curso»), `App.test.tsx` (menu e rota `/utilizacao`); E2E: `return.spec.ts` |
 | US05 Ser avisado antes de acabar o tempo escolhido | SCRUM-93 | Feito (API) | `us05_aviso_fim.feature` (4 cenários) | `UseControllerIT.us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments` |
 | US07 Reportar uma avaria | SCRUM-95 | Feito (API) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT` |
@@ -53,13 +53,14 @@ só a etiqueta, porque o Xray recusa Tasks como requisito.
 | US01 Criar conta pelo link de adesão | SCRUM-89 | `resident-signup.spec.ts` (criar conta com o link, entrar e ver o menu do residente; link inexistente) |
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | `hubs.spec.ts`, `hub-hours.spec.ts` (o residente vê o horário novo) |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | `pick-up.spec.ts` (residente novo escolhe o hub e a trotinete, vê o total e a coima antes de pagar, paga e vê a confirmação; a trotinete deixa de estar livre) |
+| US04 Devolver no hub e ver a coima | SCRUM-92 | `return.spec.ts` (residente novo levanta pela UI, segue «Ver utilização em curso», vê a utilização, devolve no hub e vê «Sem coima»; a página passa a não ter utilização em curso e a trotinete volta a estar livre). O caminho da coima só é testado no Vitest (`CurrentUsePage.test.tsx`) e no backend (`UseServiceTest.br8*`, `UseControllerIT`): o E2E não consegue adiantar o relógio do servidor |
 | US09 Horário do hub | SCRUM-97 | `hub-hours.spec.ts` (guardar dias e horas; pedir as horas sem «Aberto 24 horas») |
 | US11 Registar hubs e trotinetes e transferir | SCRUM-99 | `fleet.spec.ts` (registar hub, adicionar trotinete, transferir e ver o histórico) |
 | US12 Mapa e alertas | SCRUM-100 | `live-map.spec.ts` (leituras publicadas no broker MQTT: possível roubo com percurso e «Recuperada»; excesso de velocidade com «Abrir ticket»; o gestor só lê; axe do mapa) |
 | Login, ativação e BR12 (inclui US16 parcial) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
-| Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, horário, frota, franquias) |
+| Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, utilização em curso, horário, frota, franquias) |
 
-US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do seu ecrã.
+US06 ainda não tem ecrã; o seu teste E2E entra no PR do ecrã.
 
 ## Regras de negócio
 
@@ -146,8 +147,9 @@ US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do seu ec
   `UseService.returnScooter` e `TODO(US13, SCRUM-101)` no `MaintenanceService.close`; falta também um
   reembolso no `PaymentGateway` e um estado de pagamento pendente.
 
-- BR7 com telemetria: hoje o residente indica o hub onde deixou a trotinete; falta confirmar com a
-  localização enviada pelo simulador de frota.
+- BR7 com telemetria: hoje o residente indica o hub onde deixou a trotinete (no ecrã
+  `/utilizacao` o botão «Devolver no <hub>» envia o hub do levantamento); falta confirmar com a
+  localização enviada pelo simulador de frota, e a devolução fora do hub fica por testar até lá.
 - Valores «proposta» em `application.properties` (`alocar.pricing.*`): 0,05 €/min, coima 0,20 € por
   minuto de atraso a partir de 10 min, duração entre 10 e 480 min. Confirmar com o grupo.
 - US01: quem adere escolhe a password com que entra (15 a 64 caracteres, sem regras de composição,
@@ -157,7 +159,7 @@ US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do seu ec
   login, a ativação, a adesão, `/actuator/health` e a documentação OpenAPI; um caminho desconhecido em
   `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
   (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
-  (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03), o token fica em `sessionStorage` e o menu depende do
+  (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03) e Utilização em curso (`/utilizacao`, US04), o token fica em `sessionStorage` e o menu depende do
   papel. O ecrã do franqueado para a tarifa (US14) e o do link de adesão (US08) ainda não existem; o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). US16 está só em parte: o franqueador regista
   a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   fetchHubs,
   fetchHubScooters,
@@ -76,10 +77,15 @@ export function PickUpPage() {
 
   if (started !== null) {
     return (
-      <p role="status">
-        Utilização iniciada: trotinete {started.scooterCode} até {formatTime(started.expectedEndAt)}
-        . Pagou {formatEuros(started.amountPaidCents)}.
-      </p>
+      <>
+        <p role="status">
+          Utilização iniciada: trotinete {started.scooterCode} até{' '}
+          {formatTime(started.expectedEndAt)}. Pagou {formatEuros(started.amountPaidCents)}.
+        </p>
+        <p>
+          <Link to="/utilizacao">Ver utilização em curso</Link>
+        </p>
+      </>
     );
   }
   if (hubsLoad.status === 'loading') {
