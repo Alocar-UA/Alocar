@@ -179,7 +179,7 @@ class AccessControlIT {
 
     /** US03: the tariff of a hub is read by everyone whose scope holds the hub (readHub). */
     @Test
-    @Requirement({"SCRUM-361", "SCRUM-91"})
+    @Requirement("SCRUM-91")
     void everyRoleInScopeReadsTheTariffOfTheHub() {
         for (String authorization :
                 List.of(residentToken(tiago), tokens.manager(), tokens.franchisee(), tokens.franchisor())) {
