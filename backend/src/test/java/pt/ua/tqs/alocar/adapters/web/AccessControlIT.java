@@ -126,7 +126,16 @@ class AccessControlIT {
                 get("/api/v1/franchises/1/maintenance-tickets"),
                 get("/api/v1/subfleets/1/maintenance-tickets"),
                 get("/api/v1/maintenance-tickets/1"),
-                post("/api/v1/maintenance-tickets/1/close", null));
+                post("/api/v1/maintenance-tickets/1/close", null),
+                get("/api/v1/franchises/1/scooter-positions"),
+                get("/api/v1/subfleets/1/scooter-positions"),
+                get("/api/v1/franchises/1/alerts"),
+                get("/api/v1/subfleets/1/alerts"),
+                post("/api/v1/alerts/1/recovery", null),
+                post("/api/v1/alerts/1/loss", null),
+                post("/api/v1/alerts/1/dismissal", null),
+                post("/api/v1/alerts/1/ticket", null),
+                get("/api/v1/alerts/1/route"));
     }
 
     @ParameterizedTest
