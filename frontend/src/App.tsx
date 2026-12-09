@@ -7,6 +7,7 @@ import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { IndicatorsPage } from './IndicatorsPage';
 import { MaintenancePage } from './MaintenancePage';
+import { MapPage } from './MapPage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
@@ -17,12 +18,14 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
+    { to: '/gestor/mapa', label: 'Mapa' },
     { to: '/gestor/manutencao', label: 'Manutenção' },
   ],
   FRANCHISEE: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/mapa', label: 'Mapa' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
     { to: '/franqueado/manutencao', label: 'Manutenção' },
   ],
@@ -51,6 +54,20 @@ function Maintenance() {
   }
   if (session?.me.role === 'MANAGER' && subfleetId !== null) {
     return <MaintenancePage subfleetId={subfleetId} />;
+  }
+  return <p role="alert">Sem permissão</p>;
+}
+
+/** US12: the franchisee sees the franchise, the manager the own residence (BR12). */
+function LiveMap() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (session?.me.role === 'FRANCHISEE' && franchiseId !== null) {
+    return <MapPage franchiseId={franchiseId} />;
+  }
+  if (session?.me.role === 'MANAGER' && subfleetId !== null) {
+    return <MapPage subfleetId={subfleetId} />;
   }
   return <p role="alert">Sem permissão</p>;
 }
@@ -144,6 +161,24 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/franqueado/frota']}>
                 <h2>Frota da franquia</h2>
                 <FranchiseFleet />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/mapa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/mapa']}>
+                <h2>Mapa da frota</h2>
+                <LiveMap />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/mapa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/mapa']}>
+                <h2>Mapa da residência</h2>
+                <LiveMap />
               </RequireRole>
             }
           />

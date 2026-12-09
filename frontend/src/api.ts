@@ -14,6 +14,9 @@ export interface Hub {
   /** Days the hub opens, Monday first. */
   openDays: DayOfWeek[];
   availableScooters: number;
+  /** US12: where the hub is; both null when it is not on the map. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** US09: the days the hub opens and one window of hours ("HH:mm"), or no hours for all day. */
@@ -344,4 +347,27 @@ export function closeMaintenanceTicket(ticketId: number): Promise<MaintenanceTic
   return request<MaintenanceTicket>(`/api/v1/maintenance-tickets/${ticketId}/close`, {
     method: 'POST',
   });
+}
+
+/** US12 (BR9): a scooter on the live map; the position fields are null while it never reported. */
+export interface ScooterPosition {
+  scooterId: number;
+  scooterCode: string;
+  status: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  latitude: number | null;
+  longitude: number | null;
+  speedKmh: number | null;
+  recordedAt: string | null;
+}
+
+/** US12: every scooter of the franchise at its last position (franchisee, franchisor). */
+export function fetchFranchisePositions(franchiseId: number): Promise<ScooterPosition[]> {
+  return request<ScooterPosition[]>(`/api/v1/franchises/${franchiseId}/scooter-positions`);
+}
+
+/** US12: every scooter of one residence at its last position (its manager, BR12). */
+export function fetchSubfleetPositions(subfleetId: number): Promise<ScooterPosition[]> {
+  return request<ScooterPosition[]>(`/api/v1/subfleets/${subfleetId}/scooter-positions`);
 }
