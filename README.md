@@ -38,6 +38,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 - Reports ([`docs/`](docs/README.md)):
   - Product Specification: [PDF](docs/reports/Alocar-Product-Specs.pdf) · [DOCX](docs/reports/Alocar-Product-Specs.docx)
   - QA Manual v1: [PDF](docs/reports/Alocar-QA-Manual-v1.pdf) · [DOCX](docs/reports/Alocar-QA-Manual-v1.docx)
+  - Load tests (k6, SLOs): [docs/load-tests.md](docs/load-tests.md). With the stack running (`docker compose up -d --build`, `DEMO_PASSWORD` set), run `DEMO_PASSWORD=... load-tests/run.sh short http://localhost:8080`
   - Diagrams: [domain classes](docs/diagrams/class-diagram.png) · [scooter states](docs/diagrams/scooter-state-diagram.png)
 
 ## Repository layout
@@ -46,6 +47,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 | ----------- | ----------------------------------------------------------- |
 | `backend/`  | Spring Boot 4 / Java 21 REST API (Maven)                    |
 | `frontend/` | React + Vite + TypeScript web UI                            |
+| `load-tests/` | k6 load test against the SLOs, see [docs/load-tests.md](docs/load-tests.md) |
 | `docs/`     | Our reports (`reports/`), diagrams (`diagrams/`), course material |
 | `observability/` | Prometheus scrape config and Grafana provisioning + dashboard |
 | `.github/`  | CI workflow, Dependabot, pull request template              |

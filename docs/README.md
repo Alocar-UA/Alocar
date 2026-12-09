@@ -11,6 +11,10 @@
 
 - [Continuous deployment to the group VM](deployment.md)
 
+## Quality
+
+- [Load tests (k6) against the SLOs](load-tests.md)
+
 ## Diagrams
 
 | Diagram | File |
