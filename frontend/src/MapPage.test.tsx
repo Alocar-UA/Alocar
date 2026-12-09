@@ -282,6 +282,15 @@ describe('MapPage (US12)', () => {
     expect(map).toHaveAttribute('data-zoom', '17');
   });
 
+  it('sends the tile server only the origin of the page, as its usage policy asks', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    expect(await screen.findByTestId('tiles')).toHaveAttribute(
+      'data-referrer-policy',
+      'strict-origin-when-cross-origin',
+    );
+  });
+
   it('draws the 50 m area of each hub that is on the map', async () => {
     render(<MapPage franchiseId={1} />);
 
