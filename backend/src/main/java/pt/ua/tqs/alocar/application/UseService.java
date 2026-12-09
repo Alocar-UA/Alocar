@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.LateReturnPolicy;
-import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
+import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
@@ -206,7 +206,9 @@ public class UseService {
         if (fine > 0) {
             chargeFine(use, fine, now);
         }
-        charge(use, PaymentKind.LOSS, lateReturns.lossFineCents(), "Coima por perda da trotinete ", now);
+        if (lateReturns.lossFineCents() > 0) {
+            charge(use, PaymentKind.LOSS, lateReturns.lossFineCents(), "Coima por perda da trotinete ", now);
+        }
         LOG.atInfo()
                 .addKeyValue("useId", use.getId())
                 .addKeyValue("residentId", use.getResident().getId())

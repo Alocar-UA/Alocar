@@ -194,6 +194,13 @@ public class AccessScope {
                 .map(a -> a.getScooter().getHub()).map(this::franchiseIdOf));
     }
 
+    /** US12: the franchisee of the use's hub declares its scooter lost and may waive the loss fine. */
+    public boolean manageUse(Authentication auth, Long useId) {
+        Caller account = account(auth);
+        return account != null && franchiseeOwns(account, useId, id -> uses.findById(id)
+                .map(Use::getHub).map(this::franchiseIdOf));
+    }
+
     /** A RESIDENT token that names its resident; one without the residentId claim acts as nobody. */
     public boolean isResident(Authentication auth) {
         Caller account = account(auth);
