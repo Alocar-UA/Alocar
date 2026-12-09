@@ -36,6 +36,9 @@ export interface NewHub {
   name: string;
   block: string;
   capacity: number;
+  /** US12: both or none; with them the hub is on the map and raises theft alerts. */
+  latitude?: number;
+  longitude?: number;
 }
 
 export async function registerHub(api: Api, subfleetId: number, hub: NewHub) {

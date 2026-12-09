@@ -827,6 +827,73 @@
           "sort": "desc"
         }
       }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "SLO4: alertas detetados a tempo",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(alocar_alerts_detection_seconds_bucket{application=\"alocar\",le=\"10.0\"}[$__range])) / sum(increase(alocar_alerts_detection_seconds_count{application=\"alocar\"}[$__range]))",
+          "legendFormat": "alertas ≤ 10 s",
+          "refId": "A",
+          "editorMode": "code",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.95
+              }
+            ]
+          },
+          "noValue": "sem alertas"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "description": "SLO4 (alerta no ecrã do franqueado em 15 s ou menos): percentagem dos alertas abertos até 10 s depois da leitura no intervalo escolhido; o ecrã atualiza de 5 em 5 s, o que dá os 15 s. O SLO cumpre-se com 95 % ou mais. O alerta AlocarSLO4AlertDetection dispara quando o p95 passa os 10 s. Sem alertas no intervalo, o painel fica sem dados."
     }
   ],
   "templating": {

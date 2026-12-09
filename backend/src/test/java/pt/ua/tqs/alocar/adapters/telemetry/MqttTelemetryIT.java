@@ -14,26 +14,38 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import pt.ua.tqs.alocar.TestClockConfiguration;
+import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 
 /**
  * SCRUM-362 end to end inside the backend: messages of the telemetry contract published on a real
  * Mosquitto broker (the version the simulator is tested with) reach the database. Uses the seeded
- * scooters TR-001 and TR-002 (fleet "alocar", vehicle id = scooter code).
+ * scooters TR-001 and TR-002 (fleet "alocar", vehicle id = scooter code). SLO4 (US12) is measured here
+ * too, from the message on the broker to the alert in the franchisee's API.
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @Testcontainers
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 class MqttTelemetryIT {
+
+    /**
+     * SLO4: an alert is on the franchisee's screen within 15 s of the reading. The screen asks for the
+     * alerts every 5 s, so the backend has 10 s from the message on the broker to the alert in the API.
+     */
+    private static final Duration SLO4_BACKEND_BUDGET = Duration.ofSeconds(10);
 
     @Container
     static final GenericContainer<?> MOSQUITTO = new GenericContainer<>("eclipse-mosquitto:2.0.22")
@@ -52,6 +64,12 @@ class MqttTelemetryIT {
 
     @Autowired
     private MqttTelemetryListener listener;
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private TestTokens tokens;
 
     private MqttClient publisher;
     private long tr001;
@@ -73,6 +91,8 @@ class MqttTelemetryIT {
         publisher.close();
         jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM scooter_positions WHERE scooter_id IN (?, ?)", tr001, tr002);
+        // US12: TR-001 is read away from Hub Bloco A, so a possible theft alert opens.
+        jdbc.update("DELETE FROM scooter_alerts WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE id IN (?, ?)", tr001, tr002);
     }
@@ -112,6 +132,31 @@ class MqttTelemetryIT {
                 .isEqualTo("Avaria detetada pela trotinete: BRAKE_WEAR (WARNING): Rear brake pad below threshold"));
         assertThat(jdbc.queryForObject("SELECT status FROM scooters WHERE id = ?", String.class, tr002))
                 .isEqualTo("MAINTENANCE");
+    }
+
+    @Test
+    @Requirement("SCRUM-100")
+    void slo4APossibleTheftIsInTheFranchiseesAlertsWithin10SecondsOfTheMessage() throws MqttException {
+        long franchise = jdbc.queryForObject(
+                "SELECT franchise_id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'", Long.class);
+        long published = System.nanoTime();
+
+        publish("fleet/alocar/vehicles/TR-001/telemetry", """
+                {"schemaVersion": "1.0.0", "messageId": "5c2e9a71-8f4b-4d36-b0e2-9a7c1d3f5e04",
+                 "type": "telemetry", "timestamp": "2026-11-23T08:36:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
+                 "data": {"batteryPercent": 78, "lockState": "unlocked", "position": {"lat": 40.6405, "lon": -8.6538},
+                          "hubId": null, "faultCode": null, "speedKmh": 14.0}}""");
+
+        await().atMost(SLO4_BACKEND_BUDGET)
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> assertThat(mvc.get()
+                                .uri("/api/v1/franchises/{id}/alerts", franchise)
+                                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee()))
+                        .bodyJson()
+                        .extractingPath("$[?(@.scooterCode == 'TR-001')].kind")
+                        .asArray()
+                        .containsExactly("THEFT"));
+        assertThat(Duration.ofNanos(System.nanoTime() - published)).isLessThanOrEqualTo(SLO4_BACKEND_BUDGET);
     }
 
     @Test
