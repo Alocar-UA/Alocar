@@ -214,7 +214,7 @@ describe('App', () => {
   });
 
   it('shows the manager the live map of the own residence (US12, BR12)', async () => {
-    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, 10);
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, null, 10);
     renderAt('/');
 
     await userEvent.click(screen.getByRole('link', { name: 'Mapa' }));
