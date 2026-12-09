@@ -245,6 +245,21 @@ class FleetControllerIT {
     }
 
     @Test
+    @Requirement("SCRUM-100")
+    void aRetiredScooterNoLongerTakesAPlaceAtItsHub() {
+        long hub = hubId(registerHub(jardim, PREFIX + " Roubada", 1));
+        long stolen = scooterId(addScooter(hub));
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long scooter = scooterId(addScooter(from));
+        // US12: the scooter was declared lost (stolen or never returned) and left the fleet.
+        jdbc.update("UPDATE scooters SET status = 'RETIRED' WHERE id = ?", stolen);
+
+        assertThat(transfer(scooter, hub)).hasStatus(201);
+        jdbc.update("UPDATE scooters SET status = 'RETIRED' WHERE id = ?", scooter);
+        assertThat(addScooter(hub)).hasStatus(201);
+    }
+
+    @Test
     @Requirement("SCRUM-99")
     void br1ScooterMovesToAnotherSubfleetOfTheCityAndTheTransferIsKept() {
         long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
