@@ -160,9 +160,11 @@ export interface Payment {
   id: number;
   useId: number;
   scooterCode: string;
-  kind: 'USE' | 'FINE';
+  /** USE: the chosen duration (BR4); FINE: late return (BR8); LOSS: scooter declared lost (US12). */
+  kind: 'USE' | 'FINE' | 'LOSS';
   amountCents: number;
-  status: 'PAID' | 'DECLINED';
+  /** REFUNDED / WAIVED: a loss fine given back or cancelled because the scooter came back (US12). */
+  status: 'PAID' | 'DECLINED' | 'REFUNDED' | 'WAIVED';
   createdAt: string;
 }
 

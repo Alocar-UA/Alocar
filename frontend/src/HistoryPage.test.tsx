@@ -175,6 +175,30 @@ describe('HistoryPage', () => {
     ]);
   });
 
+  it('names the loss fine of a lost scooter and its refund or waiver (US12)', async () => {
+    const loss = (id: number, status: Payment['status']): Payment => ({
+      id,
+      useId: 15,
+      scooterCode: 'TR-005',
+      kind: 'LOSS',
+      amountCents: 30000,
+      status,
+      createdAt: '2026-12-09T10:00:00Z',
+    });
+    useServer({
+      'GET /api/v1/residents/3/payments': () =>
+        reply(200, [loss(31, 'REFUNDED'), loss(32, 'WAIVED'), loss(33, 'PAID')]),
+    });
+    render(<HistoryPage residentId={3} />);
+
+    const table = await screen.findByRole('table', { name: 'Pagamentos' });
+    expect(rowsOf(table)).toEqual([
+      ['09/12/2026 10:00', 'Coima por perda', 'TR-005', '300,00 €', 'Reembolsado'],
+      ['09/12/2026 10:00', 'Coima por perda', 'TR-005', '300,00 €', 'Perdoado'],
+      ['09/12/2026 10:00', 'Coima por perda', 'TR-005', '300,00 €', 'Pago'],
+    ]);
+  });
+
   it('marks the column headers for screen readers', async () => {
     render(<HistoryPage residentId={3} />);
 

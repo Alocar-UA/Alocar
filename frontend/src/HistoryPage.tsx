@@ -7,9 +7,18 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'loaded'; uses: Use[]; payments: Payment[] };
 
-const KIND: Record<Payment['kind'], string> = { USE: 'Utilização', FINE: 'Coima' };
+const KIND: Record<Payment['kind'], string> = {
+  USE: 'Utilização',
+  FINE: 'Coima',
+  LOSS: 'Coima por perda',
+};
 
-const PAYMENT_STATUS: Record<Payment['status'], string> = { PAID: 'Pago', DECLINED: 'Recusado' };
+const PAYMENT_STATUS: Record<Payment['status'], string> = {
+  PAID: 'Pago',
+  DECLINED: 'Recusado',
+  REFUNDED: 'Reembolsado',
+  WAIVED: 'Perdoado',
+};
 
 /** The state of a use: in progress, or returned with the delay and the fine, if any (BR8). */
 function describeUse(use: Use): string {
