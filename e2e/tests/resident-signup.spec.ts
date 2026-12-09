@@ -43,6 +43,7 @@ test(
       'Hubs',
       'Levantar',
       'Utilização em curso',
+      'Histórico',
     ]);
     await expect(page.getByText(`${email} · ${name}`)).toBeVisible();
   },

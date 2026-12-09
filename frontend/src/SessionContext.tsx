@@ -67,6 +67,7 @@ export const ROUTE_ROLES: Record<string, Role[]> = {
   '/': ['RESIDENT', 'MANAGER', 'FRANCHISEE'],
   '/levantar': ['RESIDENT'],
   '/utilizacao': ['RESIDENT'],
+  '/historico': ['RESIDENT'],
   '/gestor/horario': ['MANAGER', 'FRANCHISEE'],
   '/gestor/manutencao': ['MANAGER'],
   '/gestor/mapa': ['MANAGER'],

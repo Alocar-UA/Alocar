@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { ActivatePage } from './ActivatePage';
 import { CurrentUsePage } from './CurrentUsePage';
 import { FleetPage } from './FleetPage';
+import { HistoryPage } from './HistoryPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
@@ -20,6 +21,7 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/', label: 'Hubs' },
     { to: '/levantar', label: 'Levantar' },
     { to: '/utilizacao', label: 'Utilização em curso' },
+    { to: '/historico', label: 'Histórico' },
   ],
   MANAGER: [
     { to: '/', label: 'Hubs' },
@@ -57,6 +59,15 @@ function ResidentCurrentUse() {
     return <p role="alert">Sem permissão</p>;
   }
   return <CurrentUsePage residentId={residentId} />;
+}
+
+function ResidentHistory() {
+  const { session } = useSession();
+  const residentId = session?.me.residentId ?? null;
+  if (residentId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <HistoryPage residentId={residentId} />;
 }
 
 /** US13: the franchisee works on the own franchise's tickets, the manager reads the own residence's (BR12). */
@@ -176,6 +187,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/utilizacao']}>
                 <h2>Utilização em curso</h2>
                 <ResidentCurrentUse />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/historico"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/historico']}>
+                <h2>Histórico</h2>
+                <ResidentHistory />
               </RequireRole>
             }
           />
