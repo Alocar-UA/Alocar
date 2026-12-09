@@ -129,7 +129,7 @@ class ResidentServiceTest {
 
     /** BR12: the resident's login account is created with the password hash, never the password. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void signUpCreatesTheResidentsAccountWithTheHashedPassword() {
         when(residentRepository.saveAndFlush(any(Resident.class))).thenAnswer(call -> {
             Resident saved = call.getArgument(0);
@@ -149,7 +149,7 @@ class ResidentServiceTest {
     }
 
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void passwordRefusedByThePolicyCreatesNothing() {
         assertThatThrownBy(() -> service.signUp(riaNova.getJoinToken(), "Marta Lopes", "marta@exemplo.pt", "curta"))
                 .isInstanceOf(InvalidPasswordException.class)
@@ -165,7 +165,7 @@ class ResidentServiceTest {
 
     /** BR12: the email of another account (e.g. a manager) cannot be used by a new resident. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void emailOfAnotherAccountIsTaken() {
         when(accountRepository.existsByEmail("marta@exemplo.pt")).thenReturn(true);
 
@@ -178,7 +178,7 @@ class ResidentServiceTest {
 
     /** BR12: another account took the email between the check and the insert; the database decides. */
     @Test
-    @Requirement({"SCRUM-89", "SCRUM-361"})
+    @Requirement("SCRUM-89")
     void concurrentAccountWithTheSameEmailIsTaken() {
         when(accountRepository.saveAndFlush(any(Account.class)))
                 .thenThrow(new DataIntegrityViolationException("accounts_email_key"));

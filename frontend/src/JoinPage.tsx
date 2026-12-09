@@ -1,46 +1,52 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { signUpResident } from './api';
+import { Link, useSearchParams } from 'react-router-dom';
+import { signUp } from './api';
 import { passwordProblem } from './password';
-import { useSession } from './SessionContext';
 
 const STORAGE_KEY = 'alocar.join';
 
-/** US01: a resident opens the join link the manager shared (US08) and creates their account. */
+/** US01: a resident creates an account through the residence's join link. Public page. */
 export function JoinPage() {
   const [searchParams] = useSearchParams();
-  const { signOut } = useSession();
-  const [urlToken] = useState(() => searchParams.get('token'));
   const [token] = useState(() => {
     // Keep the token for this tab, so a reload of the cleaned address can still create the account.
+    const urlToken = searchParams.get('token');
     if (urlToken) {
       sessionStorage.setItem(STORAGE_KEY, urlToken);
       return urlToken;
     }
     return sessionStorage.getItem(STORAGE_KEY);
   });
-  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [subfleetName, setSubfleetName] = useState<string | null>(null);
 
   useEffect(() => {
-    // Keep the residence's token out of the address bar, history and later Referer/log entries.
+    // Keep the join token out of the address bar, history and later Referer/log entries.
     window.history.replaceState(null, '', '/aderir');
-    // Whoever opens a join link is creating a new account, not the person signed in on this tab.
-    if (urlToken) {
-      signOut();
-    }
-  }, [urlToken, signOut]);
+  }, []);
 
   if (!token) {
     return (
       <>
         <h2>Criar conta</h2>
-        <p role="alert">O link de adesão é inválido</p>
+        <p role="alert">Link de adesão inválido</p>
+      </>
+    );
+  }
+
+  if (subfleetName !== null) {
+    return (
+      <>
+        <h2>Criar conta</h2>
+        <p role="status">Conta criada na residência {subfleetName}.</p>
+        <p>
+          <Link to="/entrar">Entrar</Link>
+        </p>
       </>
     );
   }
@@ -59,9 +65,9 @@ export function JoinPage() {
     setBusy(true);
     setError(null);
     try {
-      const resident = await signUpResident(joinToken, name, email, password);
+      const resident = await signUp(joinToken, name, email, password);
       sessionStorage.removeItem(STORAGE_KEY);
-      navigate('/entrar', { state: { joined: resident.subfleetName } });
+      setSubfleetName(resident.subfleetName);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível criar a conta');
       setBusy(false);

@@ -9,10 +9,13 @@ import pt.ua.tqs.alocar.application.Caller;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
+import pt.ua.tqs.alocar.domain.MaintenanceTicket;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Role;
 import pt.ua.tqs.alocar.domain.Scooter;
+import pt.ua.tqs.alocar.domain.ScooterAlertRepository;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
@@ -44,6 +47,8 @@ public class AccessScope {
     private final UseRepository uses;
     private final ResidentRepository residents;
     private final FranchiseRepository franchises;
+    private final MaintenanceTicketRepository tickets;
+    private final ScooterAlertRepository alerts;
 
     public AccessScope(
             HubRepository hubs,
@@ -51,13 +56,17 @@ public class AccessScope {
             ScooterRepository scooters,
             UseRepository uses,
             ResidentRepository residents,
-            FranchiseRepository franchises) {
+            FranchiseRepository franchises,
+            MaintenanceTicketRepository tickets,
+            ScooterAlertRepository alerts) {
         this.hubs = hubs;
         this.subfleets = subfleets;
         this.scooters = scooters;
         this.uses = uses;
         this.residents = residents;
         this.franchises = franchises;
+        this.tickets = tickets;
+        this.alerts = alerts;
     }
 
     public boolean isFranchisor(Authentication auth) {
@@ -142,6 +151,54 @@ public class AccessScope {
 
     public boolean transfer(Authentication auth, Long scooterId, Long targetHubId) {
         return scooter(auth, scooterId) && manageHub(auth, targetHubId);
+    }
+
+    /** US13: the franchisee of the franchise of the ticket's scooter closes it. */
+    public boolean ticket(Authentication auth, Long ticketId) {
+        Caller account = account(auth);
+        return account != null && franchiseeOwns(account, ticketId, id -> tickets.findById(id)
+                .map(t -> t.getScooter().getHub()).map(this::franchiseIdOf));
+    }
+
+    /**
+     * US13: the ticket is read by whoever closes it, by the franchisor and by the manager of the
+     * residence of its scooter. The resident who reported the fault does not read it.
+     */
+    public boolean readTicket(Authentication auth, Long ticketId) {
+        Caller account = account(auth);
+        if (account == null) {
+            return false;
+        }
+        return switch (account.role()) {
+            case FRANCHISOR -> true;
+            case FRANCHISEE -> ticket(auth, ticketId);
+            case MANAGER -> {
+                if (account.subfleetId() == null || ticketId == null) {
+                    yield false;
+                }
+                Optional<MaintenanceTicket> ticket = tickets.findById(ticketId);
+                yield ticket.isEmpty()
+                        || account.subfleetId().equals(subfleetIdOf(ticket.get().getScooter().getHub()));
+            }
+            case RESIDENT -> false;
+        };
+    }
+
+    /**
+     * US12: the franchisee of the franchise of the alert's scooter acts on the alert and sees the route
+     * of a possible theft. The manager and the franchisor only read the alerts (lists).
+     */
+    public boolean alert(Authentication auth, Long alertId) {
+        Caller account = account(auth);
+        return account != null && franchiseeOwns(account, alertId, id -> alerts.findWithScooterById(id)
+                .map(a -> a.getScooter().getHub()).map(this::franchiseIdOf));
+    }
+
+    /** US12: the franchisee of the use's hub declares its scooter lost and may waive the loss fine. */
+    public boolean manageUse(Authentication auth, Long useId) {
+        Caller account = account(auth);
+        return account != null && franchiseeOwns(account, useId, id -> uses.findById(id)
+                .map(Use::getHub).map(this::franchiseIdOf));
     }
 
     /** A RESIDENT token that names its resident; one without the residentId claim acts as nobody. */

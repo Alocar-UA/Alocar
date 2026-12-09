@@ -55,7 +55,8 @@ public class FleetController {
     @PreAuthorize("@scope.manageSubfleet(authentication, #subfleetId)")
     public ResponseEntity<FleetHubResponse> registerHub(
             @PathVariable Long subfleetId, @Valid @RequestBody RegisterHubRequest request) {
-        Hub hub = fleetService.registerHub(subfleetId, request.name(), request.block(), request.capacity());
+        Hub hub = fleetService.registerHub(
+                subfleetId, request.name(), request.block(), request.capacity(), request.location());
         return ResponseEntity.status(HttpStatus.CREATED).body(FleetHubResponse.from(hub, List.of()));
     }
 

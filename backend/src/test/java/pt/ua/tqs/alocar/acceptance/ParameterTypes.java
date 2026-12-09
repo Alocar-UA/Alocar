@@ -2,7 +2,9 @@ package pt.ua.tqs.alocar.acceptance;
 
 import io.cucumber.java.ParameterType;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.Set;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
@@ -13,6 +15,12 @@ public class ParameterTypes {
     @ParameterType("\\d{2}:\\d{2}")
     public LocalTime hora(String value) {
         return LocalTime.parse(value);
+    }
+
+    /** A date such as 23/11/2026. */
+    @ParameterType("\\d{2}/\\d{2}/\\d{4}")
+    public LocalDate data(String value) {
+        return LocalDate.parse(value, DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
     /** An amount such as 12,00 €, in cents. */
@@ -52,11 +60,13 @@ public class ParameterTypes {
         };
     }
 
-    @ParameterType("disponível|em uso|em manutenção")
+    @ParameterType("disponível|em uso|em manutenção|em possível roubo|retirada")
     public ScooterStatus estado(String value) {
         return switch (value) {
             case "disponível" -> ScooterStatus.AVAILABLE;
             case "em uso" -> ScooterStatus.IN_USE;
+            case "em possível roubo" -> ScooterStatus.POSSIBLE_THEFT;
+            case "retirada" -> ScooterStatus.RETIRED;
             default -> ScooterStatus.MAINTENANCE;
         };
     }

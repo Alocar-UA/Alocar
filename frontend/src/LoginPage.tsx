@@ -5,8 +5,6 @@ import { useSession } from './SessionContext';
 
 interface LoginState {
   activated?: boolean;
-  /** The residence a resident just joined through its join link (US01). */
-  joined?: string;
 }
 
 export function LoginPage() {
@@ -36,7 +34,6 @@ export function LoginPage() {
     <>
       <h2>Entrar</h2>
       {state.activated && <p>Conta ativada. Já pode entrar.</p>}
-      {state.joined && <p>Conta criada na {state.joined}. Já pode entrar.</p>}
       <form onSubmit={submit}>
         <label>
           Email

@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.config;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.Tariff;
 
 /**
@@ -14,7 +15,16 @@ public record PricingProperties(
         long finePerLateMinuteCents,
         Duration fineThreshold,
         int minDurationMinutes,
-        int maxDurationMinutes) {
+        int maxDurationMinutes,
+        long maxLateFineCents,
+        Duration lostAfter,
+        long lossFineCents,
+        Duration lossWaiverWindow) {
+
+    /** US12: the late fine cap, when a scooter may be declared lost and the loss fine's waiver. */
+    public LateReturnPolicy toLateReturnPolicy() {
+        return new LateReturnPolicy(maxLateFineCents, lostAfter, lossFineCents, lossWaiverWindow);
+    }
 
     public Tariff toTariff() {
         return new Tariff(

@@ -1,29 +1,48 @@
 import { startTransition } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { ActivatePage } from './ActivatePage';
+import { CurrentUsePage } from './CurrentUsePage';
 import { FleetPage } from './FleetPage';
+import { HistoryPage } from './HistoryPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
+import { IndicatorsPage } from './IndicatorsPage';
 import { JoinLinkPage } from './JoinLinkPage';
-import { JoinPage } from './JoinPage';
+import { MaintenancePage } from './MaintenancePage';
+import { MapPage } from './MapPage';
 import { EnterRoute } from './EnterRoute';
+import { JoinPage } from './JoinPage';
+import { PickUpPage } from './PickUpPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
 const MENU: Record<Role, { to: string; label: string }[]> = {
-  RESIDENT: [{ to: '/', label: 'Hubs' }],
+  RESIDENT: [
+    { to: '/', label: 'Hubs' },
+    { to: '/levantar', label: 'Levantar' },
+    { to: '/utilizacao', label: 'Utilização em curso' },
+    { to: '/historico', label: 'Histórico' },
+  ],
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
+    { to: '/gestor/mapa', label: 'Mapa' },
+    { to: '/gestor/manutencao', label: 'Manutenção' },
     { to: '/gestor/link', label: 'Link de adesão' },
   ],
   FRANCHISEE: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/mapa', label: 'Mapa' },
+    { to: '/franqueado/indicadores', label: 'Indicadores' },
+    { to: '/franqueado/manutencao', label: 'Manutenção' },
   ],
-  FRANCHISOR: [{ to: '/franqueador/franquias', label: 'Franquias' }],
+  FRANCHISOR: [
+    { to: '/franqueador/franquias', label: 'Franquias' },
+    { to: '/franqueado/indicadores', label: 'Indicadores' },
+  ],
 };
 
 function FranchiseFleet() {
@@ -43,6 +62,64 @@ function ManagerJoinLink() {
     return <p role="alert">Sem permissão</p>;
   }
   return <JoinLinkPage subfleetId={subfleetId} />;
+}
+
+function ResidentCurrentUse() {
+  const { session } = useSession();
+  const residentId = session?.me.residentId ?? null;
+  if (residentId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <CurrentUsePage residentId={residentId} />;
+}
+
+function ResidentHistory() {
+  const { session } = useSession();
+  const residentId = session?.me.residentId ?? null;
+  if (residentId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <HistoryPage residentId={residentId} />;
+}
+
+/** US13: the franchisee works on the own franchise's tickets, the manager reads the own residence's (BR12). */
+function Maintenance() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (session?.me.role === 'FRANCHISEE' && franchiseId !== null) {
+    return <MaintenancePage franchiseId={franchiseId} />;
+  }
+  if (session?.me.role === 'MANAGER' && subfleetId !== null) {
+    return <MaintenancePage subfleetId={subfleetId} />;
+  }
+  return <p role="alert">Sem permissão</p>;
+}
+
+/** US12: the franchisee sees the franchise, the manager the own residence (BR12). */
+function LiveMap() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (session?.me.role === 'FRANCHISEE' && franchiseId !== null) {
+    return <MapPage franchiseId={franchiseId} />;
+  }
+  if (session?.me.role === 'MANAGER' && subfleetId !== null) {
+    return <MapPage subfleetId={subfleetId} />;
+  }
+  return <p role="alert">Sem permissão</p>;
+}
+
+function FranchiseIndicators() {
+  const { session } = useSession();
+  if (session?.me.role === 'FRANCHISOR') {
+    return <IndicatorsPage />;
+  }
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <IndicatorsPage franchiseId={franchiseId} />;
 }
 
 function Header() {
@@ -108,6 +185,33 @@ export default function App() {
             }
           />
           <Route
+            path="/levantar"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/levantar']}>
+                <h2>Levantar trotinete</h2>
+                <PickUpPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/utilizacao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/utilizacao']}>
+                <h2>Utilização em curso</h2>
+                <ResidentCurrentUse />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/historico"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/historico']}>
+                <h2>Histórico</h2>
+                <ResidentHistory />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/gestor/horario"
             element={
               <RequireRole roles={ROUTE_ROLES['/gestor/horario']}>
@@ -131,6 +235,51 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/franqueado/frota']}>
                 <h2>Frota da franquia</h2>
                 <FranchiseFleet />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/mapa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/mapa']}>
+                <h2>Mapa da frota</h2>
+                <LiveMap />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/mapa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/mapa']}>
+                <h2>Mapa da residência</h2>
+                <LiveMap />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/indicadores"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/indicadores']}>
+                <h2>Indicadores da franquia</h2>
+                <FranchiseIndicators />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/manutencao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/manutencao']}>
+                <h2>Tickets de manutenção</h2>
+                <Maintenance />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/manutencao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/manutencao']}>
+                <h2>Tickets de manutenção</h2>
+                <Maintenance />
               </RequireRole>
             }
           />

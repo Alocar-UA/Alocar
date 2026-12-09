@@ -3,7 +3,6 @@ package pt.ua.tqs.alocar.adapters.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -60,7 +59,6 @@ class AccountRepositoryIT {
     /** Rolled back: the seeded demo manager is changed only inside this test's transaction. */
     @Test
     @Transactional
-    @Requirement("SCRUM-361")
     void theDemoPasswordSkipsADemoAccountWithAPendingActivation() {
         jdbc.update("UPDATE accounts SET password_hash = NULL, activation_token_hash = ?, activation_expires_at = ?"
                         + " WHERE email = 'gestor.acacias@alocar.demo'",

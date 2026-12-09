@@ -14,6 +14,9 @@ export interface Hub {
   /** Days the hub opens, Monday first. */
   openDays: DayOfWeek[];
   availableScooters: number;
+  /** US12: where the hub is; both null when it is not on the map. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** US09: the days the hub opens and one window of hours ("HH:mm"), or no hours for all day. */
@@ -31,7 +34,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 interface RequestOptions {
-  /** Login, /me during login and activation: no stored Bearer token, and every error carries the server's detail. */
+  /** Login, /me during login, activation and sign-up: no stored Bearer token, and every error carries the server's detail. */
   anonymous?: boolean;
 }
 
@@ -91,13 +94,92 @@ export function updateOpeningHours(hubId: number, hours: OpeningHours): Promise<
   });
 }
 
-export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE';
+/** US12: POSSIBLE_THEFT (seen away from its hub) and RETIRED (lost) cannot be picked up. */
+export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'POSSIBLE_THEFT' | 'RETIRED';
 
 export interface Scooter {
   id: number;
   code: string;
   hubId: number;
   status: ScooterStatus;
+}
+
+/** US03: the scooters at a hub (the resident picks one of the AVAILABLE ones). */
+export function fetchHubScooters(hubId: number): Promise<Scooter[]> {
+  return request<Scooter[]>(`/api/v1/hubs/${hubId}/scooters`);
+}
+
+/** US03: the tariff of the uses that start now at the hub, in euro cents (BR4, BR8). */
+export interface HubTariff {
+  hubId: number;
+  ratePerMinuteCents: number;
+  finePerLateMinuteCents: number;
+  fineThresholdMinutes: number;
+  minDurationMinutes: number;
+  maxDurationMinutes: number;
+}
+
+export function fetchHubTariff(hubId: number): Promise<HubTariff> {
+  return request<HubTariff>(`/api/v1/hubs/${hubId}/tariff`);
+}
+
+/** A use of a scooter (UC2–UC4), as the server returns it; instants in ISO 8601. */
+export interface Use {
+  id: number;
+  residentId: number;
+  scooterId: number;
+  scooterCode: string;
+  hubId: number;
+  startedAt: string;
+  durationMinutes: number;
+  expectedEndAt: string;
+  amountPaidCents: number;
+  endedAt: string | null;
+  lateMinutes: number | null;
+  fineCents: number | null;
+  active: boolean;
+  hubClosesBeforeExpectedEnd: boolean;
+}
+
+/** US03: picks up the scooter and pays the chosen duration up front; the resident comes from the token. */
+export function startUse(scooterId: number, durationMinutes: number): Promise<Use> {
+  return request<Use>('/api/v1/uses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scooterId, durationMinutes }),
+  });
+}
+
+/** US04, US06: the resident's current and previous uses, most recent first. */
+export function fetchUses(residentId: number): Promise<Use[]> {
+  return request<Use[]>(`/api/v1/residents/${residentId}/uses`);
+}
+
+/** US06: a payment of a use or of its fine (BR8), as the server returns it; amounts in euro cents. */
+export interface Payment {
+  id: number;
+  useId: number;
+  scooterCode: string;
+  /** USE: the chosen duration (BR4); FINE: late return (BR8); LOSS: scooter declared lost (US12). */
+  kind: 'USE' | 'FINE' | 'LOSS';
+  amountCents: number;
+  /** REFUNDED / WAIVED: a loss fine given back or cancelled because the scooter came back (US12). */
+  status: 'PAID' | 'DECLINED' | 'REFUNDED' | 'WAIVED';
+  createdAt: string;
+}
+
+/** US06: the resident's payments, most recent first. */
+export function fetchPayments(residentId: number): Promise<Payment[]> {
+  return request<Payment[]>(`/api/v1/residents/${residentId}/payments`);
+}
+
+/** US04: returns the scooter at a hub; it must be the pick-up hub (BR7). The answer has the delay and fine (BR8). */
+export function returnScooter(useId: number, hubId: number): Promise<Use> {
+  return request<Use>(`/api/v1/uses/${useId}/return`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hubId }),
+  });
 }
 
 export interface Franchise {
@@ -123,6 +205,9 @@ export interface FleetHub {
   closingTime: string | null;
   openDays: DayOfWeek[];
   scooters: Scooter[];
+  /** US12: where the hub is; both null when it is not on the map (no theft alerts for its scooters). */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface ScooterTransfer {
@@ -140,6 +225,9 @@ export interface NewHub {
   name: string;
   block: string;
   capacity: number;
+  /** US12: both or none; left out, the hub is not on the map. */
+  latitude?: number;
+  longitude?: number;
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -244,6 +332,33 @@ export function activateAccount(token: string, password: string): Promise<void> 
   );
 }
 
+/** US01: the account a resident created through the residence's join link. */
+export interface Resident {
+  id: number;
+  name: string;
+  email: string;
+  subfleetId: number;
+  subfleetName: string;
+}
+
+/** US01: public sign-up through the join link; the new account joins that subfleet (BR2). */
+export function signUp(
+  joinToken: string,
+  name: string,
+  email: string,
+  password: string,
+): Promise<Resident> {
+  return request<Resident>(
+    '/api/v1/residents',
+    {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ joinToken, name, email, password }),
+    },
+    { anonymous: true },
+  );
+}
+
 export function registerFranchise(city: string, holderEmail: string): Promise<RegisteredFranchise> {
   return request<RegisteredFranchise>('/api/v1/franchises', {
     method: 'POST',
@@ -259,30 +374,186 @@ export function inviteManager(subfleetId: number, email: string): Promise<Invita
     body: JSON.stringify({ email }),
   });
 }
-
-/** US01: the resident created through the join link, with the residence they joined. */
-export interface JoinedResident {
-  id: number;
-  name: string;
-  email: string;
+/** US15: one subfleet in the period; `scooters` is the count now and amounts are in cents. */
+export interface SubfleetIndicators {
   subfleetId: number;
   subfleetName: string;
+  scooters: number;
+  uses: number;
+  usedMinutes: number;
+  revenueCents: number;
+  finesPaidCents: number;
+  finesOwedCents: number;
+  refusedForLackOfScooters: number;
 }
 
-/** US01: public sign-up with the token of the residence's join link (US08 shares it). */
-export function signUpResident(
-  joinToken: string,
-  name: string,
-  email: string,
-  password: string,
-): Promise<JoinedResident> {
-  return request<JoinedResident>(
-    '/api/v1/residents',
-    {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ joinToken, name, email, password }),
-    },
-    { anonymous: true },
+/** US15: the indicators of each subfleet of a franchise for the days `from` to `to` ("yyyy-MM-dd"). */
+export interface FranchiseIndicators {
+  franchiseId: number;
+  from: string;
+  to: string;
+  subfleets: SubfleetIndicators[];
+}
+
+/** A day left empty is chosen by the server: by default the month so far. */
+export function fetchIndicators(
+  franchiseId: number,
+  period: { from?: string; to?: string } = {},
+): Promise<FranchiseIndicators> {
+  const params = new URLSearchParams();
+  if (period.from) {
+    params.set('from', period.from);
+  }
+  if (period.to) {
+    params.set('to', period.to);
+  }
+  const query = params.toString();
+  return request<FranchiseIndicators>(
+    `/api/v1/franchises/${franchiseId}/indicators${query === '' ? '' : `?${query}`}`,
   );
+}
+
+/** US13: a maintenance ticket opened by a fault report; closedAt is null while it is open. */
+export interface MaintenanceTicket {
+  id: number;
+  scooterId: number;
+  scooterCode: string;
+  hubId: number;
+  hubName: string;
+  description: string;
+  openedAt: string;
+  deadline: string;
+  closedAt: string | null;
+}
+
+/** The open tickets of the franchise, the nearest deadline first. */
+export function fetchMaintenanceTickets(franchiseId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/franchises/${franchiseId}/maintenance-tickets`);
+}
+
+/** BR12: the open tickets of one residence, for its manager (read only). */
+export function fetchSubfleetMaintenanceTickets(subfleetId: number): Promise<MaintenanceTicket[]> {
+  return request<MaintenanceTicket[]>(`/api/v1/subfleets/${subfleetId}/maintenance-tickets`);
+}
+
+/** The technician repaired the scooter: the ticket closes and the scooter is available again. */
+export function closeMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
+  return request<MaintenanceTicket>(`/api/v1/maintenance-tickets/${ticketId}/close`, {
+    method: 'POST',
+  });
+}
+
+/** US12 (BR9): a scooter on the live map; the position fields are null while it never reported. */
+export interface ScooterPosition {
+  scooterId: number;
+  scooterCode: string;
+  status: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  latitude: number | null;
+  longitude: number | null;
+  speedKmh: number | null;
+  recordedAt: string | null;
+}
+
+/** US12: every scooter of the franchise at its last position (franchisee, franchisor). */
+export function fetchFranchisePositions(franchiseId: number): Promise<ScooterPosition[]> {
+  return request<ScooterPosition[]>(`/api/v1/franchises/${franchiseId}/scooter-positions`);
+}
+
+/** US12: every scooter of one residence at its last position (its manager, BR12). */
+export function fetchSubfleetPositions(subfleetId: number): Promise<ScooterPosition[]> {
+  return request<ScooterPosition[]>(`/api/v1/subfleets/${subfleetId}/scooter-positions`);
+}
+
+export type AlertKind = 'THEFT' | 'SPEEDING';
+export type AlertStatus = 'OPEN' | 'RECOVERED' | 'LOST' | 'DISMISSED' | 'TICKET_OPENED';
+
+/** US12 (BR10, revised): an alert raised by the telemetry, where the scooter was when it opened. */
+export interface ScooterAlert {
+  id: number;
+  kind: AlertKind;
+  status: AlertStatus;
+  scooterId: number;
+  scooterCode: string;
+  scooterStatus: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  openedAt: string;
+  latitude: number;
+  longitude: number;
+  speedKmh: number | null;
+  closedAt: string | null;
+  ticketId: number | null;
+}
+
+/** US12: the open alerts of the franchise, the most recent first (franchisee, franchisor). */
+export function fetchFranchiseAlerts(franchiseId: number): Promise<ScooterAlert[]> {
+  return request<ScooterAlert[]>(`/api/v1/franchises/${franchiseId}/alerts`);
+}
+
+/** US12: the open alerts of one residence (its manager reads them, BR12). */
+export function fetchSubfleetAlerts(subfleetId: number): Promise<ScooterAlert[]> {
+  return request<ScooterAlert[]>(`/api/v1/subfleets/${subfleetId}/alerts`);
+}
+
+/** What the franchisee does with an alert: recovered or lost (THEFT), dismissed (SPEEDING). */
+export type AlertAction = 'recovery' | 'loss' | 'dismissal';
+
+export function closeAlert(alertId: number, action: AlertAction): Promise<ScooterAlert> {
+  return request<ScooterAlert>(`/api/v1/alerts/${alertId}/${action}`, { method: 'POST' });
+}
+
+/** SPEEDING: the scooter goes to maintenance with a ticket (US13). */
+export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
+  return request<MaintenanceTicket>(`/api/v1/alerts/${alertId}/ticket`, { method: 'POST' });
+}
+
+/**
+ * US12 (decided with Pedro, «proposta»): a scooter a resident did not return. lostAt is null while it
+ * is only late; once declared lost, the loss fine may be waived until lossFineWaivableUntil.
+ */
+export interface OverdueUse {
+  useId: number;
+  residentName: string;
+  scooterId: number;
+  scooterCode: string;
+  scooterStatus: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  expectedEndAt: string;
+  lateMinutes: number;
+  lostAt: string | null;
+  lossFineWaivableUntil: string | null;
+}
+
+export function fetchFranchiseOverdueUses(franchiseId: number): Promise<OverdueUse[]> {
+  return request<OverdueUse[]>(`/api/v1/franchises/${franchiseId}/overdue-uses`);
+}
+
+export function fetchSubfleetOverdueUses(subfleetId: number): Promise<OverdueUse[]> {
+  return request<OverdueUse[]>(`/api/v1/subfleets/${subfleetId}/overdue-uses`);
+}
+
+/** The scooter is declared lost: the use ends, the late fine and the loss fine are charged. */
+export function declareUseLost(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/loss`, { method: 'POST' });
+}
+
+/** The lost scooter came back intact: the loss fine is refunded and the scooter is available. */
+export function waiveLossFine(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/loss-waiver`, { method: 'POST' });
+}
+
+/** US12: one reading on the route of a scooter that may have been stolen. */
+export interface RoutePoint {
+  latitude: number;
+  longitude: number;
+  speedKmh: number | null;
+  recordedAt: string;
+}
+
+/** US12: the route since a THEFT alert opened; only the franchisee may see it (RGPD). */
+export function fetchAlertRoute(alertId: number): Promise<RoutePoint[]> {
+  return request<RoutePoint[]>(`/api/v1/alerts/${alertId}/route`);
 }
