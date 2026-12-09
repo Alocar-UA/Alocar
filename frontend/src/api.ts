@@ -450,3 +450,16 @@ export function declareUseLost(useId: number): Promise<OverdueUse> {
 export function waiveLossFine(useId: number): Promise<OverdueUse> {
   return request<OverdueUse>(`/api/v1/uses/${useId}/loss-waiver`, { method: 'POST' });
 }
+
+/** US12: one reading on the route of a scooter that may have been stolen. */
+export interface RoutePoint {
+  latitude: number;
+  longitude: number;
+  speedKmh: number | null;
+  recordedAt: string;
+}
+
+/** US12: the route since a THEFT alert opened; only the franchisee may see it (RGPD). */
+export function fetchAlertRoute(alertId: number): Promise<RoutePoint[]> {
+  return request<RoutePoint[]>(`/api/v1/alerts/${alertId}/route`);
+}

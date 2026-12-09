@@ -1,9 +1,10 @@
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useState } from 'react';
-import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, Polyline, Popup, TileLayer } from 'react-leaflet';
 import {
   closeAlert,
   declareUseLost,
+  fetchAlertRoute,
   fetchFranchiseAlerts,
   fetchFranchiseHubs,
   fetchFranchiseOverdueUses,
@@ -16,6 +17,7 @@ import {
   waiveLossFine,
   type AlertAction,
   type OverdueUse,
+  type RoutePoint,
   type ScooterAlert,
   type ScooterPosition,
   type ScooterStatus,
@@ -129,6 +131,16 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  /** The THEFT alert whose route is drawn (franchisee only), and that route. */
+  const [followed, setFollowed] = useState<ScooterAlert | null>(null);
+  const [route, setRoute] = useState<RoutePoint[] | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  /** Shows the route of a THEFT alert, or hides it (null); a new route starts empty. */
+  function follow(alert: ScooterAlert | null) {
+    setFollowed(alert);
+    setRoute(null);
+    setRouteError(null);
+  }
   /** The alert or use being acted on, so its buttons wait for the answer. */
   const [acting, setActing] = useState<string | null>(null);
   const canAct = franchiseId !== undefined;
@@ -163,6 +175,30 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
     };
   }, [franchiseId, subfleetId]);
 
+  useEffect(() => {
+    // The route follows the scooter while it is shown, as the map does.
+    if (followed === null) {
+      return;
+    }
+    let ignore = false;
+    const loadRoute = () =>
+      fetchAlertRoute(followed.id)
+        .then((points) => {
+          if (ignore) return;
+          setRoute(points);
+          setRouteError(null);
+        })
+        .catch((error: Error) => {
+          if (!ignore) setRouteError(error.message);
+        });
+    loadRoute();
+    const timer = setInterval(loadRoute, REFRESH_MS);
+    return () => {
+      ignore = true;
+      clearInterval(timer);
+    };
+  }, [followed]);
+
   if (load.status === 'loading') {
     return <p>A carregar o mapa…</p>;
   }
@@ -176,6 +212,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
     try {
       await (action === 'ticket' ? openAlertTicket(alert.id) : closeAlert(alert.id, action));
       // The alert is closed; the scooter's new state comes with the next refresh.
+      if (followed?.id === alert.id) follow(null);
       setLoad((current) =>
         current.status === 'loaded'
           ? {
@@ -277,7 +314,24 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
             </Popup>
           </CircleMarker>
         ))}
+        {route && route.length > 0 && (
+          <Polyline
+            positions={route.map((point) => [point.latitude, point.longitude] as [number, number])}
+            pathOptions={{ color: 'red' }}
+          />
+        )}
       </MapContainer>
+      {followed && (
+        <p>
+          {route
+            ? `Percurso da ${followed.scooterCode} desde o alerta: ${route.length} leituras.`
+            : `A carregar o percurso da ${followed.scooterCode}…`}{' '}
+          <button type="button" onClick={() => follow(null)}>
+            Esconder percurso
+          </button>
+        </p>
+      )}
+      {routeError && <p role="alert">Não foi possível carregar o percurso: {routeError}</p>}
       <p>
         <small>
           Atualiza de 5 em 5 segundos. O círculo à volta de cada hub marca os {HUB_RADIUS_METERS} m:
@@ -323,6 +377,9 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
                           onClick={() => act(alert, 'loss')}
                         >
                           Perdida
+                        </button>{' '}
+                        <button type="button" onClick={() => follow(alert)}>
+                          Ver percurso
                         </button>
                       </>
                     ) : (
