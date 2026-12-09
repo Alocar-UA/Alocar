@@ -371,3 +371,46 @@ export function fetchFranchisePositions(franchiseId: number): Promise<ScooterPos
 export function fetchSubfleetPositions(subfleetId: number): Promise<ScooterPosition[]> {
   return request<ScooterPosition[]>(`/api/v1/subfleets/${subfleetId}/scooter-positions`);
 }
+
+export type AlertKind = 'THEFT' | 'SPEEDING';
+export type AlertStatus = 'OPEN' | 'RECOVERED' | 'LOST' | 'DISMISSED' | 'TICKET_OPENED';
+
+/** US12 (BR10, revised): an alert raised by the telemetry, where the scooter was when it opened. */
+export interface ScooterAlert {
+  id: number;
+  kind: AlertKind;
+  status: AlertStatus;
+  scooterId: number;
+  scooterCode: string;
+  scooterStatus: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  openedAt: string;
+  latitude: number;
+  longitude: number;
+  speedKmh: number | null;
+  closedAt: string | null;
+  ticketId: number | null;
+}
+
+/** US12: the open alerts of the franchise, the most recent first (franchisee, franchisor). */
+export function fetchFranchiseAlerts(franchiseId: number): Promise<ScooterAlert[]> {
+  return request<ScooterAlert[]>(`/api/v1/franchises/${franchiseId}/alerts`);
+}
+
+/** US12: the open alerts of one residence (its manager reads them, BR12). */
+export function fetchSubfleetAlerts(subfleetId: number): Promise<ScooterAlert[]> {
+  return request<ScooterAlert[]>(`/api/v1/subfleets/${subfleetId}/alerts`);
+}
+
+/** What the franchisee does with an alert: recovered or lost (THEFT), dismissed (SPEEDING). */
+export type AlertAction = 'recovery' | 'loss' | 'dismissal';
+
+export function closeAlert(alertId: number, action: AlertAction): Promise<ScooterAlert> {
+  return request<ScooterAlert>(`/api/v1/alerts/${alertId}/${action}`, { method: 'POST' });
+}
+
+/** SPEEDING: the scooter goes to maintenance with a ticket (US13). */
+export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
+  return request<MaintenanceTicket>(`/api/v1/alerts/${alertId}/ticket`, { method: 'POST' });
+}
