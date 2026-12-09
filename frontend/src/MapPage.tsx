@@ -214,6 +214,15 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
   }
 
   async function act(alert: ScooterAlert, action: AlertAction | 'ticket') {
+    // Giving a stolen scooter up retires it for good, so a click by mistake must not do it.
+    if (
+      action === 'loss' &&
+      !window.confirm(
+        `Dar a ${alert.scooterCode} como perdida? Sai da frota e não volta a ser usada.`,
+      )
+    ) {
+      return;
+    }
     setFeedback(null);
     setActing(`alert-${alert.id}`);
     try {
