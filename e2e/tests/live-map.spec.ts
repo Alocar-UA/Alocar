@@ -7,7 +7,7 @@ import { DEMO } from '../support/accounts';
 import { addScooter, apiAs, createSubfleet, myFranchiseId, registerHub } from '../support/api';
 import { demoPassword } from '../support/env';
 import { story } from '../support/story';
-import { north, telemetry, type Place } from '../support/telemetry';
+import { north, telemetry, untilTheBackendReadsTelemetry, type Place } from '../support/telemetry';
 import { unique } from '../support/unique';
 
 /** A hub of its own for each test, on the map, away from the seeded ones. */
@@ -17,11 +17,15 @@ const HUB: Place = { lat: 40.645, lon: -8.645 };
 async function scooterOnTheMap(request: APIRequestContext) {
   const id = unique();
   const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
-  const subfleet = await createSubfleet(
-    franchisee,
-    await myFranchiseId(franchisee),
-    `Residência Mapa ${id}`,
+  const franchiseId = await myFranchiseId(franchisee);
+  await untilTheBackendReadsTelemetry(
+    async () =>
+      (await franchisee.get(`/api/v1/franchises/${franchiseId}/scooter-positions`)) as {
+        scooterCode: string;
+        recordedAt: string | null;
+      }[],
   );
+  const subfleet = await createSubfleet(franchisee, franchiseId, `Residência Mapa ${id}`);
   const hub = await registerHub(franchisee, subfleet.id, {
     name: `Hub Mapa ${id}`,
     block: 'M',
