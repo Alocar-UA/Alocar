@@ -1,7 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPage } from './MapPage';
-import type { FleetHub, Hub, ScooterPosition } from './api';
+import type { FleetHub, Hub, ScooterAlert, ScooterPosition } from './api';
 
 vi.mock('react-leaflet', () => import('./testing/reactLeafletMock'));
 
@@ -42,9 +43,35 @@ function fleetHub(id: number, name: string, at: [number, number] | null): FleetH
   };
 }
 
+function alert(
+  id: number,
+  kind: ScooterAlert['kind'],
+  scooterCode: string,
+  speedKmh: number | null,
+): ScooterAlert {
+  return {
+    id,
+    kind,
+    status: 'OPEN',
+    scooterId: Number(scooterCode.slice(3)),
+    scooterCode,
+    scooterStatus: kind === 'THEFT' ? 'POSSIBLE_THEFT' : 'AVAILABLE',
+    hubId: 100,
+    hubName: 'Hub Bloco A',
+    openedAt: '2026-11-23T09:00:05Z',
+    latitude: 40.64,
+    longitude: -8.65,
+    speedKmh,
+    closedAt: null,
+    ticketId: null,
+  };
+}
+
 /**
  * Vale da Ria (franchise 1) and its residence Quinta das Acácias (subfleet 10): Hub Bloco A is on the
  * map, Hub Novo is not. TR-001 is at its hub, TR-004 is away (possible theft), TR-006 never reported.
+ * Open alerts: TR-004 may have been stolen (alert 40), TR-005 went at 41 km/h (alert 50). Tests can
+ * make the next action fail with `failNext`.
  */
 function fakeBackend() {
   const state = {
@@ -54,15 +81,39 @@ function fakeBackend() {
       position(6, 'TR-006', 'AVAILABLE', null),
     ],
     failPositions: false,
+    alerts: [alert(40, 'THEFT', 'TR-004', 15), alert(50, 'SPEEDING', 'TR-005', 41)],
+    failNext: null as { status: number; detail: string } | null,
   };
   const hubs = [fleetHub(100, 'Hub Bloco A', [40.631, -8.659]), fleetHub(101, 'Hub Novo', null)];
   const urls: string[] = [];
+  const posts: string[] = [];
 
   const json = (status: number, body: unknown) =>
     Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 
-  const fetchMock = vi.fn((url: string) => {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     urls.push(url);
+    if (init?.method === 'POST') {
+      posts.push(url);
+      if (state.failNext) {
+        const failure = state.failNext;
+        state.failNext = null;
+        return json(failure.status, { status: failure.status, detail: failure.detail });
+      }
+      const action = url.match(/^\/api\/v1\/alerts\/(\d+)\/(recovery|loss|dismissal|ticket)$/);
+      if (action) {
+        const closed = state.alerts.find((a) => a.id === Number(action[1]))!;
+        state.alerts = state.alerts.filter((a) => a !== closed);
+        if (action[2] === 'ticket') {
+          return json(201, { id: 900, scooterCode: closed.scooterCode });
+        }
+        const status = { recovery: 'RECOVERED', loss: 'LOST', dismissal: 'DISMISSED' }[action[2]];
+        return json(200, { ...closed, status });
+      }
+    }
+    if (url === '/api/v1/franchises/1/alerts' || url === '/api/v1/subfleets/10/alerts') {
+      return json(200, state.alerts);
+    }
     if (
       url === '/api/v1/franchises/1/scooter-positions' ||
       url === '/api/v1/subfleets/10/scooter-positions'
@@ -86,7 +137,7 @@ function fakeBackend() {
     return json(200, []);
   });
 
-  return { fetchMock, state, urls };
+  return { fetchMock, state, urls, posts };
 }
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -97,6 +148,20 @@ function markers() {
 
 function markerOf(code: string) {
   return markers().find((marker) => marker.textContent?.includes(code));
+}
+
+function alertRow(code: string) {
+  const table = screen.getByRole('table', { name: 'Alertas abertos' });
+  return within(table).getByRole('row', { name: new RegExp(code) });
+}
+
+async function findAlertRow(code: string) {
+  const table = await screen.findByRole('table', { name: 'Alertas abertos' });
+  return within(table).getByRole('row', { name: new RegExp(code) });
+}
+
+function user() {
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
 function scooterRow(code: string) {
@@ -205,5 +270,107 @@ describe('MapPage (US12)', () => {
       'Não foi possível carregar o mapa: Serviço indisponível',
     );
     expect(screen.queryByTestId('map')).not.toBeInTheDocument();
+  });
+
+  // --- alerts (BR10, revised) ---
+
+  it('lists the open alerts of the franchise', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    expect(await screen.findByRole('table', { name: 'Alertas abertos' })).toBeInTheDocument();
+    expect(alertRow('TR-004')).toHaveTextContent('Possível roubo');
+    expect(alertRow('TR-004')).toHaveTextContent('Hub Bloco A');
+    expect(alertRow('TR-005')).toHaveTextContent('Excesso de velocidade: 41 km/h');
+  });
+
+  it('the franchisee marks a possibly stolen scooter as recovered', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-004');
+
+    expect(within(row).queryByRole('button', { name: 'Descartar' })).not.toBeInTheDocument();
+    await user().click(within(row).getByRole('button', { name: 'Recuperada' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'TR-004 recuperada: está disponível outra vez',
+    );
+    expect(backend.posts).toEqual(['/api/v1/alerts/40/recovery']);
+    expect(
+      within(screen.getByRole('table', { name: 'Alertas abertos' })).queryByRole('row', {
+        name: /TR-004/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('the franchisee gives a stolen scooter up as lost', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-004');
+
+    await user().click(within(row).getByRole('button', { name: 'Perdida' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'TR-004 dada como perdida: saiu da frota',
+    );
+    expect(backend.posts).toEqual(['/api/v1/alerts/40/loss']);
+  });
+
+  it('the franchisee dismisses a speeding alert or sends the scooter to maintenance', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-005');
+
+    expect(within(row).queryByRole('button', { name: 'Recuperada' })).not.toBeInTheDocument();
+    await user().click(within(row).getByRole('button', { name: 'Abrir ticket' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Ticket de manutenção aberto para a TR-005',
+    );
+    expect(backend.posts).toEqual(['/api/v1/alerts/50/ticket']);
+    expect(
+      within(screen.getByRole('table', { name: 'Alertas abertos' })).queryByRole('row', {
+        name: /TR-005/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('a dismissed speeding alert leaves the list', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-005');
+
+    await user().click(within(row).getByRole('button', { name: 'Descartar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Alerta da TR-005 descartado');
+    expect(backend.posts).toEqual(['/api/v1/alerts/50/dismissal']);
+  });
+
+  it('says why an action was refused', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-005');
+    backend.state.failNext = { status: 409, detail: 'A trotinete já tem um ticket aberto' };
+
+    await user().click(within(row).getByRole('button', { name: 'Abrir ticket' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível tratar o alerta: A trotinete já tem um ticket aberto',
+    );
+    expect(alertRow('TR-005')).toBeInTheDocument();
+  });
+
+  it('a new alert shows up at the next refresh', async () => {
+    backend.state.alerts = [];
+    render(<MapPage franchiseId={1} />);
+    expect(await screen.findByText('Não há alertas abertos.')).toBeInTheDocument();
+
+    backend.state.alerts = [alert(41, 'THEFT', 'TR-002', 12)];
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(alertRow('TR-002')).toHaveTextContent('Possível roubo');
+  });
+
+  it('the manager reads the alerts of the residence without acting on them (BR12)', async () => {
+    render(<MapPage subfleetId={10} />);
+
+    expect(await screen.findByRole('table', { name: 'Alertas abertos' })).toBeInTheDocument();
+    expect(backend.urls).toContain('/api/v1/subfleets/10/alerts');
+    expect(within(alertRow('TR-004')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(alertRow('TR-005')).queryByRole('button')).not.toBeInTheDocument();
   });
 });
