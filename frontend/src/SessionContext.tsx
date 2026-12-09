@@ -65,6 +65,7 @@ export function homeFor(role: Role): string {
 /** Which roles may open each protected route; shared by the router and the login redirect. */
 export const ROUTE_ROLES: Record<string, Role[]> = {
   '/': ['RESIDENT', 'MANAGER', 'FRANCHISEE'],
+  '/levantar': ['RESIDENT'],
   '/gestor/horario': ['MANAGER', 'FRANCHISEE'],
   '/gestor/manutencao': ['MANAGER'],
   '/gestor/mapa': ['MANAGER'],

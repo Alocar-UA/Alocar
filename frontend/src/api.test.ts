@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activateAccount,
+  fetchHubScooters,
+  fetchHubTariff,
   fetchHubs,
   fetchMe,
   inviteManager,
   login,
   setUnauthorizedHandler,
   signUp,
+  startUse,
 } from './api';
 import { loadSession, saveSession } from './session';
 
@@ -158,6 +161,45 @@ describe('api client', () => {
       signUp('nope', 'Marta Lopes', 'marta@exemplo.pt', 'uma-password-de-teste-longa'),
     ).rejects.toThrow('Link de adesão inválido');
     expect(loadSession()).not.toBeNull();
+  });
+
+  it('fetchHubScooters and fetchHubTariff read the hub with the bearer token', async () => {
+    startSession();
+    fetchMock.mockResolvedValueOnce(reply(200, [])).mockResolvedValueOnce(
+      reply(200, {
+        hubId: 4,
+        ratePerMinuteCents: 5,
+        finePerLateMinuteCents: 20,
+        fineThresholdMinutes: 10,
+        minDurationMinutes: 10,
+        maxDurationMinutes: 480,
+      }),
+    );
+    await fetchHubScooters(4);
+    await expect(fetchHubTariff(4)).resolves.toMatchObject({ hubId: 4, ratePerMinuteCents: 5 });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/hubs/4/scooters',
+      '/api/v1/hubs/4/tariff',
+    ]);
+    expect(headersOfCall(1).Authorization).toBe('Bearer token-123');
+  });
+
+  it('startUse posts the scooter and the duration to /api/v1/uses', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(201, { id: 11, scooterCode: 'TR-001' }));
+    await expect(startUse(1, 60)).resolves.toMatchObject({ id: 11 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/uses');
+    expect(init.method).toBe('POST');
+    expect(init.headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(init.body)).toEqual({ scooterId: 1, durationMinutes: 60 });
+    expect(headersOfCall().Authorization).toBe('Bearer token-123');
+  });
+
+  it('startUse rejects with the server detail of a refused rule', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(409, { detail: 'O hub está fechado' }));
+    await expect(startUse(1, 60)).rejects.toThrow('O hub está fechado');
   });
 
   it('a 401 for an older token does not clear a newer session', async () => {

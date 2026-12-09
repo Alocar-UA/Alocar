@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.tqs.alocar.adapters.security.AuthenticatedAccount;
 import pt.ua.tqs.alocar.application.HubService;
+import pt.ua.tqs.alocar.application.TariffService;
 import pt.ua.tqs.alocar.domain.Hub;
 
 @RestController
@@ -18,9 +19,11 @@ import pt.ua.tqs.alocar.domain.Hub;
 public class HubController {
 
     private final HubService hubService;
+    private final TariffService tariffService;
 
-    public HubController(HubService hubService) {
+    public HubController(HubService hubService, TariffService tariffService) {
         this.hubService = hubService;
+        this.tariffService = tariffService;
     }
 
     @GetMapping
@@ -47,5 +50,15 @@ public class HubController {
     @PreAuthorize("@scope.readHub(authentication, #hubId)")
     public List<ScooterResponse> listScooters(@PathVariable Long hubId) {
         return hubService.listScooters(hubId).stream().map(ScooterResponse::from).toList();
+    }
+
+    /**
+     * US03: the tariff of the uses that start now at the hub (price per minute, late fine and duration
+     * limits), for the resident to see before paying. Unknown hub or hub without franchise: 404.
+     */
+    @GetMapping("/{hubId}/tariff")
+    @PreAuthorize("@scope.readHub(authentication, #hubId)")
+    public HubTariffResponse tariff(@PathVariable Long hubId) {
+        return HubTariffResponse.from(hubId, tariffService.forHub(hubId));
     }
 }

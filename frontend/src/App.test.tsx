@@ -89,16 +89,35 @@ describe('App', () => {
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
-  it('shows the resident only the hubs', async () => {
+  it('shows the resident the hubs and Levantar', async () => {
     signInAs('RESIDENT');
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Hubs']);
+    expect(linkNames()).toEqual(['Hubs', 'Levantar']);
     expect(screen.queryByRole('link', { name: 'Horário do hub' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Frota' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Franquias' })).not.toBeInTheDocument();
+  });
+
+  it('Levantar opens the pick-up page of the resident', async () => {
+    signInAs('RESIDENT');
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Levantar' }));
+
+    expect(screen.getByRole('heading', { name: 'Levantar trotinete' })).toBeInTheDocument();
+    expect(await screen.findByText('A sua residência ainda não tem hubs.')).toBeInTheDocument();
+  });
+
+  it('Levantar is only for residents', () => {
+    signInAs('MANAGER');
+    renderAt('/levantar');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByRole('link', { name: 'Levantar' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows the manager hubs and hub hours', async () => {

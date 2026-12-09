@@ -5,8 +5,10 @@ import { FranchisesPage } from '../pages/FranchisesPage';
 import { HubsPage } from '../pages/HubsPage';
 import { JoinPage } from '../pages/JoinPage';
 import { LoginPage } from '../pages/LoginPage';
+import { PickUpPage } from '../pages/PickUpPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
+import { newResidentWithScooter } from '../support/resident';
 import { story, task } from '../support/story';
 
 async function violationsOf(page: Page) {
@@ -38,6 +40,21 @@ test('the hub list has no axe violations', task('SCRUM-359'), async ({ page }) =
   await signIn(page, DEMO.resident.email);
   await expect(new AppShell(page).heading('Hubs')).toBeVisible();
   await expect(new HubsPage(page).list).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the pick-up page has no axe violations', story('SCRUM-91'), async ({ page, request }) => {
+  const resident = await newResidentWithScooter(request);
+  const login = new LoginPage(page);
+  await login.goto();
+  await login.signIn(resident.email, resident.password);
+  await expect(new AppShell(page).heading('Hubs')).toBeVisible();
+  const pickUp = new PickUpPage(page);
+  await pickUp.goto();
+  await pickUp.chooseHub(resident.hubName);
+  await expect(pickUp.scooter(resident.scooterCode)).toBeVisible();
+  await expect(pickUp.total).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });

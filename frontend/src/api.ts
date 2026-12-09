@@ -104,6 +104,52 @@ export interface Scooter {
   status: ScooterStatus;
 }
 
+/** US03: the scooters at a hub (the resident picks one of the AVAILABLE ones). */
+export function fetchHubScooters(hubId: number): Promise<Scooter[]> {
+  return request<Scooter[]>(`/api/v1/hubs/${hubId}/scooters`);
+}
+
+/** US03: the tariff of the uses that start now at the hub, in euro cents (BR4, BR8). */
+export interface HubTariff {
+  hubId: number;
+  ratePerMinuteCents: number;
+  finePerLateMinuteCents: number;
+  fineThresholdMinutes: number;
+  minDurationMinutes: number;
+  maxDurationMinutes: number;
+}
+
+export function fetchHubTariff(hubId: number): Promise<HubTariff> {
+  return request<HubTariff>(`/api/v1/hubs/${hubId}/tariff`);
+}
+
+/** A use of a scooter (UC2–UC4), as the server returns it; instants in ISO 8601. */
+export interface Use {
+  id: number;
+  residentId: number;
+  scooterId: number;
+  scooterCode: string;
+  hubId: number;
+  startedAt: string;
+  durationMinutes: number;
+  expectedEndAt: string;
+  amountPaidCents: number;
+  endedAt: string | null;
+  lateMinutes: number | null;
+  fineCents: number | null;
+  active: boolean;
+  hubClosesBeforeExpectedEnd: boolean;
+}
+
+/** US03: picks up the scooter and pays the chosen duration up front; the resident comes from the token. */
+export function startUse(scooterId: number, durationMinutes: number): Promise<Use> {
+  return request<Use>('/api/v1/uses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scooterId, durationMinutes }),
+  });
+}
+
 export interface Franchise {
   id: number;
   city: string;
