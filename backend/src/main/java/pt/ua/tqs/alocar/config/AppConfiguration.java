@@ -8,9 +8,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 import pt.ua.tqs.alocar.domain.Tariff;
+import pt.ua.tqs.alocar.domain.TelemetryRetention;
 
 @Configuration
-@EnableConfigurationProperties({PricingProperties.class, MaintenanceProperties.class})
+@EnableConfigurationProperties({PricingProperties.class, MaintenanceProperties.class, TelemetryProperties.class})
 public class AppConfiguration {
 
     /** Hub opening hours are local times in the franchise's time zone. */
@@ -27,5 +28,10 @@ public class AppConfiguration {
     @Bean
     MaintenancePolicy maintenancePolicy(MaintenanceProperties maintenance) {
         return maintenance.toPolicy();
+    }
+
+    @Bean
+    TelemetryRetention telemetryRetention(TelemetryProperties telemetry) {
+        return telemetry.toRetention();
     }
 }

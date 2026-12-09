@@ -57,7 +57,7 @@ describe('JoinPage', () => {
     renderAt('/aderir');
 
     expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('O link de adesão é inválido');
+    expect(screen.getByRole('alert')).toHaveTextContent('Link de adesão inválido');
     expect(screen.queryByLabelText('Nome')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Criar conta' })).not.toBeInTheDocument();
   });

@@ -67,6 +67,9 @@ jobs:
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           combineInSingleTestExec: 'true'
           failOnImportError: 'true'
+          # The combined backend report (500+ tests) can take Xray more than the default 60 s to
+          # process, which ends in ECONNRESET; 120 s is the value of the action's README example.
+          responseTimeout: '120000'
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7

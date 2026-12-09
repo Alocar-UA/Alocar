@@ -82,7 +82,7 @@ class HubServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void managerListsTheHubsOfTheirSubfleetAndFranchiseeThoseOfTheirFranchise() {
         Hub hub = new Hub("Hub Bloco A", "A", 8);
         when(hubRepository.findBySubfleetIdOrderByNameAsc(5L)).thenReturn(List.of(hub));
@@ -95,7 +95,7 @@ class HubServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void residentListsTheHubsOfTheirOwnSubfleet() {
         Subfleet subfleet = org.mockito.Mockito.mock(Subfleet.class);
         when(subfleet.getId()).thenReturn(5L);
@@ -108,7 +108,7 @@ class HubServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void accountWithoutScopeListsNoHubs() {
         assertThat(hubService.listHubs(new Caller(2L, Role.MANAGER, null, null, null))).isEmpty();
         assertThat(hubService.listHubs(new Caller(3L, Role.FRANCHISEE, null, null, null)))

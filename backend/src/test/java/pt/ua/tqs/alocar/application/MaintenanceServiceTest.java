@@ -65,7 +65,12 @@ class MaintenanceServiceTest {
                 scooter, "Travão traseiro não trava", OPENED, new MaintenancePolicy(Duration.ofHours(48)));
         ReflectionTestUtils.setField(ticket, "id", TICKET);
         service = new MaintenanceService(
-                tickets, scooters, franchises, subfleets, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
+                tickets,
+                scooters,
+                franchises,
+                new MaintenancePolicy(Duration.ofHours(48)),
+                subfleets,
+                Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         lenient().when(tickets.findWithScooterById(TICKET)).thenReturn(Optional.of(ticket));
     }
 

@@ -80,7 +80,7 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void managerListsOnlyTheHubsOfTheirResidence() {
         assertThat(list(tokens.manager()))
                 .hasStatus(HttpStatus.OK)
@@ -92,7 +92,7 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void franchiseeListsTheHubsOfTheirFranchiseOnly() {
         assertThat(list(tokens.franchisee()))
                 .hasStatus(HttpStatus.OK)
@@ -104,7 +104,7 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void franchisorListsAllHubs() {
         assertThat(list(tokens.franchisor()))
                 .hasStatus(HttpStatus.OK)
@@ -115,7 +115,7 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void residentListsTheHubsOfTheirResidence() {
         String email = jdbc.queryForObject("SELECT email FROM residents WHERE name = 'Tiago Mendes'", String.class);
 
@@ -129,27 +129,27 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-97")
     void managerChangesTheHoursOfAHubOfTheirResidence() {
         assertThat(putHours(hubA, tokens.manager())).hasStatus(HttpStatus.OK);
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-97")
     void managerCannotChangeTheHoursOfAnotherResidenceOfTheSameFranchise() {
         assertThat(putHours(jardimHub.getId(), tokens.manager())).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(openingTimeOf(jardimHub.getId())).isEqualTo("07:00:00");
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-97")
     void managerCannotChangeTheHoursOfAnotherFranchisesHub() {
         assertThat(putHours(farolHub.getId(), tokens.manager())).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(openingTimeOf(farolHub.getId())).isEqualTo("07:00:00");
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-97")
     void franchiseeChangesTheHoursOfTheirFranchisesHubs() {
         assertThat(putHours(hubA, tokens.franchisee())).hasStatus(HttpStatus.OK);
         assertThat(putHours(jardimHub.getId(), tokens.franchisee())).hasStatus(HttpStatus.OK);
@@ -157,7 +157,7 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-97")
     void residentAndFranchisorCannotChangeTheHours() {
         String email = jdbc.queryForObject("SELECT email FROM residents WHERE name = 'Tiago Mendes'", String.class);
 
@@ -166,7 +166,7 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-90")
     void scootersOfAHubAreReadWithinTheScopeOnly() {
         assertThat(scooters(hubA, tokens.manager())).hasStatus(HttpStatus.OK);
         assertThat(scooters(hubA, tokens.franchisor())).hasStatus(HttpStatus.OK);
@@ -175,7 +175,6 @@ class HubAccessIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void withoutATokenTheHubEndpointsAreUnauthorized() {
         assertThat(list(null)).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(putHours(hubA, null)).hasStatus(HttpStatus.UNAUTHORIZED);

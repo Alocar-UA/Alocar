@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -132,7 +131,6 @@ class AccountTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount() {
         Account demo = Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW);
         ReflectionTestUtils.setField(demo, "demo", true);

@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.Payment;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.PaymentKind;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
@@ -38,6 +39,7 @@ public class UseService {
     private final ResidentRepository residentRepository;
     private final PaymentRepository paymentRepository;
     private final PickUpRefusalRepository refusalRepository;
+    private final MaintenanceTicketRepository tickets;
     private final PaymentGateway paymentGateway;
     private final Tariff networkTariff;
     private final Clock clock;
@@ -48,6 +50,7 @@ public class UseService {
             ResidentRepository residentRepository,
             PaymentRepository paymentRepository,
             PickUpRefusalRepository refusalRepository,
+            MaintenanceTicketRepository tickets,
             PaymentGateway paymentGateway,
             Tariff networkTariff,
             Clock clock) {
@@ -56,6 +59,7 @@ public class UseService {
         this.residentRepository = residentRepository;
         this.paymentRepository = paymentRepository;
         this.refusalRepository = refusalRepository;
+        this.tickets = tickets;
         this.paymentGateway = paymentGateway;
         this.networkTariff = networkTariff;
         this.clock = clock;
@@ -134,15 +138,24 @@ public class UseService {
             throw new BusinessRuleException("BR7", "A trotinete tem de ser devolvida no hub onde foi levantada");
         }
         // TODO(US04, SCRUM-92): decided with Pedro (US13), waiting for the PO: BR13 «proposta». When a
-        // fault was reported during this use (open ticket on the scooter), the scooter goes to
-        // MAINTENANCE instead of AVAILABLE, the late fine is not charged now and the use's payment is
-        // kept pending until the technician closes the ticket (MaintenanceService.close): refund and
-        // no fine if the fault is real; charge kept plus a fixed fine if there was no fault. Needs a
-        // refund in PaymentGateway and a pending payment state. Not built yet.
+        // fault was reported during this use (open ticket on the scooter), the late fine is not charged
+        // now and the use's payment is kept pending until the technician closes the ticket
+        // (MaintenanceService.close): refund and no fine if the fault is real; charge kept plus a fixed
+        // fine if there was no fault. Needs a refund in PaymentGateway and a pending payment state. Not
+        // built yet; only the scooter going to MAINTENANCE below is (SCRUM-362).
         Instant now = clock.instant();
         Duration delay = use.delayAt(now);
         long fine = use.fineTariff(networkTariff).fineFor(delay);
-        use.getScooter().giveBack();
+        // TODO(US04, SCRUM-92): added by Pedro for SCRUM-362. A scooter can now get a maintenance ticket
+        // during a use, when it detects a fault itself (telemetry FAULT_RAISED). With an open ticket it
+        // goes to MAINTENANCE instead of AVAILABLE when returned, so nobody picks it up before the
+        // technician closes the ticket (BR11). The fine and the charge do not change.
+        Scooter scooter = use.getScooter();
+        if (tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())) {
+            scooter.giveBackForRepair();
+        } else {
+            scooter.giveBack();
+        }
         use.end(now, fine);
         if (fine > 0) {
             chargeFine(use, fine, now);

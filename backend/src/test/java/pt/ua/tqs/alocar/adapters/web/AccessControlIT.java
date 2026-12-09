@@ -132,32 +132,27 @@ class AccessControlIT {
 
     @ParameterizedTest
     @MethodSource("protectedEndpoints")
-    @Requirement("SCRUM-361")
     void protectedEndpointNeedsToken(Endpoint endpoint) {
         assertThat(call(endpoint, null)).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void invalidTokenIsUnauthorized() {
         assertThat(call(get("/api/v1/hubs"), "Bearer not-a-valid-token")).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void unknownApiPathNeedsToken() {
         assertThat(call(get("/api/v1/nao-existe"), null)).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void pathsOutsideTheApiAreClosed() {
         assertThat(call(get("/actuator/info"), null)).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(call(get("/actuator/info"), tokens.franchisor())).hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void publicEndpointsNeedNoToken() {
         String email = jdbc.queryForObject("SELECT email FROM accounts WHERE role = 'FRANCHISOR'", String.class);
         Endpoint login = post(
@@ -175,7 +170,6 @@ class AccessControlIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void everyRoleReadsItsOwnAccount() {
         for (String authorization :
                 List.of(residentToken(tiago), tokens.manager(), tokens.franchisee(), tokens.franchisor())) {
@@ -194,7 +188,6 @@ class AccessControlIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void residentCannotUseTheseEndpoints() {
         assertForbidden(residentToken(tiago), List.of(
                 put("/api/v1/hubs/%d/opening-hours".formatted(hubA), openingHours()),
@@ -225,7 +218,6 @@ class AccessControlIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void managerCannotUseTheseEndpoints() {
         assertForbidden(tokens.manager(), List.of(
                 post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
@@ -258,7 +250,6 @@ class AccessControlIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void franchiseeCannotUseTheseEndpoints() {
         assertForbidden(tokens.franchisee(), List.of(
                 post("/api/v1/scooters/%d/faults".formatted(tr001), fault()),
@@ -283,7 +274,6 @@ class AccessControlIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void franchisorCannotUseTheseEndpoints() {
         assertForbidden(tokens.franchisor(), List.of(
                 put("/api/v1/hubs/%d/opening-hours".formatted(hubA), openingHours()),
@@ -306,7 +296,7 @@ class AccessControlIT {
 
     /** US15: the indicators are read by the franchisee of the franchise and by the franchisor. */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-103")
     void franchiseeOfTheFranchiseAndFranchisorReadTheIndicators() {
         Endpoint valeDaRiaIndicators = get("/api/v1/franchises/%d/indicators".formatted(valeDaRia));
         Endpoint portoSerenoIndicators = get("/api/v1/franchises/%d/indicators".formatted(portoSereno));

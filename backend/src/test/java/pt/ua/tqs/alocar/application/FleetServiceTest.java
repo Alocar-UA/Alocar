@@ -271,7 +271,7 @@ class FleetServiceTest {
 
     /** BR12: the franchisor sees the whole network, a franchisee only their own franchise. */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchisorListsAllFranchisesAndFranchiseeOnlyTheirs() {
         Franchise portoSereno = new Franchise("Porto Sereno");
         when(franchiseRepository.findAllByOrderByCityAsc()).thenReturn(List.of(portoSereno, valeDaRia));
@@ -284,7 +284,7 @@ class FleetServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void otherRolesOrAFranchiseeWithoutFranchiseListNoFranchises() {
         assertThat(service.franchises(new Caller(2L, Role.FRANCHISEE, null, null, null))).isEmpty();
         assertThat(service.franchises(new Caller(3L, Role.MANAGER, null, 5L, null))).isEmpty();
