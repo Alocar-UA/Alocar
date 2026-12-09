@@ -10,13 +10,13 @@ const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
     role: 'resident',
     url: '/',
     heading: 'Hubs',
-    menu: ['Hubs', 'Levantar', 'Utilização em curso'],
+    menu: ['Hubs', 'Levantar', 'Utilização em curso', 'Histórico'],
   },
   {
     role: 'manager',
     url: '/',
     heading: 'Hubs',
-    menu: ['Hubs', 'Horário do hub', 'Mapa', 'Manutenção'],
+    menu: ['Hubs', 'Horário do hub', 'Mapa', 'Manutenção', 'Link de adesão'],
   },
   {
     role: 'franchisee',

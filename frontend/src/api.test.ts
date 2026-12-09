@@ -5,6 +5,7 @@ import {
   fetchHubTariff,
   fetchHubs,
   fetchMe,
+  fetchPayments,
   fetchUses,
   inviteManager,
   login,
@@ -209,6 +210,14 @@ describe('api client', () => {
     fetchMock.mockResolvedValue(reply(200, [{ id: 11, active: true }]));
     await expect(fetchUses(3)).resolves.toEqual([{ id: 11, active: true }]);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/residents/3/uses');
+    expect(headersOfCall().Authorization).toBe('Bearer token-123');
+  });
+
+  it('fetchPayments reads the payments of the resident with the bearer token', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(200, [{ id: 5, kind: 'USE', status: 'PAID' }]));
+    await expect(fetchPayments(3)).resolves.toEqual([{ id: 5, kind: 'USE', status: 'PAID' }]);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/residents/3/payments');
     expect(headersOfCall().Authorization).toBe('Bearer token-123');
   });
 

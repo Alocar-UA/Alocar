@@ -3,10 +3,12 @@ import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { ActivatePage } from './ActivatePage';
 import { CurrentUsePage } from './CurrentUsePage';
 import { FleetPage } from './FleetPage';
+import { HistoryPage } from './HistoryPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { IndicatorsPage } from './IndicatorsPage';
+import { JoinLinkPage } from './JoinLinkPage';
 import { MaintenancePage } from './MaintenancePage';
 import { MapPage } from './MapPage';
 import { EnterRoute } from './EnterRoute';
@@ -20,12 +22,14 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/', label: 'Hubs' },
     { to: '/levantar', label: 'Levantar' },
     { to: '/utilizacao', label: 'Utilização em curso' },
+    { to: '/historico', label: 'Histórico' },
   ],
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/gestor/mapa', label: 'Mapa' },
     { to: '/gestor/manutencao', label: 'Manutenção' },
+    { to: '/gestor/link', label: 'Link de adesão' },
   ],
   FRANCHISEE: [
     { to: '/', label: 'Hubs' },
@@ -50,6 +54,16 @@ function FranchiseFleet() {
   return <FleetPage franchiseId={franchiseId} />;
 }
 
+/** US08: the join link of the signed-in manager's residence. */
+function ManagerJoinLink() {
+  const { session } = useSession();
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (subfleetId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <JoinLinkPage subfleetId={subfleetId} />;
+}
+
 function ResidentCurrentUse() {
   const { session } = useSession();
   const residentId = session?.me.residentId ?? null;
@@ -57,6 +71,15 @@ function ResidentCurrentUse() {
     return <p role="alert">Sem permissão</p>;
   }
   return <CurrentUsePage residentId={residentId} />;
+}
+
+function ResidentHistory() {
+  const { session } = useSession();
+  const residentId = session?.me.residentId ?? null;
+  if (residentId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <HistoryPage residentId={residentId} />;
 }
 
 /** US13: the franchisee works on the own franchise's tickets, the manager reads the own residence's (BR12). */
@@ -180,11 +203,29 @@ export default function App() {
             }
           />
           <Route
+            path="/historico"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/historico']}>
+                <h2>Histórico</h2>
+                <ResidentHistory />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/gestor/horario"
             element={
               <RequireRole roles={ROUTE_ROLES['/gestor/horario']}>
                 <h2>Horário do hub</h2>
                 <HubHoursPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/link"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/link']}>
+                <h2>Link de adesão</h2>
+                <ManagerJoinLink />
               </RequireRole>
             }
           />

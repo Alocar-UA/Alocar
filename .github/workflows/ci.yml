@@ -302,3 +302,63 @@ jobs:
         if: always()
         working-directory: .
         run: docker compose down -v
+
+  # k6 load test (SCRUM-358), short profile: 150 virtual users for 1 minute against the real
+  # stack. Fails the job when an SLO threshold fails (k6 exits 99). The full profile runs
+  # nightly in load-test.yml.
+  load-test:
+    name: load-test
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    timeout-minutes: 20
+    env:
+      DB_PASSWORD: ci-only-password
+      JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
+      GRAFANA_ADMIN_PASSWORD: ci-only-grafana-password
+      DEMO_PASSWORD: ci-only-demo-password
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Unit tests of the load test helpers
+        run: node --test
+        working-directory: load-tests
+      - name: Start the stack
+        run: docker compose up --build -d --wait db backend
+      - name: API is reachable and protected
+        run: |
+          for i in $(seq 1 30); do
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/hubs)" = 401 && break
+            if [ "$i" = 30 ]; then docker compose logs backend; exit 1; fi
+            sleep 2
+          done
+      - name: Demo franchisee can log in
+        run: |
+          body="$(jq -n --arg e franqueado.valedaria@alocar.demo --arg p "$DEMO_PASSWORD" '{email: $e, password: $p}')"
+          for i in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$body" http://localhost:8080/api/v1/auth/login)"
+            test "$code" = 200 && exit 0
+            sleep 2
+          done
+          docker compose logs backend
+          exit 1
+      - name: Run k6 (short profile)
+        run: load-tests/run.sh short http://localhost:8080
+      - name: Publish the results in the job summary
+        if: always()
+        run: |
+          test -f load-tests/results/summary.md && cat load-tests/results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-test-results
+          path: load-tests/results/
+          if-no-files-found: ignore
+      - name: Backend logs
+        if: failure()
+        run: docker compose logs backend
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

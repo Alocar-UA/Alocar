@@ -185,6 +185,11 @@ public class SubfleetSteps {
         return subfleetIdByName.get(name);
     }
 
+    /** The token of the subfleet's current join link, as the franchisee last got it (US08). */
+    String joinTokenOf(String name) {
+        return joinTokenBySubfleet.get(name);
+    }
+
     /** BR12: the Authorization header of the franchisee of the subfleet's city, issued now. */
     String franchiseeAuthorizationOfSubfleet(String subfleet) {
         return franchiseeAuthorizationOf(cityBySubfleet.get(subfleet));

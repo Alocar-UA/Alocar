@@ -90,13 +90,13 @@ describe('App', () => {
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
-  it('shows the resident the hubs, Levantar and Utilização em curso', async () => {
+  it('shows the resident the hubs, Levantar, Utilização em curso and Histórico', async () => {
     signInAs('RESIDENT');
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso']);
+    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso', 'Histórico']);
     expect(screen.queryByRole('link', { name: 'Horário do hub' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Frota' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Franquias' })).not.toBeInTheDocument();
@@ -149,11 +149,41 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('shows the manager hubs and hub hours', async () => {
+  it('Histórico opens the history of the resident in the session', async () => {
+    signInAs('RESIDENT', 'residente@exemplo.pt', 'Residente', null, 3);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Histórico' }));
+
+    expect(screen.getByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não fez nenhuma utilização.')).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([url]) => url);
+    expect(urls).toContain('/api/v1/residents/3/uses');
+    expect(urls).toContain('/api/v1/residents/3/payments');
+  });
+
+  it('Histórico without a resident in the session asks nothing', () => {
+    signInAs('RESIDENT');
+    renderAt('/historico');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Histórico is only for residents', () => {
+    signInAs('MANAGER');
+    renderAt('/historico');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByRole('link', { name: 'Histórico' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the manager hubs, hub hours, the map, maintenance and the join link', async () => {
     signInAs('MANAGER');
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Mapa', 'Manutenção']);
+    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Mapa', 'Manutenção', 'Link de adesão']);
     await userEvent.click(screen.getByRole('link', { name: 'Horário do hub' }));
     expect(screen.getByRole('heading', { name: 'Horário do hub' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
@@ -175,6 +205,53 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
     expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/hubs');
+  });
+
+  it('shows the manager the join link of their residence (US08)', async () => {
+    signInAs('MANAGER', 'gestor@alocar.demo', 'Residência Ria Nova', null, null, 7);
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve(
+            url === '/api/v1/subfleets/7'
+              ? {
+                  id: 7,
+                  franchiseId: 1,
+                  name: 'Residência Ria Nova',
+                  joinLinkActive: true,
+                  joinToken: 'tok-7',
+                }
+              : [],
+          ),
+      }),
+    );
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Link de adesão' }));
+
+    expect(screen.getByRole('heading', { name: 'Link de adesão' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Link de adesão')).toHaveValue(
+      `${window.location.origin}/aderir?token=tok-7`,
+    );
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/subfleets/7');
+  });
+
+  it('the join link page is only for managers (US08)', () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Vale da Ria', 1);
+    renderAt('/gestor/link');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByLabelText('Link de adesão')).not.toBeInTheDocument();
+  });
+
+  it('says Sem permissão to a manager without a residence, without calling the API', () => {
+    signInAs('MANAGER');
+    renderAt('/gestor/link');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("shows the franchisee's maintenance page (US13)", async () => {
