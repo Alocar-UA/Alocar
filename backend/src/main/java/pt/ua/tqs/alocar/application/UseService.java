@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Payment;
@@ -42,6 +43,7 @@ public class UseService {
 
     private final UseRepository useRepository;
     private final ScooterRepository scooterRepository;
+    private final HubRepository hubRepository;
     private final ResidentRepository residentRepository;
     private final PaymentRepository paymentRepository;
     private final PickUpRefusalRepository refusalRepository;
@@ -54,6 +56,7 @@ public class UseService {
     public UseService(
             UseRepository useRepository,
             ScooterRepository scooterRepository,
+            HubRepository hubRepository,
             ResidentRepository residentRepository,
             PaymentRepository paymentRepository,
             PickUpRefusalRepository refusalRepository,
@@ -64,6 +67,7 @@ public class UseService {
             Clock clock) {
         this.useRepository = useRepository;
         this.scooterRepository = scooterRepository;
+        this.hubRepository = hubRepository;
         this.residentRepository = residentRepository;
         this.paymentRepository = paymentRepository;
         this.refusalRepository = refusalRepository;
