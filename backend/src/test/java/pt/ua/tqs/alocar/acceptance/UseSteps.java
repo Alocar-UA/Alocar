@@ -404,6 +404,11 @@ public class UseSteps {
         return hubByName.get(hub).getId();
     }
 
+    /** Lets other steps of the same scenario (e.g. {@link TelemetrySteps}) reach a scooter created here. */
+    Scooter scooterOf(String code) {
+        return scooterByCode.get(code);
+    }
+
     /** US05: the resident's app reads the use they started in this scenario. */
     @Quando("são {hora} e o residente {string} consulta a utilização")
     public void residentReadsUseAt(LocalTime time, String resident) {

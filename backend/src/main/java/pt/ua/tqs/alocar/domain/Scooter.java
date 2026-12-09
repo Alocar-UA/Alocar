@@ -66,6 +66,17 @@ public class Scooter {
     }
 
     /**
+     * SCRUM-362 (BR11): the scooter detected a fault during the use, so its ticket is already open;
+     * when it is returned it goes to maintenance instead of being available.
+     */
+    public void giveBackForRepair() {
+        if (status != ScooterStatus.IN_USE) {
+            throw new IllegalStateException("Scooter " + code + " is not in use");
+        }
+        status = ScooterStatus.MAINTENANCE;
+    }
+
+    /**
      * US07 (UC5): a resident reported a fault, so the scooter goes to maintenance and cannot be
      * picked up until its ticket is closed (BR11). Only an available scooter can be reported
      * (Product Specs §3.3).
