@@ -375,6 +375,13 @@ class LiveMapControllerIT {
                 .isEqualTo("RETIRED");
         assertThat(payment(use, "LOSS")).isEqualTo("REFUNDED 30000");
         assertThat(scooterStatus(tr001)).isEqualTo("RETIRED");
+        // It stays in the list, waiting to be put back, also after the 7 days of the waiver.
+        clock.setLocal(2026, 12, 10, 10, 0);
+        assertThat(overdue(franchise))
+                .bodyJson()
+                .hasPathSatisfying(
+                        "$[?(@.useId == %d)].lossFineWaived".formatted(use),
+                        v -> assertThat(v).asArray().containsExactly(true));
     }
 
     // --- helpers ---

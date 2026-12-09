@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.PaymentKind;
+import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
 import pt.ua.tqs.alocar.domain.Use;
@@ -28,6 +29,7 @@ public class OverdueUseService {
     private static final List<PaymentStatus> WAIVABLE = List.of(PaymentStatus.PAID, PaymentStatus.DECLINED);
 
     private final UseRepository uses;
+    private final PaymentRepository payments;
     private final FranchiseRepository franchises;
     private final SubfleetRepository subfleets;
     private final LateReturnPolicy policy;
@@ -35,11 +37,13 @@ public class OverdueUseService {
 
     public OverdueUseService(
             UseRepository uses,
+            PaymentRepository payments,
             FranchiseRepository franchises,
             SubfleetRepository subfleets,
             LateReturnPolicy policy,
             Clock clock) {
         this.uses = uses;
+        this.payments = payments;
         this.franchises = franchises;
         this.subfleets = subfleets;
         this.policy = policy;
@@ -75,16 +79,17 @@ public class OverdueUseService {
         Use use = uses.findWithResidentById(useId)
                 .orElseThrow(() -> new NotFoundException("Use " + useId + " not found"));
         return new OverdueUse(
-                use, use.delayAt(use.getLostAt()).toMinutes(), use.getLostAt().plus(policy.waiverWindow()));
+                use, use.delayAt(use.getLostAt()).toMinutes(), use.getLostAt().plus(policy.waiverWindow()), false);
     }
 
     private List<OverdueUse> overdue(Instant now, List<Use> notReturned, List<Use> lost) {
         return Stream.concat(
-                        notReturned.stream().map(use -> new OverdueUse(use, use.delayAt(now).toMinutes(), null)),
+                        notReturned.stream().map(use -> new OverdueUse(use, use.delayAt(now).toMinutes(), null, false)),
                         lost.stream().map(use -> new OverdueUse(
                                 use,
                                 use.delayAt(use.getLostAt()).toMinutes(),
-                                use.getLostAt().plus(policy.waiverWindow()))))
+                                use.getLostAt().plus(policy.waiverWindow()),
+                                false)))
                 .toList();
     }
 }
