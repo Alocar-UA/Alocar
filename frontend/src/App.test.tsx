@@ -179,11 +179,11 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('shows the manager hubs and hub hours', async () => {
+  it('shows the manager hubs, hub hours, the map, maintenance and the join link', async () => {
     signInAs('MANAGER');
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Mapa', 'Manutenção']);
+    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Mapa', 'Manutenção', 'Link de adesão']);
     await userEvent.click(screen.getByRole('link', { name: 'Horário do hub' }));
     expect(screen.getByRole('heading', { name: 'Horário do hub' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
@@ -205,6 +205,53 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
     expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/hubs');
+  });
+
+  it('shows the manager the join link of their residence (US08)', async () => {
+    signInAs('MANAGER', 'gestor@alocar.demo', 'Residência Ria Nova', null, null, 7);
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve(
+            url === '/api/v1/subfleets/7'
+              ? {
+                  id: 7,
+                  franchiseId: 1,
+                  name: 'Residência Ria Nova',
+                  joinLinkActive: true,
+                  joinToken: 'tok-7',
+                }
+              : [],
+          ),
+      }),
+    );
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Link de adesão' }));
+
+    expect(screen.getByRole('heading', { name: 'Link de adesão' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Link de adesão')).toHaveValue(
+      `${window.location.origin}/aderir?token=tok-7`,
+    );
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/subfleets/7');
+  });
+
+  it('the join link page is only for managers (US08)', () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Vale da Ria', 1);
+    renderAt('/gestor/link');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByLabelText('Link de adesão')).not.toBeInTheDocument();
+  });
+
+  it('says Sem permissão to a manager without a residence, without calling the API', () => {
+    signInAs('MANAGER');
+    renderAt('/gestor/link');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("shows the franchisee's maintenance page (US13)", async () => {

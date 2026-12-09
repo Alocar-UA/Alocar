@@ -3,10 +3,20 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { signUp } from './api';
 import { passwordProblem } from './password';
 
+const STORAGE_KEY = 'alocar.join';
+
 /** US01: a resident creates an account through the residence's join link. Public page. */
 export function JoinPage() {
   const [searchParams] = useSearchParams();
-  const [token] = useState(() => searchParams.get('token'));
+  const [token] = useState(() => {
+    // Keep the token for this tab, so a reload of the cleaned address can still create the account.
+    const urlToken = searchParams.get('token');
+    if (urlToken) {
+      sessionStorage.setItem(STORAGE_KEY, urlToken);
+      return urlToken;
+    }
+    return sessionStorage.getItem(STORAGE_KEY);
+  });
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,6 +66,7 @@ export function JoinPage() {
     setError(null);
     try {
       const resident = await signUp(joinToken, name, email, password);
+      sessionStorage.removeItem(STORAGE_KEY);
       setSubfleetName(resident.subfleetName);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível criar a conta');

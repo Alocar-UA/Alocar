@@ -32,6 +32,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 | US05 Ser avisado antes de acabar o tempo escolhido | SCRUM-93 | Feito (API) | `us05_aviso_fim.feature` (4 cenários) | `UseControllerIT.us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API + UI, ecrã `/historico`) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments`; frontend: `HistoryPage.test.tsx` (coima por perda da US12 «Reembolsado» / «Perdoado», tabelas «Utilizações» e «Pagamentos» com cabeçalhos, estados «Em curso» / «Devolvida» com atraso e coima, «Utilização» / «Coima», «Pago» / «Recusado», vazios, pedidos em paralelo com o token, erros), `format.test.ts` (`formatDateTime`), `api.test.ts` (`fetchPayments`), `App.test.tsx` (menu e rota `/historico`); E2E: `history.spec.ts` |
 | US07 Reportar uma avaria | SCRUM-95 | Feito (API) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT` |
+| US08 Ter o link de adesão da minha residência | SCRUM-96 | Feito (API + UI) | `us08_link_adesao.feature` (4 cenários, um `@BR12`); UI: `JoinLinkPage.test.tsx`, `App.test.tsx` | `FranchiseeAccessIT.managerReadsTheirSubfleetWithTheJoinLink`, `SubfleetControllerIT` (o token só ao gestor e ao franqueado; API da SCRUM-361) |
 | US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
 | US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
@@ -161,7 +162,7 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
   (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
   (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03), Utilização em curso (`/utilizacao`, US04) e Histórico (`/historico`, US06), o token fica em `sessionStorage` e o menu depende do
-  papel. O ecrã do franqueado para a tarifa (US14) e o do link de adesão (US08) ainda não existem; o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). US16 está só em parte: o franqueador regista
+  papel. O ecrã do franqueado para a tarifa (US14) ainda não existe; o gestor vê o link de adesão da sua residência em `/gestor/link` (US08); o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). US16 está só em parte: o franqueador regista
   a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não
   tem permissão e envia um corpo inválido recebe 400 em vez de 403 (não revela dados do recurso).
@@ -176,6 +177,15 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   sem tolerância de relógio. `/actuator/info` não está exposto.
   Ativações ou convites concorrentes da mesma conta não se sobrepõem (`@Version`): a ativação que
   perde dá 410 (link inválido) e o convite que perde dá 409 `ACCOUNT_CHANGED`.
+- US08: o gestor abre «Link de adesão» (`/gestor/link`, só o papel gestor) e vê o endereço
+  `/aderir?token=...` da sua residência, com um botão Copiar quando o browser o permite. A página lê
+  `GET /api/v1/subfleets/{id}` com a subfrota do `/me`; o backend só devolve o token ao gestor dessa
+  subfrota e ao franqueado, e só com o link ativo (SCRUM-361). Com o link desativado, a página não mostra
+  endereço e diz para pedir um link novo ao franqueado (o gestor não gera nem desativa links: isso é da
+  US10). Quem abre o link vê «Criar conta» (US01): nome, email e password, sem precisar de sessão; o
+  token sai da barra de endereço, fica guardado no separador (um reload ainda cria a conta) e o nginx não
+  o escreve no access log (como `/ativar`). O cenário BR12 usa um
+  gestor criado no próprio cenário, porque o gestor de demonstração é o da Quinta das Acácias.
 - US09: o horário é um conjunto de dias da semana com uma só janela de horas, igual em todos, em
   blocos de 15 min (sem horas: aberto 24 h nesses dias; os 7 dias sem horas: sempre aberto). Não há
   janelas que atravessem a meia-noite. Um horário inválido dá 400. Ao mudar o horário, as utilizações

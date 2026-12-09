@@ -75,6 +75,18 @@ describe('JoinPage', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).joinToken).toBe('join-abc');
   });
 
+  it('keeps the token for the tab so a reload can still create the account', async () => {
+    sessionStorage.setItem('alocar.join', 'guardado');
+    fetchMock.mockResolvedValue(created());
+    renderAt('/aderir');
+
+    await fill();
+
+    await screen.findByText(`Conta criada na residência ${SUBFLEET}.`);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).joinToken).toBe('guardado');
+    expect(sessionStorage.getItem('alocar.join')).toBeNull();
+  });
+
   it('creates the account without a bearer token and links to Entrar', async () => {
     fetchMock.mockResolvedValue(created());
     renderAt('/aderir?token=join-abc');
@@ -159,6 +171,7 @@ describe('JoinPage', () => {
   it('asks the browser for a name, an email and a new password', () => {
     renderAt('/aderir?token=join-abc');
 
+    expect(sessionStorage.getItem('alocar.join')).toBe('join-abc');
     expect(screen.getByLabelText('Nome')).toHaveAttribute('autocomplete', 'name');
     expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email');
     expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');

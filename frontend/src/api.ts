@@ -232,6 +232,22 @@ export interface NewHub {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
+/**
+ * US08: a subfleet as its manager (or franchisee) reads it. The token of the join link only comes
+ * while the link is active.
+ */
+export interface SubfleetDetail {
+  id: number;
+  franchiseId: number;
+  name: string;
+  joinLinkActive: boolean;
+  joinToken?: string | null;
+}
+
+export function fetchSubfleet(subfleetId: number): Promise<SubfleetDetail> {
+  return request<SubfleetDetail>(`/api/v1/subfleets/${subfleetId}`);
+}
+
 export function fetchFranchises(): Promise<Franchise[]> {
   return request<Franchise[]>('/api/v1/franchises');
 }
