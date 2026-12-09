@@ -26,8 +26,8 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
 
     long countByHubIdAndStatus(Long hubId, ScooterStatus status);
 
-    /** US11: every scooter at the hub counts for its capacity, whatever its state. */
-    long countByHubId(Long hubId);
+    /** US11 and US12: the scooters at the hub not in that state (a retired one left the fleet). */
+    long countByHubIdAndStatusNot(Long hubId, ScooterStatus excluded);
 
     /** Scooters in a given state across the whole network (metric alocar.scooters.available). */
     long countByStatus(ScooterStatus status);

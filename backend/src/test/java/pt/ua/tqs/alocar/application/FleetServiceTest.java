@@ -150,7 +150,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void newScooterIsAvailableAtTheHubWithAGeneratedCode() {
-        when(scooterRepository.countByHubId(RIA_NOVA_HUB)).thenReturn(3L);
+        when(scooterRepository.countByHubIdAndStatusNot(RIA_NOVA_HUB, ScooterStatus.RETIRED)).thenReturn(3L);
         when(scooterRepository.nextCodeNumber()).thenReturn(7L);
 
         Scooter scooter = service.registerScooter(RIA_NOVA_HUB);
@@ -163,7 +163,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void codesBeyond999KeepEveryDigit() {
-        when(scooterRepository.countByHubId(RIA_NOVA_HUB)).thenReturn(0L);
+        when(scooterRepository.countByHubIdAndStatusNot(RIA_NOVA_HUB, ScooterStatus.RETIRED)).thenReturn(0L);
         when(scooterRepository.nextCodeNumber()).thenReturn(1234L);
 
         assertThat(service.registerScooter(RIA_NOVA_HUB).getCode()).isEqualTo("TR-1234");
@@ -172,7 +172,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void fullHubGetsNoNewScooter() {
-        when(scooterRepository.countByHubId(RIA_NOVA_HUB)).thenReturn(4L);
+        when(scooterRepository.countByHubIdAndStatusNot(RIA_NOVA_HUB, ScooterStatus.RETIRED)).thenReturn(4L);
 
         assertThatThrownBy(() -> service.registerScooter(RIA_NOVA_HUB))
                 .isInstanceOf(BusinessRuleException.class)
@@ -193,7 +193,7 @@ class FleetServiceTest {
     @Requirement("SCRUM-99")
     void br1TransferToAnotherSubfleetOfTheCityIsSavedAtTheCurrentTime() {
         Scooter scooter = scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
-        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(1L);
+        when(scooterRepository.countByHubIdAndStatusNot(JARDIM_HUB, ScooterStatus.RETIRED)).thenReturn(1L);
 
         ScooterTransfer transfer = service.transfer(SCOOTER, JARDIM_HUB);
 
@@ -210,7 +210,7 @@ class FleetServiceTest {
     @Requirement("SCRUM-99")
     void transferThatLosesARaceForTheScooterIsRefusedAsNotAvailable() {
         Scooter scooter = scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
-        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(0L);
+        when(scooterRepository.countByHubIdAndStatusNot(JARDIM_HUB, ScooterStatus.RETIRED)).thenReturn(0L);
         when(scooterRepository.saveAndFlush(scooter))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Scooter.class, SCOOTER));
 
@@ -251,7 +251,7 @@ class FleetServiceTest {
     @Requirement("SCRUM-99")
     void scooterIsNotTransferredToAFullHub() {
         scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
-        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(2L);
+        when(scooterRepository.countByHubIdAndStatusNot(JARDIM_HUB, ScooterStatus.RETIRED)).thenReturn(2L);
 
         assertRefused(() -> service.transfer(SCOOTER, JARDIM_HUB), FleetService.HUB_FULL);
     }

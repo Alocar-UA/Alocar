@@ -130,7 +130,7 @@ public class Hub {
         return time.getMinute() % 15 == 0 && time.getSecond() == 0 && time.getNano() == 0;
     }
 
-    /** US11: the capacity counts every scooter at the hub, whatever its state. */
+    /** US11: the capacity counts every scooter at the hub, whatever its state, except a retired one (US12). */
     public boolean hasRoomFor(long scootersAtHub) {
         return scootersAtHub < capacity;
     }
