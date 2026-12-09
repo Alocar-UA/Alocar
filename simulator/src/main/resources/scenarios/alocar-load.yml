@@ -1,0 +1,29 @@
+# Alocar load scenario for SLO3 (telemetry lag under 5 s with 200 scooters sending every 5 s, about
+# 40 readings/s): the hubs of alocar.yml and 200 generated scooters, LOAD-0001 to LOAD-0200.
+# TODO(SCRUM-358, k6 load tests): Alocar ignores readings of unknown scooters, so the k6 seed must
+# register LOAD-0001 to LOAD-0200 (in the hubs below) before measuring SLO3.
+# Run it with SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-load.yml; for another fleet size,
+# copy this file and change generatedVehicles.count.
+# All names are fictional and the coordinates are approximate (Aveiro).
+fleetId: alocar
+
+simulation:
+  emissionIntervalSeconds: 5    # BR9: one reading every 5 s
+  seed: 42
+  faultProbability: 0           # the load is telemetry only
+  tripProbability: 0
+
+hubs:
+  - id: hub-bloco-a
+    name: Hub Bloco A
+    position: { lat: 40.6310, lon: -8.6590 }
+  - id: hub-bloco-b
+    name: Hub Bloco B
+    position: { lat: 40.6318, lon: -8.6578 }
+  - id: hub-garagem-central
+    name: Hub Garagem Central
+    position: { lat: 40.6304, lon: -8.6576 }
+
+generatedVehicles:
+  count: 200
+  idPrefix: LOAD

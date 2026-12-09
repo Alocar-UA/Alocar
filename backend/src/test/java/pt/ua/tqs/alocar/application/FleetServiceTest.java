@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Role;
@@ -102,6 +103,21 @@ class FleetServiceTest {
         verify(hubRepository).save(hub);
     }
 
+    /** US12: a hub registered with its place goes on the map, and possible thefts are checked around it. */
+    @Test
+    @Requirement({"SCRUM-99", "SCRUM-100"})
+    void aHubRegisteredWithItsPlaceIsOnTheMap() {
+        Hub hub = service.registerHub(RIA_NOVA_SUBFLEET, "Hub Central", "Bloco C", 6, new GeoPoint(40.6310, -8.6590));
+
+        assertThat(hub.location()).contains(new GeoPoint(40.6310, -8.6590));
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void aHubRegisteredWithoutAPlaceIsNotOnTheMap() {
+        assertThat(service.registerHub(RIA_NOVA_SUBFLEET, "Hub Central", "Bloco C", 6).location()).isEmpty();
+    }
+
     @Test
     @Requirement("SCRUM-99")
     void hubNameAlreadyUsedInTheFranchiseIsRefused() {
@@ -134,7 +150,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void newScooterIsAvailableAtTheHubWithAGeneratedCode() {
-        when(scooterRepository.countByHubId(RIA_NOVA_HUB)).thenReturn(3L);
+        when(scooterRepository.countByHubIdAndStatusNot(RIA_NOVA_HUB, ScooterStatus.RETIRED)).thenReturn(3L);
         when(scooterRepository.nextCodeNumber()).thenReturn(7L);
 
         Scooter scooter = service.registerScooter(RIA_NOVA_HUB);
@@ -147,7 +163,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void codesBeyond999KeepEveryDigit() {
-        when(scooterRepository.countByHubId(RIA_NOVA_HUB)).thenReturn(0L);
+        when(scooterRepository.countByHubIdAndStatusNot(RIA_NOVA_HUB, ScooterStatus.RETIRED)).thenReturn(0L);
         when(scooterRepository.nextCodeNumber()).thenReturn(1234L);
 
         assertThat(service.registerScooter(RIA_NOVA_HUB).getCode()).isEqualTo("TR-1234");
@@ -156,7 +172,7 @@ class FleetServiceTest {
     @Test
     @Requirement("SCRUM-99")
     void fullHubGetsNoNewScooter() {
-        when(scooterRepository.countByHubId(RIA_NOVA_HUB)).thenReturn(4L);
+        when(scooterRepository.countByHubIdAndStatusNot(RIA_NOVA_HUB, ScooterStatus.RETIRED)).thenReturn(4L);
 
         assertThatThrownBy(() -> service.registerScooter(RIA_NOVA_HUB))
                 .isInstanceOf(BusinessRuleException.class)
@@ -177,7 +193,7 @@ class FleetServiceTest {
     @Requirement("SCRUM-99")
     void br1TransferToAnotherSubfleetOfTheCityIsSavedAtTheCurrentTime() {
         Scooter scooter = scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
-        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(1L);
+        when(scooterRepository.countByHubIdAndStatusNot(JARDIM_HUB, ScooterStatus.RETIRED)).thenReturn(1L);
 
         ScooterTransfer transfer = service.transfer(SCOOTER, JARDIM_HUB);
 
@@ -194,7 +210,7 @@ class FleetServiceTest {
     @Requirement("SCRUM-99")
     void transferThatLosesARaceForTheScooterIsRefusedAsNotAvailable() {
         Scooter scooter = scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
-        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(0L);
+        when(scooterRepository.countByHubIdAndStatusNot(JARDIM_HUB, ScooterStatus.RETIRED)).thenReturn(0L);
         when(scooterRepository.saveAndFlush(scooter))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Scooter.class, SCOOTER));
 
@@ -235,7 +251,7 @@ class FleetServiceTest {
     @Requirement("SCRUM-99")
     void scooterIsNotTransferredToAFullHub() {
         scooterAt(riaNovaHub, ScooterStatus.AVAILABLE);
-        when(scooterRepository.countByHubId(JARDIM_HUB)).thenReturn(2L);
+        when(scooterRepository.countByHubIdAndStatusNot(JARDIM_HUB, ScooterStatus.RETIRED)).thenReturn(2L);
 
         assertRefused(() -> service.transfer(SCOOTER, JARDIM_HUB), FleetService.HUB_FULL);
     }
@@ -271,7 +287,7 @@ class FleetServiceTest {
 
     /** BR12: the franchisor sees the whole network, a franchisee only their own franchise. */
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void franchisorListsAllFranchisesAndFranchiseeOnlyTheirs() {
         Franchise portoSereno = new Franchise("Porto Sereno");
         when(franchiseRepository.findAllByOrderByCityAsc()).thenReturn(List.of(portoSereno, valeDaRia));
@@ -284,7 +300,7 @@ class FleetServiceTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-104")
     void otherRolesOrAFranchiseeWithoutFranchiseListNoFranchises() {
         assertThat(service.franchises(new Caller(2L, Role.FRANCHISEE, null, null, null))).isEmpty();
         assertThat(service.franchises(new Caller(3L, Role.MANAGER, null, 5L, null))).isEmpty();

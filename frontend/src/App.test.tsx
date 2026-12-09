@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { saveSession, type Role } from './session';
 
+vi.mock('react-leaflet', () => import('./testing/reactLeafletMock'));
+
 const fetchMock = vi.fn();
 
 function signInAs(
@@ -12,6 +14,7 @@ function signInAs(
   email = 'conta@alocar.demo',
   scopeName = 'Aveiro',
   franchiseId: number | null = null,
+  subfleetId: number | null = null,
 ) {
   saveSession({
     token: 'token-123',
@@ -21,7 +24,7 @@ function signInAs(
       email,
       role,
       residentId: null,
-      subfleetId: null,
+      subfleetId,
       franchiseId,
       scopeName,
     },
@@ -69,6 +72,23 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('Criar conta is reachable without a session', () => {
+    renderAt('/aderir?token=abc');
+
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Criar conta is shown to a signed-in user too, without redirecting', () => {
+    signInAs('MANAGER');
+    renderAt('/aderir?token=abc');
+
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome')).toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+  });
+
   it('shows the resident only the hubs', async () => {
     signInAs('RESIDENT');
     renderAt('/');
@@ -85,7 +105,7 @@ describe('App', () => {
     signInAs('MANAGER');
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub']);
+    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Mapa', 'Manutenção']);
     await userEvent.click(screen.getByRole('link', { name: 'Horário do hub' }));
     expect(screen.getByRole('heading', { name: 'Horário do hub' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
@@ -95,11 +115,82 @@ describe('App', () => {
     signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
     renderAt('/');
 
-    expect(linkNames()).toEqual(['Hubs', 'Horário do hub', 'Frota', 'Indicadores']);
+    expect(linkNames()).toEqual([
+      'Hubs',
+      'Horário do hub',
+      'Frota',
+      'Mapa',
+      'Indicadores',
+      'Manutenção',
+    ]);
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
     expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/hubs');
+  });
+
+  it("shows the franchisee's maintenance page (US13)", async () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Manutenção' }));
+    expect(screen.getByRole('heading', { name: 'Tickets de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByText('Não há tickets de manutenção abertos.')).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([url]) => url);
+    expect(urls).toContain('/api/v1/franchises/1/maintenance-tickets');
+    expect(urls).not.toContain('/api/v1/franchises');
+  });
+
+  it('shows the manager the maintenance tickets of the own residence (US13, BR12)', async () => {
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, 10);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Manutenção' }));
+    expect(screen.getByRole('heading', { name: 'Tickets de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByText('Não há tickets de manutenção abertos.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/subfleets/10/maintenance-tickets',
+    );
+  });
+
+  it('shows the franchisee the live map of the franchise (US12)', async () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Mapa' }));
+    expect(screen.getByRole('heading', { name: 'Mapa da frota' })).toBeInTheDocument();
+    expect(await screen.findByTestId('map')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/franchises/1/scooter-positions',
+    );
+  });
+
+  it('shows the manager the live map of the own residence (US12, BR12)', async () => {
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, 10);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Mapa' }));
+    expect(screen.getByRole('heading', { name: 'Mapa da residência' })).toBeInTheDocument();
+    expect(await screen.findByTestId('map')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/subfleets/10/scooter-positions',
+    );
+  });
+
+  it('says Sem permissão to a manager without a residence on the map', () => {
+    signInAs('MANAGER');
+    renderAt('/gestor/mapa');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('says Sem permissão to a manager without a residence on the maintenance page', () => {
+    signInAs('MANAGER');
+    renderAt('/gestor/manutencao');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('says Sem permissão to a franchisee without a franchise', () => {

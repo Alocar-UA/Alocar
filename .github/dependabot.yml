@@ -39,6 +39,54 @@ updates:
       npm-minor-patch:
         update-types: [minor, patch]
 
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    labels: [dependencies]
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      e2e-npm-minor-patch:
+        update-types: [minor, patch]
+
+  # SCRUM-362: the simulator imported into simulator/ (git subtree of
+  # o-reis/tqs-telemetry-simulator). Prefer updating it with a new upstream release
+  # (git subtree pull, see simulator/README.md) over merging these PRs, which make it drift.
+  - package-ecosystem: maven
+    directory: /simulator
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    labels: [dependencies]
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      simulator-maven-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /simulator/contract
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    labels: [dependencies]
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      contract-npm-minor-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -52,7 +100,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
-    directories: [/backend, /frontend]
+    directories: [/backend, /frontend, /simulator]
     schedule:
       interval: weekly
     open-pull-requests-limit: 1

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class SignUpRequestTest {
 
     @Test
-    @Requirement("SCRUM-361")
+    @Requirement("SCRUM-89")
     void toStringKeepsTheJoinTokenAndThePasswordOutOfLogs() {
         SignUpRequest request =
                 new SignUpRequest("segredo-do-link", "Marta Lopes", "marta@exemplo.pt", "uma frase longa e secreta");

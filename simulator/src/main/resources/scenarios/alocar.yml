@@ -1,0 +1,33 @@
+# Alocar scenario: the three hubs of the fictional condominium "Residencial Quinta das Acácias"
+# (franchise Vale da Ria) and the seeded scooters TR-001 to TR-005, parked at their hubs.
+# Each vehicleId is the scooter code in the Alocar database, so the platform can match them.
+# TR-006 is left out on purpose: alocar-speeding.yml publishes it in the "demo" Compose profile.
+# One reading per scooter every 5 s (Alocar rule BR9). No automatic trips: in Alocar a scooter
+# leaves its hub only when a resident picks it up, and the simulator's trips always end at another
+# hub. No random faults: alocar-faults.yml scripts one for the maintenance demo.
+# All names are fictional and the coordinates are approximate (Aveiro).
+fleetId: alocar
+
+simulation:
+  emissionIntervalSeconds: 5    # BR9: one reading every 5 s
+  seed: 42                      # the same seed gives the same run
+  faultProbability: 0           # no random faults
+  tripProbability: 0            # scooters stay at their hubs
+
+hubs:
+  - id: hub-bloco-a
+    name: Hub Bloco A
+    position: { lat: 40.6310, lon: -8.6590 }
+  - id: hub-bloco-b
+    name: Hub Bloco B
+    position: { lat: 40.6318, lon: -8.6578 }
+  - id: hub-garagem-central
+    name: Hub Garagem Central
+    position: { lat: 40.6304, lon: -8.6576 }
+
+vehicles:
+  - { id: TR-001, type: E_SCOOTER, hub: hub-bloco-a,         battery: 90 }
+  - { id: TR-002, type: E_SCOOTER, hub: hub-bloco-a,         battery: 75 }
+  - { id: TR-003, type: E_SCOOTER, hub: hub-bloco-a,         battery: 40 }
+  - { id: TR-004, type: E_SCOOTER, hub: hub-bloco-b,         battery: 85 }
+  - { id: TR-005, type: E_SCOOTER, hub: hub-garagem-central, battery: 60 }

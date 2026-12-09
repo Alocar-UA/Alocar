@@ -1,0 +1,37 @@
+# Alert rules (SCRUM-360). Grafana lists them under Alerting (data source-managed rules).
+groups:
+  - name: alocar-slo
+    rules:
+      - alert: AlocarHealthDown
+        expr: probe_success{job="alocar-health"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "O health do backend falha há mais de 1 minuto"
+
+      - alert: AlocarSLO6Availability
+        expr: avg_over_time(probe_success{job="alocar-health"}[7d]) < 0.99
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SLO6: menos de 99 % de pedidos de health com sucesso nos últimos 7 dias"
+
+      - alert: AlocarSLO1Latency
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application="alocar",method="POST",uri="/api/v1/uses"}[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SLO1: p95 de POST /uses acima de 500 ms nos últimos 5 minutos"
+
+      - alert: AlocarSLO4AlertDetection
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(alocar_alerts_detection_seconds_bucket{application="alocar"}[15m]))) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SLO4: p95 da deteção de alertas acima de 10 s nos últimos 15 minutos (com o ecrã a atualizar de 5 em 5 s, o franqueado já não os vê em 15 s)"

@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -11,6 +12,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Duration;
@@ -19,18 +23,24 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
 import pt.ua.tqs.alocar.domain.PaymentStatus;
 import pt.ua.tqs.alocar.domain.PickUpRefusal;
@@ -52,6 +62,10 @@ class UseServiceTest {
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
     private static final Tariff TARIFF = new Tariff(5, 20, Duration.ofMinutes(10), 10, 480);
 
+    /** Late returns without a reachable cap, so these tests check BR8 as it was (the cap: UseServiceLossTest). */
+    static final LateReturnPolicy NO_CAP =
+            new LateReturnPolicy(Long.MAX_VALUE, Duration.ofHours(48), 30_000, Duration.ofDays(7));
+
     @Mock
     private UseRepository useRepository;
 
@@ -70,6 +84,11 @@ class UseServiceTest {
     @Mock
     private PickUpRefusalRepository refusalRepository;
 
+    @Mock
+    private MaintenanceTicketRepository tickets;
+
+    private final Logger useServiceLogger = (Logger) LoggerFactory.getLogger(UseService.class);
+    private final ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
     private final Franchise valeDaRia = new Franchise("Vale da Ria");
     private Subfleet acacias;
     private Hub hubA;
@@ -86,6 +105,57 @@ class UseServiceTest {
         lenient().when(scooterRepository.findById(1000L)).thenReturn(Optional.of(scooter));
         lenient().when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(useRepository.save(any(Use.class))).thenAnswer(call -> call.getArgument(0));
+        logAppender.start();
+        useServiceLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void detachLogAppender() {
+        useServiceLogger.detachAppender(logAppender);
+    }
+
+    @Test
+    @Requirement("SCRUM-91")
+    void startLogsTheUseWithStructuredFields() {
+        when(useRepository.save(any(Use.class))).thenAnswer(call -> withId(call.getArgument(0, Use.class), 5L));
+
+        serviceAt(8, 35).start(100L, 1000L, 240);
+
+        ILoggingEvent event = singleEvent("Use started");
+        assertThat(keyValues(event))
+                .containsOnly(
+                        entry("useId", 5L),
+                        entry("residentId", 100L),
+                        entry("scooterId", 1000L),
+                        entry("hubId", 10L));
+    }
+
+    @Test
+    @Requirement("SCRUM-92")
+    void returnLogsTheFineWithStructuredFields() {
+        activeUseStartedAt(8, 35, 240);
+
+        serviceAt(12, 49).returnScooter(5L, 10L);
+
+        ILoggingEvent event = singleEvent("Scooter returned");
+        assertThat(keyValues(event))
+                .containsOnly(
+                        entry("useId", 5L),
+                        entry("residentId", 100L),
+                        entry("hubId", 10L),
+                        entry("fineCents", 14 * 20L));
+    }
+
+    private ILoggingEvent singleEvent(String message) {
+        List<ILoggingEvent> events = logAppender.list.stream()
+                .filter(event -> event.getFormattedMessage().equals(message))
+                .toList();
+        assertThat(events).hasSize(1);
+        return events.get(0);
+    }
+
+    private static Map<String, Object> keyValues(ILoggingEvent event) {
+        return event.getKeyValuePairs().stream().collect(Collectors.toMap(kv -> kv.key, kv -> kv.value));
     }
 
     private UseService serviceAt(int hour, int minute) {
@@ -100,8 +170,10 @@ class UseServiceTest {
                 residentRepository,
                 paymentRepository,
                 refusalRepository,
+                tickets,
                 paymentGateway,
                 tariff,
+                NO_CAP,
                 Clock.fixed(now, LISBON));
     }
 
@@ -258,6 +330,18 @@ class UseServiceTest {
 
         assertThat(ended.getFineCents()).isEqualTo(14 * 20);
         assertThat(ended.isActive()).isFalse();
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void aScooterWithAnOpenTicketGoesToMaintenanceWhenReturned() {
+        // SCRUM-362: the scooter detected a fault during the use (telemetry), so its ticket is open.
+        activeUseStartedAt(8, 35, 240);
+        when(tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())).thenReturn(true);
+
+        serviceAt(12, 0).returnScooter(5L, 10L);
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     @Test

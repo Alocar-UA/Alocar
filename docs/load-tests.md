@@ -14,8 +14,8 @@ threshold falhar, e o job de CI falha.
 | --- | --- | --- |
 | SLO1 | p95 de `POST /uses` < 500 ms com 50 utilizadores; erros < 1 % | Medido |
 | SLO2 | p95 de `GET /hubs/{id}/scooters` < 300 ms com 100 utilizadores | Medido |
-| SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | Não medido: precisa do simulador (SCRUM-362) e de um endpoint de telemetria, que ainda não existem |
-| SLO4 | Alerta de roubo ≤ 15 s | Não medido: precisa do simulador e da deteção de roubo (BR9–BR10), por implementar |
+| SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | Não medido pelo k6: a telemetria chega por MQTT a partir do simulador (SCRUM-362); medir o atraso precisa de uma métrica no Prometheus, fora deste PR |
+| SLO4 | Alerta de roubo ≤ 15 s | Não medido pelo k6: precisa de um cenário do simulador com roubo e de medir o tempo até ao alerta, fora deste PR |
 | SLO5 | p95 de terminar a utilização e cobrar < 1 s | Medido em `POST /uses/{id}/return` |
 | SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | Não é k6: sonda no Prometheus (SCRUM-360). O k6 só verifica `GET /actuator/health` no arranque |
 
@@ -104,7 +104,7 @@ Teste negativo: com um threshold impossível o k6 sai com código 99.
 
 ## Próximos passos
 
-- SLO3 e SLO4: medir depois do simulador de frota (SCRUM-362) e da deteção de roubo.
+- SLO3 e SLO4: o simulador (SCRUM-362) já está no `main`; falta medir o atraso da telemetria e o tempo até ao alerta de roubo (métricas no Prometheus).
 - Prometheus: quando o SCRUM-360 entrar, o k6 pode enviar métricas com `-o experimental-prometheus-rw`
   e `K6_PROMETHEUS_RW_SERVER_URL=http://<host>:9090/api/v1/write` (Prometheus com
   `--web.enable-remote-write-receiver`); o dashboard «Alocar» mostra então o p95 do lado do servidor.

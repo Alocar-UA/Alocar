@@ -8,7 +8,7 @@ services:
     build: !reset null
     image: ${IMAGE_PREFIX:-ghcr.io/alocar-ua/alocar}-backend:${IMAGE_TAG:-latest}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 18
@@ -20,3 +20,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  # SCRUM-362: both simulator services run the same published image, with different scenarios.
+  simulator:
+    build: !reset null
+    image: ${IMAGE_PREFIX:-ghcr.io/alocar-ua/alocar}-simulator:${IMAGE_TAG:-latest}
+
+  simulator-speeding:
+    build: !reset null
+    image: ${IMAGE_PREFIX:-ghcr.io/alocar-ua/alocar}-simulator:${IMAGE_TAG:-latest}

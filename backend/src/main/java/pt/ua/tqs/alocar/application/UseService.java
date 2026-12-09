@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.LateReturnPolicy;
+import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
 import pt.ua.tqs.alocar.domain.PaymentRepository;
@@ -31,6 +33,11 @@ import pt.ua.tqs.alocar.domain.UseRepository;
 @Transactional
 public class UseService {
 
+    public static final String USE_NOT_LOST_YET = "USE_NOT_LOST_YET";
+    public static final String NO_LOSS_FINE = "NO_LOSS_FINE";
+    public static final String LOSS_WAIVER_EXPIRED = "LOSS_WAIVER_EXPIRED";
+    public static final String REFUND_DECLINED = "REFUND_DECLINED";
+
     private static final Logger LOG = LoggerFactory.getLogger(UseService.class);
 
     private final UseRepository useRepository;
@@ -38,8 +45,10 @@ public class UseService {
     private final ResidentRepository residentRepository;
     private final PaymentRepository paymentRepository;
     private final PickUpRefusalRepository refusalRepository;
+    private final MaintenanceTicketRepository tickets;
     private final PaymentGateway paymentGateway;
     private final Tariff networkTariff;
+    private final LateReturnPolicy lateReturns;
     private final Clock clock;
 
     public UseService(
@@ -48,16 +57,20 @@ public class UseService {
             ResidentRepository residentRepository,
             PaymentRepository paymentRepository,
             PickUpRefusalRepository refusalRepository,
+            MaintenanceTicketRepository tickets,
             PaymentGateway paymentGateway,
             Tariff networkTariff,
+            LateReturnPolicy lateReturns,
             Clock clock) {
         this.useRepository = useRepository;
         this.scooterRepository = scooterRepository;
         this.residentRepository = residentRepository;
         this.paymentRepository = paymentRepository;
         this.refusalRepository = refusalRepository;
+        this.tickets = tickets;
         this.paymentGateway = paymentGateway;
         this.networkTariff = networkTariff;
+        this.lateReturns = lateReturns;
         this.clock = clock;
     }
 
@@ -113,6 +126,12 @@ public class UseService {
         if (price > 0) {
             paymentRepository.save(new Payment(use, PaymentKind.USE, price, PaymentStatus.PAID, use.getStartedAt()));
         }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", residentId)
+                .addKeyValue("scooterId", scooterId)
+                .addKeyValue("hubId", hub.getId())
+                .log("Use started");
         return use;
     }
 
@@ -127,14 +146,111 @@ public class UseService {
         if (!Objects.equals(use.getHub().getId(), hubId)) {
             throw new BusinessRuleException("BR7", "A trotinete tem de ser devolvida no hub onde foi levantada");
         }
+        // TODO(US04, SCRUM-92): decided with Pedro (US13), waiting for the PO: BR13 «proposta». When a
+        // fault was reported during this use (open ticket on the scooter), the late fine is not charged
+        // now and the use's payment is kept pending until the technician closes the ticket
+        // (MaintenanceService.close): refund and no fine if the fault is real; charge kept plus a fixed
+        // fine if there was no fault. Needs a refund in PaymentGateway and a pending payment state. Not
+        // built yet; only the scooter going to MAINTENANCE below is (SCRUM-362).
         Instant now = clock.instant();
         Duration delay = use.delayAt(now);
-        long fine = use.fineTariff(networkTariff).fineFor(delay);
-        use.getScooter().giveBack();
+        // TODO(US04, SCRUM-92): added by Pedro for US12 (decided with him, «proposta»): the late fine of
+        // BR8 stops growing at alocar.pricing.max-late-fine-cents (50 €), because a scooter not returned
+        // for 48 h would otherwise owe 576 €. To confirm with the group and the PO (BR8 in Product Specs).
+        long fine = lateFine(use, delay);
+        // TODO(US04, SCRUM-92): added by Pedro for SCRUM-362. A scooter can now get a maintenance ticket
+        // during a use, when it detects a fault itself (telemetry FAULT_RAISED). With an open ticket it
+        // goes to MAINTENANCE instead of AVAILABLE when returned, so nobody picks it up before the
+        // technician closes the ticket (BR11). The fine and the charge do not change.
+        Scooter scooter = use.getScooter();
+        if (tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())) {
+            scooter.giveBackForRepair();
+        } else {
+            scooter.giveBack();
+        }
         use.end(now, fine);
         if (fine > 0) {
             chargeFine(use, fine, now);
         }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", use.getResident().getId())
+                .addKeyValue("hubId", hubId)
+                .addKeyValue("fineCents", fine)
+                .log("Scooter returned");
+        return use;
+    }
+
+    /**
+     * US12: the resident did not return the scooter. From alocar.pricing.lost-after past the expected end
+     * the franchisee declares it lost: the use ends now, the late fine until now (BR8, capped) and the
+     * loss fine are charged, and the scooter leaves the fleet.
+     */
+    public Use declareLost(Long useId) {
+        Use use = useRepository
+                .findByIdForUpdate(useId)
+                .orElseThrow(() -> new NotFoundException("Use " + useId + " not found"));
+        if (!use.isActive()) {
+            throw new BusinessRuleException("USE_ENDED", "A utilização já terminou");
+        }
+        Instant now = clock.instant();
+        Duration delay = use.delayAt(now);
+        if (!lateReturns.mayDeclareLost(delay)) {
+            throw new BusinessRuleException(
+                    USE_NOT_LOST_YET, "A trotinete só pode ser dada como perdida depois de "
+                            + lateReturns.lostAfter().toHours() + " horas de atraso");
+        }
+        long fine = lateFine(use, delay);
+        use.getScooter().declareLost();
+        use.declareLost(now, fine);
+        if (fine > 0) {
+            chargeFine(use, fine, now);
+        }
+        if (lateReturns.lossFineCents() > 0) {
+            charge(use, PaymentKind.LOSS, lateReturns.lossFineCents(), "Coima por perda da trotinete ", now);
+        }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("residentId", use.getResident().getId())
+                .addKeyValue("fineCents", fine)
+                .addKeyValue("lossFineCents", lateReturns.lossFineCents())
+                .log("Scooter declared lost");
+        return use;
+    }
+
+    /**
+     * US12: the lost scooter came back intact within alocar.pricing.loss-waiver-window of being declared
+     * lost, and the franchisee waives the loss fine: a paid one is refunded, one the resident still owes
+     * (declined) is cancelled, and the scooter is available again.
+     */
+    public Use waiveLossFine(Long useId) {
+        Use use = useRepository
+                .findByIdForUpdate(useId)
+                .orElseThrow(() -> new NotFoundException("Use " + useId + " not found"));
+        Payment loss = use.isLost()
+                ? paymentRepository.findByUseIdAndKind(useId, PaymentKind.LOSS)
+                        .filter(p -> p.getStatus() == PaymentStatus.PAID || p.getStatus() == PaymentStatus.DECLINED)
+                        .orElse(null)
+                : null;
+        if (loss == null) {
+            throw new BusinessRuleException(NO_LOSS_FINE, "Esta utilização não tem uma coima por perda a perdoar");
+        }
+        if (!lateReturns.mayWaiveLossFine(use.getLostAt(), clock.instant())) {
+            throw new BusinessRuleException(
+                    LOSS_WAIVER_EXPIRED, "Já passou o prazo para perdoar a coima por perda");
+        }
+        if (loss.getStatus() == PaymentStatus.DECLINED) {
+            loss.waive();
+        } else if (paymentGateway.refund(
+                use.getResident().getId(),
+                loss.getAmountCents(),
+                "Devolução da coima por perda da trotinete " + use.getScooter().getCode())) {
+            loss.refund();
+        } else {
+            throw new BusinessRuleException(REFUND_DECLINED, "O serviço de pagamentos recusou a devolução");
+        }
+        use.getScooter().returnFound();
+        LOG.atInfo().addKeyValue("useId", use.getId()).log("Loss fine waived");
         return use;
     }
 
@@ -161,17 +277,25 @@ public class UseService {
      * BR8: the fine is charged when the scooter is back. If it is declined, or the payment service
      * fails, the return still goes through and the fine is recorded as owed.
      */
+    private long lateFine(Use use, Duration delay) {
+        return lateReturns.capLateFine(use.fineTariff(networkTariff).fineFor(delay));
+    }
+
     private void chargeFine(Use use, long fine, Instant now) {
+        charge(use, PaymentKind.FINE, fine, "Coima da trotinete ", now);
+    }
+
+    /** Charges a fine; a declined or failed charge is recorded as owed (DECLINED) and the use still ends. */
+    private void charge(Use use, PaymentKind kind, long amount, String what, Instant now) {
         boolean paid;
         try {
-            paid = paymentGateway.charge(
-                    use.getResident().getId(), fine, "Coima da trotinete " + use.getScooter().getCode());
+            paid = paymentGateway.charge(use.getResident().getId(), amount, what + use.getScooter().getCode());
         } catch (RuntimeException e) {
-            LOG.warn("Fine of use {} not charged, payment service failed: {}", use.getId(), e.getMessage());
+            LOG.warn("{} of use {} not charged, payment service failed: {}", kind, use.getId(), e.getMessage());
             paid = false;
         }
         paymentRepository.save(
-                new Payment(use, PaymentKind.FINE, fine, paid ? PaymentStatus.PAID : PaymentStatus.DECLINED, now));
+                new Payment(use, kind, amount, paid ? PaymentStatus.PAID : PaymentStatus.DECLINED, now));
     }
 
     private void requireResident(Long residentId) {

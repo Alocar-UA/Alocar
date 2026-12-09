@@ -58,6 +58,10 @@ public class Use {
     @Column(name = "fine_per_late_minute_cents", updatable = false)
     private Long finePerLateMinuteCents;
 
+    /** US12: when the franchisee declared the scooter lost (the use ended then); null otherwise. */
+    @Column(name = "lost_at")
+    private Instant lostAt;
+
     /** UC6: the hub's hours changed during the use and it now closes before the expected end. */
     @Column(name = "hub_closes_before_expected_end", nullable = false)
     private boolean hubClosesBeforeExpectedEnd;
@@ -106,12 +110,37 @@ public class Use {
         return delay.isNegative() ? Duration.ZERO : delay;
     }
 
+    /**
+     * US05 (UC3): ENDS_SOON from {@code before} the expected end, LATE from the expected end, and no
+     * warning (null) earlier or once the scooter is returned.
+     */
+    public ReturnWarning returnWarningAt(Instant now, Duration before) {
+        if (!isActive() || now.isBefore(expectedEndAt.minus(before))) {
+            return null;
+        }
+        return now.isBefore(expectedEndAt) ? ReturnWarning.ENDS_SOON : ReturnWarning.LATE;
+    }
+
     public void end(Instant endedAt, long fineCents) {
         if (!isActive()) {
             throw new IllegalStateException("Use already ended");
         }
         this.endedAt = endedAt;
         this.fineCents = fineCents;
+    }
+
+    /** US12: the scooter was not returned and the franchisee declared it lost; the use ends now. */
+    public void declareLost(Instant at, long lateFineCents) {
+        end(at, lateFineCents);
+        lostAt = at;
+    }
+
+    public boolean isLost() {
+        return lostAt != null;
+    }
+
+    public Instant getLostAt() {
+        return lostAt;
     }
 
     /**

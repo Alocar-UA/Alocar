@@ -32,15 +32,27 @@ export function HubHoursPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    // A stale response (e.g. Strict Mode's second run in development) must not reset the chosen hub.
+    let ignore = false;
     fetchHubs()
       .then((hubs) => {
+        if (ignore) {
+          return;
+        }
         setLoad({ status: 'loaded', hubs });
         if (hubs.length > 0) {
           setHubId(hubs[0].id);
           setForm(formFor(hubs[0]));
         }
       })
-      .catch((error: Error) => setLoad({ status: 'error', message: error.message }));
+      .catch((error: Error) => {
+        if (!ignore) {
+          setLoad({ status: 'error', message: error.message });
+        }
+      });
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   if (load.status === 'loading') {

@@ -1,6 +1,8 @@
 package pt.ua.tqs.alocar.domain;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -12,6 +14,9 @@ public interface UseRepository extends JpaRepository<Use, Long> {
 
     boolean existsByResidentIdAndEndedAtIsNull(Long residentId);
 
+    /** Uses in progress across the whole network (metric alocar.uses.active). */
+    long countByEndedAtIsNull();
+
     /** Loads the scooter too: responses show its code after the transaction has closed. */
     @Override
     @EntityGraph(attributePaths = "scooter")
@@ -22,6 +27,46 @@ public interface UseRepository extends JpaRepository<Use, Long> {
 
     /** UC6: the uses in progress at a hub, to warn them when its hours change. */
     List<Use> findByHubIdAndEndedAtIsNull(Long hubId);
+
+    /** US12: a use with its resident, scooter and hub, to show it after the transaction. */
+    @EntityGraph(attributePaths = {"resident", "scooter", "hub"})
+    @Query("select u from Use u where u.id = :id")
+    Optional<Use> findWithResidentById(Long id);
+
+    /** US12: the uses of a franchise still not returned whose expected end was at or before that instant. */
+    @Query("""
+            select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident
+            where h.subfleet.franchise.id = :franchiseId and u.endedAt is null and u.expectedEndAt <= :endedBy
+            order by u.expectedEndAt, u.id""")
+    List<Use> findNotReturnedOfFranchise(Long franchiseId, Instant endedBy);
+
+    /** US12: the same, for one residence (subfleet). */
+    @Query("""
+            select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident
+            where h.subfleet.id = :subfleetId and u.endedAt is null and u.expectedEndAt <= :endedBy
+            order by u.expectedEndAt, u.id""")
+    List<Use> findNotReturnedOfSubfleet(Long subfleetId, Instant endedBy);
+
+    /**
+     * US12: the uses of a franchise whose scooter was declared lost since that instant and whose loss fine
+     * is in one of those states (PAID or DECLINED: it may still be waived), the most recent first.
+     */
+    @Query("""
+            select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident
+            where h.subfleet.franchise.id = :franchiseId and u.lostAt >= :since
+              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status in :statuses)
+            order by u.lostAt desc, u.id desc""")
+    List<Use> findLostOfFranchise(
+            Long franchiseId, Instant since, PaymentKind kind, Collection<PaymentStatus> statuses);
+
+    /** US12: the same, for one residence (subfleet). */
+    @Query("""
+            select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident
+            where h.subfleet.id = :subfleetId and u.lostAt >= :since
+              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status in :statuses)
+            order by u.lostAt desc, u.id desc""")
+    List<Use> findLostOfSubfleet(
+            Long subfleetId, Instant since, PaymentKind kind, Collection<PaymentStatus> statuses);
 
     /** Locks the row so two returns of the same use run one after the other (one fine, one charge). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

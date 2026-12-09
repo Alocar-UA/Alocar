@@ -2,7 +2,6 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,7 +30,6 @@ class OpenApiDocsIT {
 
     /** BR12: every operation asks for the bearer JWT, except the public ones, which clear it. */
     @Test
-    @Requirement("SCRUM-361")
     void openApiDocumentDeclaresTheBearerScheme() {
         assertThat(mvc.get().uri("/v3/api-docs"))
                 .hasStatus(HttpStatus.OK)

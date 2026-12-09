@@ -6,7 +6,10 @@ import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
 import { HubList } from './HubList';
 import { IndicatorsPage } from './IndicatorsPage';
+import { MaintenancePage } from './MaintenancePage';
+import { MapPage } from './MapPage';
 import { EnterRoute } from './EnterRoute';
+import { JoinPage } from './JoinPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
@@ -15,12 +18,16 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   MANAGER: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
+    { to: '/gestor/mapa', label: 'Mapa' },
+    { to: '/gestor/manutencao', label: 'Manutenção' },
   ],
   FRANCHISEE: [
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/mapa', label: 'Mapa' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
+    { to: '/franqueado/manutencao', label: 'Manutenção' },
   ],
   FRANCHISOR: [
     { to: '/franqueador/franquias', label: 'Franquias' },
@@ -35,6 +42,34 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+/** US13: the franchisee works on the own franchise's tickets, the manager reads the own residence's (BR12). */
+function Maintenance() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (session?.me.role === 'FRANCHISEE' && franchiseId !== null) {
+    return <MaintenancePage franchiseId={franchiseId} />;
+  }
+  if (session?.me.role === 'MANAGER' && subfleetId !== null) {
+    return <MaintenancePage subfleetId={subfleetId} />;
+  }
+  return <p role="alert">Sem permissão</p>;
+}
+
+/** US12: the franchisee sees the franchise, the manager the own residence (BR12). */
+function LiveMap() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  const subfleetId = session?.me.subfleetId ?? null;
+  if (session?.me.role === 'FRANCHISEE' && franchiseId !== null) {
+    return <MapPage franchiseId={franchiseId} />;
+  }
+  if (session?.me.role === 'MANAGER' && subfleetId !== null) {
+    return <MapPage subfleetId={subfleetId} />;
+  }
+  return <p role="alert">Sem permissão</p>;
 }
 
 function FranchiseIndicators() {
@@ -101,6 +136,7 @@ export default function App() {
         <Routes>
           <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/ativar" element={<ActivatePage />} />
+          <Route path="/aderir" element={<JoinPage />} />
           <Route
             path="/"
             element={
@@ -129,11 +165,47 @@ export default function App() {
             }
           />
           <Route
+            path="/franqueado/mapa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/mapa']}>
+                <h2>Mapa da frota</h2>
+                <LiveMap />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/mapa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/mapa']}>
+                <h2>Mapa da residência</h2>
+                <LiveMap />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/franqueado/indicadores"
             element={
               <RequireRole roles={ROUTE_ROLES['/franqueado/indicadores']}>
                 <h2>Indicadores da franquia</h2>
                 <FranchiseIndicators />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/manutencao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/manutencao']}>
+                <h2>Tickets de manutenção</h2>
+                <Maintenance />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/gestor/manutencao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/gestor/manutencao']}>
+                <h2>Tickets de manutenção</h2>
+                <Maintenance />
               </RequireRole>
             }
           />
