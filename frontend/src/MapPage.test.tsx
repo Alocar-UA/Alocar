@@ -260,6 +260,28 @@ describe('MapPage (US12)', () => {
     expect(scooterRow('TR-006')).toHaveTextContent('Sem leituras');
   });
 
+  it('opens on every hub and every scooter seen', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    expect(await screen.findByTestId('map')).toHaveAttribute(
+      'data-bounds',
+      JSON.stringify([
+        [40.631, -8.659],
+        [40.631, -8.659],
+        [40.64, -8.65],
+      ]),
+    );
+  });
+
+  it('opens close on the only place it knows', async () => {
+    backend.state.positions = [position(6, 'TR-006', 'AVAILABLE', null)];
+    render(<MapPage franchiseId={1} />);
+
+    const map = await screen.findByTestId('map');
+    expect(map).toHaveAttribute('data-center', '40.631,-8.659');
+    expect(map).toHaveAttribute('data-zoom', '17');
+  });
+
   it('draws the 50 m area of each hub that is on the map', async () => {
     render(<MapPage franchiseId={1} />);
 

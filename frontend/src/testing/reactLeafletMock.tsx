@@ -7,12 +7,31 @@ import type { ReactNode } from 'react';
  */
 type LatLng = [number, number];
 
-export function MapContainer({ children }: { children?: ReactNode }) {
-  return <div data-testid="map">{children}</div>;
+export function MapContainer({
+  children,
+  center,
+  zoom,
+  bounds,
+}: {
+  children?: ReactNode;
+  center?: LatLng;
+  zoom?: number;
+  bounds?: LatLng[];
+}) {
+  return (
+    <div
+      data-testid="map"
+      data-center={center?.join(',')}
+      data-zoom={zoom}
+      data-bounds={bounds && JSON.stringify(bounds)}
+    >
+      {children}
+    </div>
+  );
 }
 
-export function TileLayer() {
-  return null;
+export function TileLayer({ referrerPolicy }: { referrerPolicy?: string }) {
+  return <div data-testid="tiles" data-referrer-policy={referrerPolicy} />;
 }
 
 export function CircleMarker({
