@@ -24,7 +24,7 @@ export function JoinPage() {
     return (
       <>
         <h2>Criar conta</h2>
-        <p role="alert">O link de adesão é inválido</p>
+        <p role="alert">Link de adesão inválido</p>
       </>
     );
   }

@@ -2,7 +2,6 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +47,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void franchiseeLogsInWithTheDemoPasswordAndGetsTheirFranchise() throws Exception {
         long valeDaRia = jdbc.queryForObject("SELECT id FROM franchises WHERE city = 'Vale da Ria'", Long.class);
 
@@ -70,7 +68,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void residentLogsInWithTheEmailInAnyCase() {
         MvcTestResult result = login(" Tiago.Mendes.1@Exemplo.PT ", DEMO_PASSWORD);
 
@@ -80,7 +77,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void wrongPasswordIsUnauthorizedWithTheGenericMessage() {
         MvcTestResult result = login("franqueado.valedaria@alocar.demo", "uma password longa mas errada");
 
@@ -90,7 +86,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void unknownEmailGetsExactlyTheSameAnswerAsAWrongPassword() throws Exception {
         MvcTestResult wrongPassword = login("franqueado.valedaria@alocar.demo", "uma password longa mas errada");
         MvcTestResult unknownEmail = login("ninguem@alocar.demo", DEMO_PASSWORD);
@@ -101,7 +96,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void meWithoutTokenIsUnauthorized() {
         MvcTestResult result = mvc.get().uri("/api/v1/me").exchange();
 
@@ -111,7 +105,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void meWithATamperedTokenIsUnauthorized() {
         String token = tokens.manager();
         String tampered = token.substring(0, token.length() - 4)
@@ -125,7 +118,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void meNamesTheScopeOfEachRole() {
         long acacias = jdbc.queryForObject(
                 "SELECT id FROM subfleets WHERE name = 'Residencial Quinta das Acácias'", Long.class);
@@ -149,7 +141,6 @@ class AuthControllerIT {
 
     /** A stale token left in the client must not stop the public endpoints from answering. */
     @Test
-    @Requirement("SCRUM-361")
     void loginWithAStaleBearerTokenStillLogsIn() {
         MvcTestResult result = mvc.post()
                 .uri("/api/v1/auth/login")
@@ -164,7 +155,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void otherPublicEndpointsWithAStaleBearerTokenReachTheirController() {
         MvcTestResult activation = mvc.post()
                 .uri("/api/v1/activations")
@@ -190,7 +180,6 @@ class AuthControllerIT {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void aStaleBearerTokenOnAProtectedEndpointIsStillUnauthorized() {
         assertThat(me("Bearer garbage")).hasStatus(401);
     }
