@@ -7,18 +7,12 @@ import {
   registerHub,
   transferScooter,
   type FleetHub,
-  type ScooterStatus,
   type ScooterTransfer,
   type Subfleet,
 } from './api';
 import { InviteManager } from './InviteManager';
 import { describeSchedule } from './schedule';
-
-const STATUS_LABEL: Record<ScooterStatus, string> = {
-  AVAILABLE: 'disponível',
-  IN_USE: 'em uso',
-  MAINTENANCE: 'em manutenção',
-};
+import { STATUS_LABEL } from './scooterStatus';
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded' };
 

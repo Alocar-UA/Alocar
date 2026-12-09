@@ -91,7 +91,8 @@ export function updateOpeningHours(hubId: number, hours: OpeningHours): Promise<
   });
 }
 
-export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE';
+/** US12: POSSIBLE_THEFT (seen away from its hub) and RETIRED (lost) cannot be picked up. */
+export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'POSSIBLE_THEFT' | 'RETIRED';
 
 export interface Scooter {
   id: number;
