@@ -98,18 +98,25 @@ async function hubsOnMap(scope: Scope): Promise<HubOnMap[]> {
   );
 }
 
-/** Where the map opens: the middle of the hubs, else the first scooter seen, else mainland Portugal. */
-function centreOf(
+/** Close enough to tell the scooters of one hub apart. */
+const CLOSE_ZOOM = 17;
+
+/**
+ * Where the map opens: on every hub and every scooter seen; close on the only place it knows; on
+ * mainland Portugal when it knows none.
+ */
+function viewOf(
   hubs: HubOnMap[],
   positions: ScooterPosition[],
-): { at: [number, number]; zoom: number } {
-  if (hubs.length > 0) {
-    const latitude = hubs.reduce((sum, hub) => sum + hub.at[0], 0) / hubs.length;
-    const longitude = hubs.reduce((sum, hub) => sum + hub.at[1], 0) / hubs.length;
-    return { at: [latitude, longitude], zoom: 16 };
+): { bounds: [number, number][] } | { center: [number, number]; zoom: number } {
+  const places = [
+    ...hubs.map((hub) => hub.at),
+    ...positions.filter(located).map((p) => [p.latitude, p.longitude] as [number, number]),
+  ];
+  if (places.length === 0) {
+    return { center: [39.5, -8.0], zoom: 7 };
   }
-  const seen = positions.find(located);
-  return seen ? { at: [seen.latitude, seen.longitude], zoom: 16 } : { at: [39.5, -8.0], zoom: 7 };
+  return places.length === 1 ? { center: places[0], zoom: CLOSE_ZOOM } : { bounds: places };
 }
 
 function fetchLive(scope: Scope): Promise<Live> {
@@ -282,7 +289,8 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
 
   const { hubs } = load;
   const { positions, alerts, overdue } = load.live;
-  const centre = centreOf(hubs, positions);
+  // Only when the map is created: later refreshes do not move what the user is looking at.
+  const view = viewOf(hubs, positions);
   return (
     <>
       {refreshError && (
@@ -293,7 +301,11 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
       )}
       {feedback?.kind === 'done' && <p role="status">{feedback.message}</p>}
       {feedback?.kind === 'error' && <p role="alert">{feedback.message}</p>}
-      <MapContainer center={centre.at} zoom={centre.zoom} style={{ height: '450px' }}>
+      <MapContainer
+        {...view}
+        boundsOptions={{ padding: [30, 30], maxZoom: CLOSE_ZOOM }}
+        style={{ height: '450px' }}
+      >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
