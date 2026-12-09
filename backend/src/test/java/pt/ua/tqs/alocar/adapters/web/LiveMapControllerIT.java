@@ -330,6 +330,23 @@ class LiveMapControllerIT {
         assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
     }
 
+    /** A loss fine the resident could not pay stays owed; if the scooter comes back, the debt is waived. */
+    @Test
+    @Requirement("SCRUM-100")
+    void aLostScooterWhoseLossFineWasDeclinedComesBackWithTheDebtWaived() {
+        long use = pickUp(tr001, 30); // expected back at 09:05
+        clock.setLocal(2026, 11, 25, 9, 5);
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.franchisee())).hasStatus(HttpStatus.OK);
+        jdbc.update("UPDATE payments SET status = 'DECLINED' WHERE use_id = ? AND kind = 'LOSS'", use);
+
+        clock.setLocal(2026, 11, 26, 10, 0);
+        assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).contains((int) use);
+        assertThat(post("/api/v1/uses/{id}/loss-waiver", use, tokens.franchisee())).hasStatus(HttpStatus.OK);
+        assertThat(payment(use, "LOSS")).isEqualTo("WAIVED 30000");
+        assertThat(scooterStatus(tr001)).isEqualTo("AVAILABLE");
+        assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
+    }
+
     // --- helpers ---
 
     private void reading(String code, double latitude, double longitude, double speedKmh) {

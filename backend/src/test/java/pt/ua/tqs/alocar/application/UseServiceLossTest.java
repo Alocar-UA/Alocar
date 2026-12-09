@@ -214,6 +214,21 @@ class UseServiceLossTest {
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
     }
 
+    /** The resident could not pay the loss fine (it stays owed): when the scooter comes back, the debt goes. */
+    @Test
+    @Requirement("SCRUM-100")
+    void aDeclinedLossFineIsWaivedWithoutARefund() {
+        when(gateway.charge(anyLong(), eq(30_000L), anyString())).thenReturn(false);
+        Payment loss = declaredLostWithLossPayment();
+        assertThat(loss.getStatus()).isEqualTo(PaymentStatus.DECLINED);
+
+        serviceAt(LOST_AT.plusSeconds(60)).waiveLossFine(5L);
+
+        assertThat(loss.getStatus()).isEqualTo(PaymentStatus.WAIVED);
+        verify(gateway, never()).refund(anyLong(), anyLong(), anyString());
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
+    }
+
     // --- helpers ---
 
     private Payment declaredLostWithLossPayment() {

@@ -5,5 +5,7 @@ public enum PaymentStatus {
     PAID,
     DECLINED,
     /** US12: the loss fine given back because the scooter came back intact. */
-    REFUNDED
+    REFUNDED,
+    /** US12: the loss fine the resident still owed (declined), cancelled because the scooter came back intact. */
+    WAIVED
 }
