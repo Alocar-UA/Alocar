@@ -60,11 +60,13 @@ public class ParameterTypes {
         };
     }
 
-    @ParameterType("disponível|em uso|em manutenção")
+    @ParameterType("disponível|em uso|em manutenção|em possível roubo|retirada")
     public ScooterStatus estado(String value) {
         return switch (value) {
             case "disponível" -> ScooterStatus.AVAILABLE;
             case "em uso" -> ScooterStatus.IN_USE;
+            case "em possível roubo" -> ScooterStatus.POSSIBLE_THEFT;
+            case "retirada" -> ScooterStatus.RETIRED;
             default -> ScooterStatus.MAINTENANCE;
         };
     }
