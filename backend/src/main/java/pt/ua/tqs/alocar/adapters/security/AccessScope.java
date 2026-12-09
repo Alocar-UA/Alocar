@@ -8,13 +8,14 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.Caller;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.MaintenanceTicket;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
-import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Role;
 import pt.ua.tqs.alocar.domain.Scooter;
+import pt.ua.tqs.alocar.domain.ScooterAlertRepository;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.Subfleet;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
@@ -47,6 +48,7 @@ public class AccessScope {
     private final ResidentRepository residents;
     private final FranchiseRepository franchises;
     private final MaintenanceTicketRepository tickets;
+    private final ScooterAlertRepository alerts;
 
     public AccessScope(
             HubRepository hubs,
@@ -55,7 +57,8 @@ public class AccessScope {
             UseRepository uses,
             ResidentRepository residents,
             FranchiseRepository franchises,
-            MaintenanceTicketRepository tickets) {
+            MaintenanceTicketRepository tickets,
+            ScooterAlertRepository alerts) {
         this.hubs = hubs;
         this.subfleets = subfleets;
         this.scooters = scooters;
@@ -63,6 +66,7 @@ public class AccessScope {
         this.residents = residents;
         this.franchises = franchises;
         this.tickets = tickets;
+        this.alerts = alerts;
     }
 
     public boolean isFranchisor(Authentication auth) {
@@ -178,6 +182,16 @@ public class AccessScope {
             }
             case RESIDENT -> false;
         };
+    }
+
+    /**
+     * US12: the franchisee of the franchise of the alert's scooter acts on the alert and sees the route
+     * of a possible theft. The manager and the franchisor only read the alerts (lists).
+     */
+    public boolean alert(Authentication auth, Long alertId) {
+        Caller account = account(auth);
+        return account != null && franchiseeOwns(account, alertId, id -> alerts.findWithScooterById(id)
+                .map(a -> a.getScooter().getHub()).map(this::franchiseIdOf));
     }
 
     /** A RESIDENT token that names its resident; one without the residentId claim acts as nobody. */

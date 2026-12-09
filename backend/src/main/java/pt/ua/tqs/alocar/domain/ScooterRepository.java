@@ -3,10 +3,19 @@ package pt.ua.tqs.alocar.domain;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ScooterRepository extends JpaRepository<Scooter, Long> {
+
+    /** US12: the scooters of a franchise, for its live map. */
+    @EntityGraph(attributePaths = "hub")
+    List<Scooter> findByHubSubfleetFranchiseIdOrderByCodeAsc(Long franchiseId);
+
+    /** US12: the scooters of a residence (subfleet), for its manager's map. */
+    @EntityGraph(attributePaths = "hub")
+    List<Scooter> findByHubSubfleetIdOrderByCodeAsc(Long subfleetId);
 
     /** SCRUM-362: the telemetry names a scooter by its code (TR-001). */
     Optional<Scooter> findByCode(String code);
