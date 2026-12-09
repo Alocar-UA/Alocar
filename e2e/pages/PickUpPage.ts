@@ -7,6 +7,7 @@ export class PickUpPage {
   readonly error: Locator;
   readonly noScooters: Locator;
   readonly payButton: Locator;
+  readonly currentUseLink: Locator;
 
   constructor(private readonly page: Page) {
     this.total = page.getByText(/^Total a pagar:/);
@@ -15,6 +16,7 @@ export class PickUpPage {
     this.error = page.getByRole('alert');
     this.noScooters = page.getByText('Não há trotinetes livres neste hub.');
     this.payButton = page.getByRole('button', { name: 'Pagar e levantar' });
+    this.currentUseLink = page.getByRole('link', { name: 'Ver utilização em curso' });
   }
 
   async goto() {

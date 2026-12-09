@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PickUpPage } from './PickUpPage';
 import type { DayOfWeek, Hub, HubTariff, Scooter } from './api';
@@ -130,6 +131,11 @@ async function setDuration(minutes: string) {
   await userEvent.type(durationInput(), minutes);
 }
 
+/** The confirmation links to the use in progress, so the page needs a router. */
+function renderPage() {
+  render(<PickUpPage />, { wrapper: MemoryRouter });
+}
+
 describe('PickUpPage', () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -155,7 +161,7 @@ describe('PickUpPage', () => {
   });
 
   it('lists the hubs of the residence to choose from, with nothing chosen yet', async () => {
-    render(<PickUpPage />);
+    renderPage();
 
     await chooseHub('Hub Bloco A');
     expect(screen.getByRole('option', { name: 'Hub Bloco B' })).toBeInTheDocument();
@@ -163,7 +169,7 @@ describe('PickUpPage', () => {
   });
 
   it('shows the opening hours of the chosen hub', async () => {
-    render(<PickUpPage />);
+    renderPage();
 
     await chooseHub('Hub Bloco A');
 
@@ -171,7 +177,7 @@ describe('PickUpPage', () => {
   });
 
   it('offers only the free scooters of the chosen hub', async () => {
-    render(<PickUpPage />);
+    renderPage();
 
     await chooseHub('Hub Bloco A');
 
@@ -184,7 +190,7 @@ describe('PickUpPage', () => {
   });
 
   it('says when the hub has no free scooters and offers nothing to pay', async () => {
-    render(<PickUpPage />);
+    renderPage();
 
     await chooseHub('Hub Bloco B');
 
@@ -192,8 +198,22 @@ describe('PickUpPage', () => {
     expect(screen.queryByRole('button', { name: 'Pagar e levantar' })).not.toBeInTheDocument();
   });
 
+  it('after picking up, links to the use in progress (US04)', async () => {
+    renderPage();
+    await chooseHub('Hub Bloco A');
+    await userEvent.click(await screen.findByRole('radio', { name: 'TR-001' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar e levantar' }));
+
+    await screen.findByRole('status');
+    expect(screen.getByRole('link', { name: 'Ver utilização em curso' })).toHaveAttribute(
+      'href',
+      '/utilizacao',
+    );
+  });
+
   it('asks the duration within the tariff limits, starting at the minimum', async () => {
-    render(<PickUpPage />);
+    renderPage();
 
     await chooseHub('Hub Bloco A');
 
@@ -205,7 +225,7 @@ describe('PickUpPage', () => {
   });
 
   it('shows the price before paying and updates it with the duration (BR4)', async () => {
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
     await screen.findByRole('group', { name: 'Trotinete' });
 
@@ -216,7 +236,7 @@ describe('PickUpPage', () => {
   });
 
   it('tells the late fine before picking up (BR8)', async () => {
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
 
     expect(
@@ -225,7 +245,7 @@ describe('PickUpPage', () => {
   });
 
   it('a duration outside the limits shows them and cannot be paid', async () => {
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
     await userEvent.click(await screen.findByRole('radio', { name: 'TR-001' }));
 
@@ -237,7 +257,7 @@ describe('PickUpPage', () => {
   });
 
   it('cannot pay before choosing a scooter', async () => {
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
 
     await screen.findByRole('group', { name: 'Trotinete' });
@@ -246,7 +266,7 @@ describe('PickUpPage', () => {
   });
 
   it('pays and picks up the scooter, then shows until when and how much (US03)', async () => {
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
     await userEvent.click(await screen.findByRole('radio', { name: 'TR-001' }));
     await setDuration('60');
@@ -265,7 +285,7 @@ describe('PickUpPage', () => {
 
   it('shows the server refusal as it comes and lets the resident try again', async () => {
     useServer({ 'POST /api/v1/uses': () => reply(409, { detail: 'O hub está fechado' }) });
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
     await userEvent.click(await screen.findByRole('radio', { name: 'TR-001' }));
 
@@ -277,7 +297,7 @@ describe('PickUpPage', () => {
 
   it('shows a declined payment as the server says it', async () => {
     useServer({ 'POST /api/v1/uses': () => reply(402, { detail: 'Pagamento recusado' }) });
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
     await userEvent.click(await screen.findByRole('radio', { name: 'TR-001' }));
 
@@ -288,7 +308,7 @@ describe('PickUpPage', () => {
 
   it('says when the hubs cannot be loaded', async () => {
     useServer({ 'GET /api/v1/hubs': () => reply(500, { detail: 'Erro interno' }) });
-    render(<PickUpPage />);
+    renderPage();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar os hubs: Erro interno',
@@ -297,14 +317,14 @@ describe('PickUpPage', () => {
 
   it('says when the residence has no hubs', async () => {
     useServer({ 'GET /api/v1/hubs': () => reply(200, []) });
-    render(<PickUpPage />);
+    renderPage();
 
     expect(await screen.findByText('A sua residência ainda não tem hubs.')).toBeInTheDocument();
   });
 
   it('says when the hub cannot be loaded', async () => {
     useServer({ 'GET /api/v1/hubs/1/tariff': () => reply(404, { detail: 'Hub 1 not found' }) });
-    render(<PickUpPage />);
+    renderPage();
 
     await chooseHub('Hub Bloco A');
 
@@ -321,7 +341,7 @@ describe('PickUpPage', () => {
           answerHubA = () => resolve(reply(200, SCOOTERS));
         }) as ReturnType<typeof reply>,
     });
-    render(<PickUpPage />);
+    renderPage();
     await chooseHub('Hub Bloco A');
     await userEvent.selectOptions(hubSelect(), 'Hub Bloco B');
     await screen.findByText('Não há trotinetes livres neste hub.');

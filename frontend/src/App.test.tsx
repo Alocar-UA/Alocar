@@ -14,6 +14,7 @@ function signInAs(
   email = 'conta@alocar.demo',
   scopeName = 'Aveiro',
   franchiseId: number | null = null,
+  residentId: number | null = null,
   subfleetId: number | null = null,
 ) {
   saveSession({
@@ -23,7 +24,7 @@ function signInAs(
       accountId: 1,
       email,
       role,
-      residentId: null,
+      residentId,
       subfleetId,
       franchiseId,
       scopeName,
@@ -89,13 +90,13 @@ describe('App', () => {
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
-  it('shows the resident the hubs and Levantar', async () => {
+  it('shows the resident the hubs, Levantar and Utilização em curso', async () => {
     signInAs('RESIDENT');
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Hubs', 'Levantar']);
+    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso']);
     expect(screen.queryByRole('link', { name: 'Horário do hub' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Frota' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Franquias' })).not.toBeInTheDocument();
@@ -117,6 +118,34 @@ describe('App', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
     expect(screen.queryByRole('link', { name: 'Levantar' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Utilização em curso opens the use in progress of the resident in the session', async () => {
+    signInAs('RESIDENT', 'residente@exemplo.pt', 'Residente', null, 3);
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Utilização em curso' }));
+
+    expect(screen.getByRole('heading', { name: 'Utilização em curso' })).toBeInTheDocument();
+    expect(await screen.findByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/residents/3/uses');
+  });
+
+  it('Utilização em curso without a resident in the session asks nothing', () => {
+    signInAs('RESIDENT');
+    renderAt('/utilizacao');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Utilização em curso is only for residents', () => {
+    signInAs('MANAGER');
+    renderAt('/utilizacao');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByRole('link', { name: 'Utilização em curso' })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -161,7 +190,7 @@ describe('App', () => {
   });
 
   it('shows the manager the maintenance tickets of the own residence (US13, BR12)', async () => {
-    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, 10);
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, null, 10);
     renderAt('/');
 
     await userEvent.click(screen.getByRole('link', { name: 'Manutenção' }));
@@ -185,7 +214,7 @@ describe('App', () => {
   });
 
   it('shows the manager the live map of the own residence (US12, BR12)', async () => {
-    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, 10);
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias', null, null, 10);
     renderAt('/');
 
     await userEvent.click(screen.getByRole('link', { name: 'Mapa' }));

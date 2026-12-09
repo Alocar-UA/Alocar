@@ -1,6 +1,7 @@
 import { startTransition } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { ActivatePage } from './ActivatePage';
+import { CurrentUsePage } from './CurrentUsePage';
 import { FleetPage } from './FleetPage';
 import { HubHoursPage } from './HubHoursPage';
 import { FranchisesPage } from './FranchisesPage';
@@ -18,6 +19,7 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   RESIDENT: [
     { to: '/', label: 'Hubs' },
     { to: '/levantar', label: 'Levantar' },
+    { to: '/utilizacao', label: 'Utilização em curso' },
   ],
   MANAGER: [
     { to: '/', label: 'Hubs' },
@@ -46,6 +48,15 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+function ResidentCurrentUse() {
+  const { session } = useSession();
+  const residentId = session?.me.residentId ?? null;
+  if (residentId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <CurrentUsePage residentId={residentId} />;
 }
 
 /** US13: the franchisee works on the own franchise's tickets, the manager reads the own residence's (BR12). */
@@ -156,6 +167,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/levantar']}>
                 <h2>Levantar trotinete</h2>
                 <PickUpPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/utilizacao"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/utilizacao']}>
+                <h2>Utilização em curso</h2>
+                <ResidentCurrentUse />
               </RequireRole>
             }
           />
