@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -61,6 +62,11 @@ public class FleetService {
      * (US09). The franchise is locked while the name is checked, so the name stays unique in it.
      */
     public Hub registerHub(Long subfleetId, String name, String block, int capacity) {
+        return registerHub(subfleetId, name, block, capacity, null);
+    }
+
+    /** US12: the hub is placed on the map when its location is given (null: not on the map). */
+    public Hub registerHub(Long subfleetId, String name, String block, int capacity, GeoPoint location) {
         Subfleet subfleet = subfleetRepository
                 .findById(subfleetId)
                 .orElseThrow(() -> new NotFoundException("Subfleet " + subfleetId + " not found"));
@@ -69,6 +75,7 @@ public class FleetService {
                 .findByIdForUpdate(franchiseId)
                 .orElseThrow(() -> new NotFoundException("Franchise " + franchiseId + " not found"));
         Hub hub = new Hub(name.strip(), block.strip(), capacity, subfleet, null, null);
+        hub.locateAt(location);
         if (hubRepository.existsBySubfleetFranchiseIdAndNameIgnoreCase(franchiseId, hub.getName())) {
             throw new BusinessRuleException(HUB_NAME_TAKEN, "A franquia já tem um hub com este nome");
         }
