@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -79,7 +78,6 @@ class DemoAccountsInitializerTest {
     }
 
     @Test
-    @Requirement("SCRUM-361")
     void aDemoAccountWithAPendingActivationLinkIsLeftAlone() {
         // Someone was invited to it (or is being re-invited): the link, not the demo password, decides.
         Account manager = seededDemo(Account.invitedManager(5L, "gestor.acacias@alocar.demo", NOW));

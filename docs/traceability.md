@@ -6,14 +6,26 @@ Atualizar no mesmo PR que adiciona ou altera um teste. Os cenários Gherkin têm
 
 Cada método de teste JUnit tem `@Requirement("SCRUM-n")` (xray-junit-extensions) com a chave da história
 que cobre, para o Xray ligar o Test à história quando o CI importa os resultados. A anotação vai no método:
-a biblioteca não a lê na classe. Exceção: os testes de `OpenApiDocsIT` que não cobrem nenhuma história (o do esquema bearer cobre a SCRUM-361). Os cenários
-Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM-n` em cada cenário, ainda por fazer.
+a biblioteca não a lê na classe. Só se põem chaves de Stories: o Xray recusa a importação inteira se
+`@Requirement` nomear uma Task («is not a requirement»). Por isso os testes que só cobrem a Task
+SCRUM-361 (login, tokens, matriz de acesso, contas de demonstração, ativação) não têm `@Requirement`;
+os testes de âmbito BR12 de um endpoint apontam para a Story desse endpoint (ex.: horário → SCRUM-97).
+Exceção: os testes de `OpenApiDocsIT`, que não cobrem nenhuma história. Os cenários
+Gherkin não levam `@Requirement`: cada cenário tem a etiqueta `@SCRUM-n` da sua história (QA Manual §2.3) e a
+funcionalidade tem `@REQ_SCRUM-n`, que é a etiqueta que o Xray documenta para criar a ligação à história.
+Duas exceções, pela regra de só ligar às histórias: o `br12_ambito_por_papel.feature` não tem etiqueta de
+história, porque prova o login (tarefa SCRUM-361); o `scrum362_telemetria.feature` não tem `@REQ_SCRUM-n`,
+porque os seus cenários são de duas histórias (BR9 do mapa, `@SCRUM-100`; BR11 da avaria, `@SCRUM-101`).
+
+Os cenários ainda chegam ao Xray pelo import JUnit, como Tests Generic. A sincronização dos `.feature` como
+Tests Cucumber, a etiqueta `@TEST_SCRUM-n` e a importação do `cucumber.json` (QA Manual §2.3) ficam para a
+SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existem.
 
 ## Histórias
 
 | História | Jira | Estado | Testes de aceitação (Gherkin) | Testes de integração |
 | -------- | ---- | ------ | ----------------------------- | -------------------- |
-| US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`, `aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount`), `PasswordPolicyTest`, `SignUpRequestTest` |
+| US01 Criar conta pelo link de adesão da residência (com a password de entrada, SCRUM-361) | SCRUM-89 | Feito (API + UI, ecrã `/aderir`) | `us01_criar_conta.feature` (5 cenários) | `ResidentControllerIT` (incl. `residentWhoSignsUpLogsInWithTheirPassword`, `passwordShorterThanThePolicyIsABadRequestWithItsMessage`, `aNamesakeOfADemoResidentWhoSignsUpIsNotADemoAccount`), `PasswordPolicyTest`, `SignUpRequestTest`; frontend: `JoinPage.test.tsx`, `api.test.ts` (`signUp`), `App.test.tsx` (`/aderir` com e sem sessão); E2E: `resident-signup.spec.ts` |
 | US02 Ver trotinetes livres e horário do hub | SCRUM-90 | Feito (API) | — | `HubControllerIT.listHubsShowsOpeningHoursAndFreeScooters`, `UseControllerIT.hubListsItsScootersWithStatus` |
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | Feito (API) | `us03_levantar_trotinete.feature` (6 cenários) | `UseControllerIT` |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory` |
@@ -25,8 +37,26 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US13 Abrir ticket de manutenção a partir das avarias | SCRUM-101 | Feito (API + UI) | `us13_ticket_manutencao.feature` (7 cenários) | `MaintenanceControllerIT` (incl. BR12: gestor, franqueador, franqueado de outra cidade e residente), `FaultControllerIT.residentReportsAFaultAndTheScooterGoesToMaintenance` (`Location` e prazo), `AccessControlIT` (BR12); frontend: `MaintenancePage.test.tsx`, `App.test.tsx` |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
-| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-361 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
+| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-104 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
 | US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
+
+## Testes end-to-end (Playwright, `e2e/`)
+
+Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste que comprova uma Story tem
+`story('SCRUM-n')`, que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o
+ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359) têm `task('SCRUM-n')`:
+só a etiqueta, porque o Xray recusa Tasks como requisito.
+
+| História / regra | Jira | Testes E2E |
+| ---------------- | ---- | ---------- |
+| US01 Criar conta pelo link de adesão | SCRUM-89 | `resident-signup.spec.ts` (criar conta com o link, entrar e ver o menu do residente; link inexistente) |
+| US02 Ver trotinetes livres e horário do hub | SCRUM-90 | `hubs.spec.ts`, `hub-hours.spec.ts` (o residente vê o horário novo) |
+| US09 Horário do hub | SCRUM-97 | `hub-hours.spec.ts` (guardar dias e horas; pedir as horas sem «Aberto 24 horas») |
+| US11 Registar hubs e trotinetes e transferir | SCRUM-99 | `fleet.spec.ts` (registar hub, adicionar trotinete, transferir e ver o histórico) |
+| Login, ativação e BR12 (inclui US16 parcial) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
+| Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, horário, frota, franquias) |
+
+US03, US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do seu ecrã.
 
 ## Regras de negócio
 
@@ -98,7 +128,7 @@ Gherkin não levam `@Requirement`: o QA Manual (§2.3) prevê a etiqueta `@SCRUM
   login, a ativação, a adesão, `/actuator/health` e a documentação OpenAPI; um caminho desconhecido em
   `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
   (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
-  (`/entrar`) e Ativar conta (`/ativar?token=`), o token fica em `sessionStorage` e o menu depende do
+  (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01), o token fica em `sessionStorage` e o menu depende do
   papel. A tarifa (US14) e o link de adesão (US08) ainda não têm ecrã. US16 está só em parte: o franqueador regista
   a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não

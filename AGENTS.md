@@ -33,6 +33,8 @@ All names of people, companies, places and condominiums must be fictional. Use o
 - Frontend: React 18 + Vite + TypeScript. Code in `frontend/`.
   - `npm run lint`, `npm run format:check`, `npm test`, `npm run build`.
 - Full stack: `docker compose up --build`.
+- End-to-end tests: Playwright + TypeScript in `e2e/` (see `e2e/README.md`), run against the full stack.
+  - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npx playwright test` (needs `E2E_DEMO_PASSWORD`).
 
 ## Code organization (backend)
 
@@ -51,6 +53,8 @@ All names of people, companies, places and condominiums must be fictional. Use o
 - Persistence and REST endpoints get integration tests named `*IT` using Testcontainers PostgreSQL.
 - Core stories get Gherkin scenarios (Portuguese, `backend/src/test/resources/features`, run by `CucumberIT`)
   tagged with the story and rule IDs (`@US03`, `@BR3`). Update `docs/traceability.md` in the same PR.
+- A story that adds or changes a screen gets a Playwright test in `e2e/tests/` with `story('SCRUM-n')`
+  and Page Objects in `e2e/pages/`, in the same PR.
 - Do not delete, skip or weaken an existing test to make the build pass. Explain failing tests instead.
 - The build (`./mvnw verify`, frontend lint/test/build) must pass locally before opening a PR.
 
