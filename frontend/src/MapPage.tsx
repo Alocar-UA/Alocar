@@ -434,7 +434,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
       <p>
         <small>
           {canAct
-            ? 'Possível roubo: «Recuperada» volta a pôr a trotinete disponível, «Perdida» tira-a da frota; se voltar ao hub, o alerta fecha sozinho. Excesso de velocidade: descarte o alerta ou abra um ticket de manutenção.'
+            ? 'Possível roubo: «Recuperada» volta a pôr a trotinete disponível (use-a com a trotinete já no hub: longe dele, a leitura seguinte abre outro alerta), «Perdida» tira-a da frota de vez; se voltar ao hub, o alerta fecha sozinho. Excesso de velocidade: descarte o alerta ou abra um ticket de manutenção.'
             : 'O franqueado trata os alertas; aqui só se consultam.'}
         </small>
       </p>
