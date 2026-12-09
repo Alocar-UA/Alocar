@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterPositionRepository;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
@@ -27,6 +28,7 @@ public class TelemetryService {
     private final ScooterPositionRepository positions;
     private final TelemetryReadingRepository readings;
     private final MaintenanceService maintenance;
+    private final AlertService alerts;
     private final Clock clock;
 
     public TelemetryService(
@@ -34,18 +36,21 @@ public class TelemetryService {
             ScooterPositionRepository positions,
             TelemetryReadingRepository readings,
             MaintenanceService maintenance,
+            AlertService alerts,
             Clock clock) {
         this.scooters = scooters;
         this.positions = positions;
         this.readings = readings;
         this.maintenance = maintenance;
+        this.alerts = alerts;
         this.clock = clock;
     }
 
     /**
      * BR9: keeps a reading of a scooter and moves it to that position. A reading of a scooter the
      * network does not know, or one not newer than the scooter's last reading (repeated delivery or an
-     * old retained message), is ignored. Returns whether the reading was kept.
+     * old retained message), is ignored. A kept reading may open or close an alert (US12, BR10).
+     * Returns whether the reading was kept.
      */
     public boolean record(String scooterCode, Instant recordedAt, double latitude, double longitude, Double speedKmh) {
         Optional<Scooter> found = scooters.findByCode(scooterCode);
@@ -61,6 +66,7 @@ public class TelemetryService {
             return false;
         }
         readings.save(reading);
+        alerts.onReading(scooter, new GeoPoint(latitude, longitude), speedKmh, recordedAt);
         return true;
     }
 

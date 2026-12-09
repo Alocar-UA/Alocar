@@ -99,6 +99,48 @@ public class Scooter {
         status = ScooterStatus.AVAILABLE;
     }
 
+    /** US12 (BR10): an available scooter was seen away from its hub, so it may have been stolen. */
+    public void flagPossibleTheft() {
+        if (!isAvailable()) {
+            throw new IllegalStateException("Scooter " + code + " is not available");
+        }
+        status = ScooterStatus.POSSIBLE_THEFT;
+    }
+
+    /** US12 (BR10): the scooter that may have been stolen is back, so it is available again. */
+    public void recover() {
+        requirePossibleTheft();
+        status = ScooterStatus.AVAILABLE;
+    }
+
+    /** US12 (BR10): the franchisee gave up the scooter that may have been stolen. */
+    public void retire() {
+        requirePossibleTheft();
+        status = ScooterStatus.RETIRED;
+    }
+
+    /** US12: the resident never returned the scooter and the franchisee declared it lost. */
+    public void declareLost() {
+        if (status != ScooterStatus.IN_USE) {
+            throw new IllegalStateException("Scooter " + code + " is not in use");
+        }
+        status = ScooterStatus.RETIRED;
+    }
+
+    /** US12: the lost scooter came back intact, so it is available again at its hub. */
+    public void returnFound() {
+        if (status != ScooterStatus.RETIRED) {
+            throw new IllegalStateException("Scooter " + code + " is not retired");
+        }
+        status = ScooterStatus.AVAILABLE;
+    }
+
+    private void requirePossibleTheft() {
+        if (status != ScooterStatus.POSSIBLE_THEFT) {
+            throw new IllegalStateException("Scooter " + code + " is not flagged as possibly stolen");
+        }
+    }
+
     /**
      * US11 (UC8): moves an available scooter to a hub of another subfleet of the same franchise
      * (BR1) and returns the record of the transfer. The target hub's capacity is checked by the

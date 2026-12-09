@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -17,20 +18,23 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 import pt.ua.tqs.alocar.domain.MaintenanceTicket;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Resident;
+import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Role;
 import pt.ua.tqs.alocar.domain.Scooter;
+import pt.ua.tqs.alocar.domain.ScooterAlert;
+import pt.ua.tqs.alocar.domain.ScooterAlertRepository;
+import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.ScooterStatus;
 import pt.ua.tqs.alocar.domain.Subfleet;
-import pt.ua.tqs.alocar.domain.Use;
-import pt.ua.tqs.alocar.domain.HubRepository;
-import pt.ua.tqs.alocar.domain.ResidentRepository;
-import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.SubfleetRepository;
+import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 class AccessScopeTest {
@@ -50,6 +54,8 @@ class AccessScopeTest {
     private static final long USE_1 = 50L;
     private static final long TICKET_A = 60L; // scooter of hub A, Porto
     private static final long TICKET_C = 61L; // scooter of hub C, Aveiro
+    private static final long ALERT_A = 70L; // scooter of hub A, Porto
+    private static final long ALERT_C = 71L; // scooter of hub C, Aveiro
     private static final long MISSING = 999L;
 
     private final HubRepository hubs = mock(HubRepository.class);
@@ -59,8 +65,9 @@ class AccessScopeTest {
     private final ResidentRepository residents = mock(ResidentRepository.class);
     private final FranchiseRepository franchises = mock(FranchiseRepository.class);
     private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
+    private final ScooterAlertRepository alerts = mock(ScooterAlertRepository.class);
     private final AccessScope scope =
-            new AccessScope(hubs, subfleets, scooters, uses, residents, franchises, tickets);
+            new AccessScope(hubs, subfleets, scooters, uses, residents, franchises, tickets, alerts);
 
     private final Authentication franchiseePorto = token(Role.FRANCHISEE, null, null, PORTO);
     private final Authentication franchiseeAveiro = token(Role.FRANCHISEE, null, null, AVEIRO);
@@ -102,6 +109,12 @@ class AccessScopeTest {
         when(uses.findById(USE_1)).thenReturn(Optional.of(use));
         when(tickets.findById(TICKET_A)).thenReturn(Optional.of(ticketA));
         when(tickets.findById(TICKET_C)).thenReturn(Optional.of(ticketC));
+        GeoPoint away = new GeoPoint(40.64, -8.65);
+        when(alerts.findWithScooterById(ALERT_A))
+                .thenReturn(Optional.of(withId(ScooterAlert.theft(scooterA, away, reported), ALERT_A)));
+        when(alerts.findWithScooterById(ALERT_C))
+                .thenReturn(Optional.of(withId(ScooterAlert.theft(scooterC, away, reported), ALERT_C)));
+        when(alerts.findWithScooterById(MISSING)).thenReturn(Optional.empty());
         when(franchises.existsById(PORTO)).thenReturn(true);
         when(franchises.existsById(AVEIRO)).thenReturn(true);
         when(hubs.findById(MISSING)).thenReturn(Optional.empty());
@@ -360,6 +373,44 @@ class AccessScopeTest {
             assertThat(scope.readTicket(franchiseePorto, MISSING)).isTrue();
             assertThat(scope.readTicket(managerA, MISSING)).isTrue();
             assertThat(scope.readTicket(franchisor, MISSING)).isTrue();
+        }
+    }
+
+    /** US12: only the franchisee of the scooter's franchise acts on its alerts and sees its route. */
+    @Nested
+    class Alerts {
+        @Test
+        @Requirement("SCRUM-100")
+        void franchiseeOfTheScootersFranchiseActsOnTheAlert() {
+            assertThat(scope.alert(franchiseePorto, ALERT_A)).isTrue();
+            assertThat(scope.alert(franchiseeAveiro, ALERT_A)).isFalse();
+            assertThat(scope.alert(franchiseeAveiro, ALERT_C)).isTrue();
+            assertThat(scope.alert(managerA, ALERT_A)).isFalse();
+            assertThat(scope.alert(franchisor, ALERT_A)).isFalse();
+            assertThat(scope.alert(resident1, ALERT_A)).isFalse();
+            assertThat(scope.alert(null, ALERT_A)).isFalse();
+        }
+
+        @Test
+        @Requirement("SCRUM-100")
+        void missingAlertPassesForTheFranchiseeOnly() {
+            assertThat(scope.alert(franchiseePorto, MISSING)).isTrue();
+            assertThat(scope.alert(managerA, MISSING)).isFalse();
+        }
+    }
+
+    /** US12: a scooter not returned is declared lost, and its loss fine waived, by the franchisee of its hub. */
+    @Nested
+    class ScooterLoss {
+        @Test
+        @Requirement("SCRUM-100")
+        void franchiseeOfTheUsesHubManagesItsLoss() {
+            assertThat(scope.manageUse(franchiseePorto, USE_1)).isTrue();
+            assertThat(scope.manageUse(franchiseeAveiro, USE_1)).isFalse();
+            assertThat(scope.manageUse(resident1, USE_1)).isFalse();
+            assertThat(scope.manageUse(managerA, USE_1)).isFalse();
+            assertThat(scope.manageUse(franchisor, USE_1)).isFalse();
+            assertThat(scope.manageUse(franchiseePorto, MISSING)).isTrue();
         }
     }
 

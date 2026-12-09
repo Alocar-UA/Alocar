@@ -84,6 +84,7 @@ public class UseSteps {
     private final Map<String, Account> managerByResidence = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
     private MvcTestResult lastResult;
+    private Long lastStartedUse;
     private Franchise franchise;
     private Long lastTicketId;
     private Account franchisee;
@@ -132,6 +133,7 @@ public class UseSteps {
                 .exchange();
         if (lastResult.getResponse().getStatus() == 201) {
             activeUseByResident.put(resident, jsonNumber("$.id").longValue());
+            lastStartedUse = jsonNumber("$.id").longValue();
         }
     }
 
@@ -266,7 +268,7 @@ public class UseSteps {
     }
 
     /** BR12: the Authorization header of the franchisee of another city (franchise and account created here). */
-    private String otherFranchiseeAuthorization() {
+    String otherFranchiseeAuthorization() {
         Franchise other = franchises.save(new Franchise("Outra cidade" + suffix));
         Account otherFranchisee = accounts.save(Account.invitedFranchisee(
                 other.getId(), "franqueado.outra." + suffix.replace(" #", "") + "@exemplo.pt", clock.instant()));
@@ -404,6 +406,16 @@ public class UseSteps {
         return hubByName.get(hub).getId();
     }
 
+    /** Lets other steps of the same scenario (e.g. {@link LiveMapSteps}) place a hub created here. */
+    Hub hubOf(String hub) {
+        return hubByName.get(hub);
+    }
+
+    /** Lets other steps of the same scenario reach a residence created here. */
+    Long subfleetIdOf(String residence) {
+        return subfleetByName.get(residence).getId();
+    }
+
     /** Lets other steps of the same scenario (e.g. {@link TelemetrySteps}) reach a scooter created here. */
     Scooter scooterOf(String code) {
         return scooterByCode.get(code);
@@ -433,6 +445,16 @@ public class UseSteps {
     @Então("não vê nenhum aviso")
     public void seesNoWarning() {
         assertThat(this.<String>json("$.returnWarning")).isNull();
+    }
+
+    /** The use started last in this scenario (US12: its expected end sets how late it is). */
+    Long lastStartedUse() {
+        return lastStartedUse;
+    }
+
+    /** Lets other steps of the same scenario answer «o pedido é aceite» or «recusado pela …». */
+    void lastResult(MvcTestResult result) {
+        lastResult = result;
     }
 
     /** Lets other steps of the same scenario reach the use a resident started here. */

@@ -26,3 +26,12 @@ groups:
           severity: warning
         annotations:
           summary: "SLO1: p95 de POST /uses acima de 500 ms nos últimos 5 minutos"
+
+      - alert: AlocarSLO4AlertDetection
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(alocar_alerts_detection_seconds_bucket{application="alocar"}[15m]))) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SLO4: p95 da deteção de alertas acima de 10 s nos últimos 15 minutos (com o ecrã a atualizar de 5 em 5 s, o franqueado já não os vê em 15 s)"
