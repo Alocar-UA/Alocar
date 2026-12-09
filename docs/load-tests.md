@@ -17,7 +17,7 @@ threshold falhar, e o job de CI falha.
 | SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | Não medido pelo k6: a telemetria chega por MQTT a partir do simulador (SCRUM-362); medir o atraso precisa de uma métrica no Prometheus, fora deste PR |
 | SLO4 | Alerta de roubo ≤ 15 s | Não medido pelo k6: precisa de um cenário do simulador com roubo e de medir o tempo até ao alerta, fora deste PR |
 | SLO5 | p95 de terminar a utilização e cobrar < 1 s | Medido em `POST /uses/{id}/return` |
-| SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | Não é k6: sonda no Prometheus (SCRUM-360). O k6 só verifica `GET /actuator/health` no arranque |
+| SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | Não é k6: sonda no Prometheus (SCRUM-360). O k6 só verifica no arranque que `GET /api/v1/hubs` responde 401 (o actuator está na porta de gestão 8081, que o compose não publica) |
 
 Nota: o QA Manual v1 chama `POST /uses/{id}/end` ao endpoint do SLO5; o endpoint real é
 `POST /uses/{id}/return`.

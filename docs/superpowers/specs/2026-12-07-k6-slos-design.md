@@ -24,7 +24,7 @@ com um resumo que serve de prova para o checkpoint da I5 («resultados de testes
 | SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes (40 leituras/s) | **Não medido**: precisa do simulador (SCRUM-362), que ainda não está no repositório, nem existe endpoint de telemetria |
 | SLO4 | Alerta de roubo ≤ 15 s | **Não medido**: precisa do simulador e da deteção de roubo (BR9–BR10), por implementar |
 | SLO5 | p95 de «terminar utilização e cobrar» < 1 s, com o pagamento em sandbox | **Medido** pelo k6, no endpoint real `POST /uses/{id}/return` (o QA Manual diz `/end`, que não existe) |
-| SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | **Não é k6**: sonda no Prometheus (SCRUM-360). O k6 só verifica `GET /actuator/health` no arranque |
+| SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | **Não é k6**: sonda no Prometheus (SCRUM-360). O k6 só verifica no arranque que `GET /api/v1/hubs` responde 401 |
 
 Correção a fazer no QA Manual (sugestão nossa): `POST /uses/{id}/end` → `POST /uses/{id}/return`.
 
@@ -35,7 +35,7 @@ levantar e devolver trotinetes ao mesmo tempo, enquanto outros consultam o hub.
 
 **Preparação (`setup()`), só pela API pública, sem tocar na base de dados:**
 
-1. `GET /actuator/health` tem de dar 200 (senão o teste aborta).
+1. `GET /api/v1/hubs` sem token tem de dar 401 (senão o teste aborta). O actuator passou para a porta de gestão 8081 (SCRUM-360), que o compose não publica.
 2. Login do franqueado de demonstração (`franqueado.valedaria@alocar.demo`, password em `DEMO_PASSWORD`).
 3. Cria uma subfrota nova («Residência Carga k6 <run>»), com ceil(N/50) hubs de capacidade 50 e N trotinetes,
    onde N = soma dos VUs máximos de todos os cenários (2 no `smoke`, 150 no `short` e no `full`).

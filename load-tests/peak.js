@@ -46,7 +46,9 @@ function login(email, pass, step, checkName) {
 
 export function setup() {
   if (!DEMO_PASSWORD) fail('DEMO_PASSWORD em falta (password do franqueado de demonstração)');
-  expect(http.get(`${BASE_URL}/actuator/health`), 200, 'health');
+  // The actuator lives on the management port (8081), which compose does not publish; a 401 from the
+  // API proves the backend answers and requires a token (BR12).
+  expect(http.get(`${API}/hubs`), 401, 'API responde');
 
   const runId = Date.now().toString(36);
   const n = residentsNeeded(PROFILE);
