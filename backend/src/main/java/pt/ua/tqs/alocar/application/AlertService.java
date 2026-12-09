@@ -39,7 +39,8 @@ import pt.ua.tqs.alocar.domain.SubfleetRepository;
  * </ul>
  *
  * <p>At most one open alert of each kind per scooter. SLO4: alocar.alerts.detection times each alert from
- * its reading to the moment it is open (target: 15 s).
+ * its reading to the moment it is open (target: 10 s, so with the screen's 5 s polling it is seen within
+ * 15 s).
  */
 @Service
 @Transactional
@@ -49,6 +50,9 @@ public class AlertService {
     public static final String ALERT_WRONG_KIND = "ALERT_WRONG_KIND";
     public static final String SCOOTER_HAS_OPEN_TICKET = "SCOOTER_HAS_OPEN_TICKET";
     public static final String SCOOTER_POSSIBLY_STOLEN = "SCOOTER_POSSIBLY_STOLEN";
+
+    /** SLO4: 15 s to the franchisee's screen, which polls every 5 s; the backend has the other 10 s. */
+    static final Duration SLO4_BACKEND_BUDGET = Duration.ofSeconds(10);
 
     private static final Logger LOG = LoggerFactory.getLogger(AlertService.class);
 
@@ -82,6 +86,7 @@ public class AlertService {
         this.detection = Timer.builder("alocar.alerts.detection")
                 .description("SLO4: time from the reading that raised an alert to the alert being open")
                 .publishPercentileHistogram()
+                .serviceLevelObjectives(SLO4_BACKEND_BUDGET)
                 .register(registry);
     }
 
