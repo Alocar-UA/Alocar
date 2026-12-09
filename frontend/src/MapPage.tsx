@@ -309,6 +309,9 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          // The page sends no Referer (index.html, so activation tokens never leak); OpenStreetMap's
+          // tile usage policy blocks requests without one, so the tiles send the origin only.
+          referrerPolicy="strict-origin-when-cross-origin"
         />
         {hubs.map((hub) => (
           <Circle key={hub.id} center={hub.at} radius={HUB_RADIUS_METERS} />
