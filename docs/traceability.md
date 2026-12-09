@@ -115,7 +115,11 @@ US03, US04 e US06 ainda não têm ecrã; o teste E2E de cada uma entra no PR do 
   OpenStreetMap, que precisam de internet (os testes E2E bloqueiam-nos). A página não manda `Referer`
   (`index.html`), mas o OpenStreetMap recusa mosaicos sem ele, por isso a camada do mapa manda só a origem.
   O raio de 50 m e o limite de 35 km/h são globais (`alocar.telemetry.speeding-threshold-kmh` e `hub-radius-meters`, «proposta»). O percurso só existe
-  para um alerta de roubo, desde que abriu até fechar, e só o franqueado o vê (RGPD). Uma trotinete
+  para um alerta de roubo, desde que abriu até fechar, e só o franqueado o vê (RGPD). O mapa abre a
+  mostrar todos os hubs e trotinetes que conhece (perto, se só conhecer um sítio; Portugal continental, se
+  não conhecer nenhum) e as atualizações não o mexem. «Dar como perdida» pede confirmação no browser
+  (`window.confirm`, com o nome do residente), porque cobra a coima por perda (300 €) e tira a trotinete
+  da frota; as outras ações não pedem. Uma trotinete
   roubada durante uma utilização não abre alerta de roubo: fica coberta pela coima da BR8 e, com 48 h, pode
   ser dada como perdida. SLO4: o alerta tem de chegar ao ecrã em 15 s; como o ecrã atualiza de 5 em 5 s, o
   backend tem 10 s (métrica `alocar_alerts_detection_seconds`, regra `AlocarSLO4AlertDetection`, painel no

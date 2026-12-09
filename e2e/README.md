@@ -26,6 +26,10 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 - Os testes são independentes e podem correr várias vezes na mesma base: tudo o que criam tem um
   sufixo de `unique()`, e nunca mudam dados de demonstração que outros testes leem.
 - Sem `waitForTimeout` nem seletores CSS; só asserções com espera automática (`await expect(...)`).
+- Antes de publicar leituras no broker, `untilTheBackendReadsTelemetry()` (`telemetry.ts`) espera que
+  o backend esteja a ler o broker: a TR-001 do simulador aparece no mapa com uma leitura recente. Se a
+  primeira ligação do backend ao broker falhar, só volta a tentar 30 s depois, e uma leitura publicada
+  nesse intervalo perdia-se. É uma espera por uma condição (`expect.poll`), não um tempo fixo.
 - Sem passwords no código: a das contas de demonstração vem de `E2E_DEMO_PASSWORD`.
 - Cada história nova com ecrã (US01, US03, US04, US06, …) traz o seu teste E2E no mesmo PR.
 
