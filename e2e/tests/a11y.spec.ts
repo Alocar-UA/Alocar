@@ -3,10 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { AppShell } from '../pages/AppShell';
 import { FranchisesPage } from '../pages/FranchisesPage';
 import { HubsPage } from '../pages/HubsPage';
+import { JoinPage } from '../pages/JoinPage';
 import { LoginPage } from '../pages/LoginPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
-import { task } from '../support/story';
+import { story, task } from '../support/story';
 
 async function violationsOf(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -22,6 +23,13 @@ async function signIn(page: Page, email: string) {
 test('the sign-in page has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await new LoginPage(page).goto();
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the sign-up page has no axe violations', story('SCRUM-89'), async ({ page }) => {
+  await new JoinPage(page).goto('x');
+  await expect(page.getByRole('button', { name: 'Criar conta' })).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });

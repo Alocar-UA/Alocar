@@ -6,6 +6,7 @@ import {
   inviteManager,
   login,
   setUnauthorizedHandler,
+  signUp,
 } from './api';
 import { loadSession, saveSession } from './session';
 
@@ -123,6 +124,40 @@ describe('api client', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ email: 'gestor@alocar.demo' });
     expect(headersOfCall().Authorization).toBe('Bearer token-123');
+  });
+
+  it('signUp posts the join token and the account to /api/v1/residents without a bearer token', async () => {
+    startSession();
+    const resident = {
+      id: 5,
+      name: 'Marta Lopes',
+      email: 'marta@exemplo.pt',
+      subfleetId: 2,
+      subfleetName: 'Residencial Quinta das Acácias',
+    };
+    fetchMock.mockResolvedValue(reply(201, resident));
+    await expect(
+      signUp('join-abc', 'Marta Lopes', 'marta@exemplo.pt', 'uma-password-de-teste-longa'),
+    ).resolves.toEqual(resident);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/residents');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({
+      joinToken: 'join-abc',
+      name: 'Marta Lopes',
+      email: 'marta@exemplo.pt',
+      password: 'uma-password-de-teste-longa',
+    });
+    expect(headersOfCall().Authorization).toBeUndefined();
+  });
+
+  it('signUp rejects with the server detail and keeps the session on 404', async () => {
+    startSession();
+    fetchMock.mockResolvedValue(reply(404, { detail: 'Link de adesão inválido' }));
+    await expect(
+      signUp('nope', 'Marta Lopes', 'marta@exemplo.pt', 'uma-password-de-teste-longa'),
+    ).rejects.toThrow('Link de adesão inválido');
+    expect(loadSession()).not.toBeNull();
   });
 
   it('a 401 for an older token does not clear a newer session', async () => {

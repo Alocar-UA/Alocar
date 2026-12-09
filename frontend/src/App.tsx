@@ -8,6 +8,7 @@ import { HubList } from './HubList';
 import { IndicatorsPage } from './IndicatorsPage';
 import { MaintenancePage } from './MaintenancePage';
 import { EnterRoute } from './EnterRoute';
+import { JoinPage } from './JoinPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
@@ -118,6 +119,7 @@ export default function App() {
         <Routes>
           <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/ativar" element={<ActivatePage />} />
+          <Route path="/aderir" element={<JoinPage />} />
           <Route
             path="/"
             element={
