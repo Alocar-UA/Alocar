@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.domain;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -48,22 +49,24 @@ public interface UseRepository extends JpaRepository<Use, Long> {
 
     /**
      * US12: the uses of a franchise whose scooter was declared lost since that instant and whose loss fine
-     * is still in that state (PAID: it may be waived), the most recent first.
+     * is in one of those states (PAID or DECLINED: it may still be waived), the most recent first.
      */
     @Query("""
             select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident
             where h.subfleet.franchise.id = :franchiseId and u.lostAt >= :since
-              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status = :status)
+              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status in :statuses)
             order by u.lostAt desc, u.id desc""")
-    List<Use> findLostOfFranchise(Long franchiseId, Instant since, PaymentKind kind, PaymentStatus status);
+    List<Use> findLostOfFranchise(
+            Long franchiseId, Instant since, PaymentKind kind, Collection<PaymentStatus> statuses);
 
     /** US12: the same, for one residence (subfleet). */
     @Query("""
             select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident
             where h.subfleet.id = :subfleetId and u.lostAt >= :since
-              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status = :status)
+              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status in :statuses)
             order by u.lostAt desc, u.id desc""")
-    List<Use> findLostOfSubfleet(Long subfleetId, Instant since, PaymentKind kind, PaymentStatus status);
+    List<Use> findLostOfSubfleet(
+            Long subfleetId, Instant since, PaymentKind kind, Collection<PaymentStatus> statuses);
 
     /** Locks the row so two returns of the same use run one after the other (one fine, one charge). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

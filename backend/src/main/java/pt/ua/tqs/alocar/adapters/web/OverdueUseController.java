@@ -47,7 +47,8 @@ public class OverdueUseController {
     }
 
     /**
-     * The lost scooter came back intact: the loss fine is refunded and the scooter is available again.
+     * The lost scooter came back intact: the loss fine is refunded (or, if the resident still owed it, the
+     * debt is cancelled) and the scooter is available again.
      * 409 NO_LOSS_FINE, LOSS_WAIVER_EXPIRED, REFUND_DECLINED.
      */
     @PostMapping("/api/v1/uses/{useId}/loss-waiver")

@@ -80,7 +80,8 @@ class OverdueUseServiceTest {
     @Requirement("SCRUM-100")
     void theFranchiseSeesTheScootersNotReturnedFor48HoursAndTheLossFinesItMayStillWaive() {
         when(uses.findNotReturnedOfFranchise(7L, NOW.minus(Duration.ofHours(48)))).thenReturn(List.of(notReturned));
-        when(uses.findLostOfFranchise(7L, NOW.minus(Duration.ofDays(7)), PaymentKind.LOSS, PaymentStatus.PAID))
+        when(uses.findLostOfFranchise(
+                        7L, NOW.minus(Duration.ofDays(7)), PaymentKind.LOSS, List.of(PaymentStatus.PAID, PaymentStatus.DECLINED)))
                 .thenReturn(List.of(lost));
 
         List<OverdueUse> overdue = service.ofFranchise(7L);
@@ -96,7 +97,8 @@ class OverdueUseServiceTest {
     @Requirement("SCRUM-100")
     void theManagerSeesThoseOfTheirResidence() {
         when(uses.findNotReturnedOfSubfleet(1L, NOW.minus(Duration.ofHours(48)))).thenReturn(List.of(notReturned));
-        when(uses.findLostOfSubfleet(1L, NOW.minus(Duration.ofDays(7)), PaymentKind.LOSS, PaymentStatus.PAID))
+        when(uses.findLostOfSubfleet(
+                        1L, NOW.minus(Duration.ofDays(7)), PaymentKind.LOSS, List.of(PaymentStatus.PAID, PaymentStatus.DECLINED)))
                 .thenReturn(List.of());
 
         assertThat(service.ofSubfleet(1L)).extracting(OverdueUse::use).containsExactly(notReturned);

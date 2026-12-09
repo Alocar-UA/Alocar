@@ -220,7 +220,8 @@ public class UseService {
 
     /**
      * US12: the lost scooter came back intact within alocar.pricing.loss-waiver-window of being declared
-     * lost, and the franchisee waives the loss fine: it is refunded and the scooter is available again.
+     * lost, and the franchisee waives the loss fine: a paid one is refunded, one the resident still owes
+     * (declined) is cancelled, and the scooter is available again.
      */
     public Use waiveLossFine(Long useId) {
         Use use = useRepository
@@ -228,7 +229,7 @@ public class UseService {
                 .orElseThrow(() -> new NotFoundException("Use " + useId + " not found"));
         Payment loss = use.isLost()
                 ? paymentRepository.findByUseIdAndKind(useId, PaymentKind.LOSS)
-                        .filter(p -> p.getStatus() == PaymentStatus.PAID)
+                        .filter(p -> p.getStatus() == PaymentStatus.PAID || p.getStatus() == PaymentStatus.DECLINED)
                         .orElse(null)
                 : null;
         if (loss == null) {
@@ -238,13 +239,16 @@ public class UseService {
             throw new BusinessRuleException(
                     LOSS_WAIVER_EXPIRED, "Já passou o prazo para perdoar a coima por perda");
         }
-        if (!paymentGateway.refund(
+        if (loss.getStatus() == PaymentStatus.DECLINED) {
+            loss.waive();
+        } else if (paymentGateway.refund(
                 use.getResident().getId(),
                 loss.getAmountCents(),
                 "Devolução da coima por perda da trotinete " + use.getScooter().getCode())) {
+            loss.refund();
+        } else {
             throw new BusinessRuleException(REFUND_DECLINED, "O serviço de pagamentos recusou a devolução");
         }
-        loss.refund();
         use.getScooter().returnFound();
         LOG.atInfo().addKeyValue("useId", use.getId()).log("Loss fine waived");
         return use;

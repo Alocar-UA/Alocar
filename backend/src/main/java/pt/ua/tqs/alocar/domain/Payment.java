@@ -88,6 +88,14 @@ public class Payment {
         status = PaymentStatus.REFUNDED;
     }
 
+    /** US12: the loss fine the resident still owed is cancelled (the scooter came back intact in time). */
+    public void waive() {
+        if (status != PaymentStatus.DECLINED) {
+            throw new IllegalStateException("Only an owed (declined) payment is waived");
+        }
+        status = PaymentStatus.WAIVED;
+    }
+
     public PaymentStatus getStatus() {
         return status;
     }

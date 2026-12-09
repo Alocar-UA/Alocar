@@ -17,11 +17,15 @@ import pt.ua.tqs.alocar.domain.UseRepository;
 /**
  * US12 (decided with Pedro): the scooters residents did not return, shown with the alerts. A use
  * appears once it is alocar.pricing.lost-after late («Não devolvida»: the franchisee may declare it
- * lost) and, once lost, while its loss fine may still be waived (alocar.pricing.loss-waiver-window).
+ * lost) and, once lost, while its loss fine may still be waived (alocar.pricing.loss-waiver-window):
+ * paid (it is refunded) or still owed because the charge was declined (the debt is cancelled).
  */
 @Service
 @Transactional(readOnly = true)
 public class OverdueUseService {
+
+    /** A loss fine in these states may still be waived. */
+    private static final List<PaymentStatus> WAIVABLE = List.of(PaymentStatus.PAID, PaymentStatus.DECLINED);
 
     private final UseRepository uses;
     private final FranchiseRepository franchises;
@@ -51,7 +55,7 @@ public class OverdueUseService {
                 now,
                 uses.findNotReturnedOfFranchise(franchiseId, now.minus(policy.lostAfter())),
                 uses.findLostOfFranchise(
-                        franchiseId, now.minus(policy.waiverWindow()), PaymentKind.LOSS, PaymentStatus.PAID));
+                        franchiseId, now.minus(policy.waiverWindow()), PaymentKind.LOSS, WAIVABLE));
     }
 
     public List<OverdueUse> ofSubfleet(Long subfleetId) {
@@ -63,7 +67,7 @@ public class OverdueUseService {
                 now,
                 uses.findNotReturnedOfSubfleet(subfleetId, now.minus(policy.lostAfter())),
                 uses.findLostOfSubfleet(
-                        subfleetId, now.minus(policy.waiverWindow()), PaymentKind.LOSS, PaymentStatus.PAID));
+                        subfleetId, now.minus(policy.waiverWindow()), PaymentKind.LOSS, WAIVABLE));
     }
 
     /** A use declared lost, as the alert list shows it, right after the franchisee acted on it. */
