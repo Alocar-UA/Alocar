@@ -124,6 +124,9 @@ export interface FleetHub {
   closingTime: string | null;
   openDays: DayOfWeek[];
   scooters: Scooter[];
+  /** US12: where the hub is; both null when it is not on the map (no theft alerts for its scooters). */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface ScooterTransfer {
@@ -141,6 +144,9 @@ export interface NewHub {
   name: string;
   block: string;
   capacity: number;
+  /** US12: both or none; left out, the hub is not on the map. */
+  latitude?: number;
+  longitude?: number;
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };

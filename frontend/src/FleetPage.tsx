@@ -23,7 +23,10 @@ interface History {
   transfers: ScooterTransfer[];
 }
 
-const EMPTY_HUB = { name: '', block: '', capacity: '4' };
+const EMPTY_HUB = { name: '', block: '', capacity: '4', latitude: '', longitude: '' };
+
+/** An empty field is left out of the request; the backend asks for both coordinates or none. */
+const coordinate = (value: string) => (value.trim() === '' ? undefined : Number(value));
 
 /** US11 (UC8): the franchisee registers hubs and scooters and transfers scooters within the city. */
 export function FleetPage({ franchiseId }: { franchiseId: number }) {
@@ -108,6 +111,8 @@ export function FleetPage({ franchiseId }: { franchiseId: number }) {
         name: newHub.name,
         block: newHub.block,
         capacity: Number(newHub.capacity),
+        latitude: coordinate(newHub.latitude),
+        longitude: coordinate(newHub.longitude),
       });
       setNewHub(EMPTY_HUB);
       await reloadHubs(franchiseId);
@@ -179,6 +184,11 @@ export function FleetPage({ franchiseId }: { franchiseId: number }) {
             Bloco {hub.block} · {hub.scooters.length} de {hub.capacity} lugares ocupados ·{' '}
             {describeSchedule(hub)}
           </p>
+          <p>
+            {hub.latitude !== null && hub.longitude !== null
+              ? `No mapa em ${hub.latitude}, ${hub.longitude}`
+              : 'Fora do mapa: sem alertas de roubo para as suas trotinetes'}
+          </p>
           {hub.scooters.length === 0 ? (
             <p>Sem trotinetes.</p>
           ) : (
@@ -226,9 +236,35 @@ export function FleetPage({ franchiseId }: { franchiseId: number }) {
           value={newHub.capacity}
           onChange={(e) => setNewHub({ ...newHub, capacity: e.target.value })}
         />{' '}
+        <label htmlFor="hub-latitude">Latitude</label>{' '}
+        <input
+          id="hub-latitude"
+          type="number"
+          step="any"
+          min={-90}
+          max={90}
+          value={newHub.latitude}
+          onChange={(e) => setNewHub({ ...newHub, latitude: e.target.value })}
+        />{' '}
+        <label htmlFor="hub-longitude">Longitude</label>{' '}
+        <input
+          id="hub-longitude"
+          type="number"
+          step="any"
+          min={-180}
+          max={180}
+          value={newHub.longitude}
+          onChange={(e) => setNewHub({ ...newHub, longitude: e.target.value })}
+        />{' '}
         <button type="submit">Registar hub</button>
         <p>
           <small>O hub novo fica sempre aberto até o gestor da residência definir o horário.</small>
+        </p>
+        <p>
+          <small>
+            Com a latitude e a longitude, o hub aparece no mapa e as suas trotinetes geram alertas
+            de possível roubo quando se afastam mais de 50 m. Indique as duas ou nenhuma.
+          </small>
         </p>
       </form>
 
