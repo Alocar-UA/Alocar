@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.Role;
@@ -100,6 +101,21 @@ class FleetServiceTest {
         assertThat(hub.isAlwaysOpen()).isTrue();
         verify(franchiseRepository).findByIdForUpdate(any());
         verify(hubRepository).save(hub);
+    }
+
+    /** US12: a hub registered with its place goes on the map, and possible thefts are checked around it. */
+    @Test
+    @Requirement({"SCRUM-99", "SCRUM-100"})
+    void aHubRegisteredWithItsPlaceIsOnTheMap() {
+        Hub hub = service.registerHub(RIA_NOVA_SUBFLEET, "Hub Central", "Bloco C", 6, new GeoPoint(40.6310, -8.6590));
+
+        assertThat(hub.location()).contains(new GeoPoint(40.6310, -8.6590));
+    }
+
+    @Test
+    @Requirement("SCRUM-99")
+    void aHubRegisteredWithoutAPlaceIsNotOnTheMap() {
+        assertThat(service.registerHub(RIA_NOVA_SUBFLEET, "Hub Central", "Bloco C", 6).location()).isEmpty();
     }
 
     @Test
