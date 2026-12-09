@@ -161,6 +161,7 @@ class UseServiceTariffTest {
                 tickets,
                 paymentGateway,
                 NETWORK,
+                UseServiceTest.NO_CAP,
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 

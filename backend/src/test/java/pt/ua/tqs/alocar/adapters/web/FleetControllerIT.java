@@ -191,6 +191,39 @@ class FleetControllerIT {
         assertThat(registerHub(999_999L, PREFIX + " Perdido", 4)).hasStatus(404);
     }
 
+    /** US12: a hub registered with its place is shown on the map; both coordinates or none. */
+    @Test
+    @Requirement({"SCRUM-99", "SCRUM-100"})
+    void aHubIsRegisteredWithItsPlaceOnTheMap() {
+        MvcTestResult placed = registerHubAt(jardim, PREFIX + " Mapa", "\"latitude\": 40.6331, \"longitude\": -8.6555");
+        assertThat(placed).hasStatus(201);
+        assertThat(placed).bodyJson().extractingPath("$.latitude").asNumber().isEqualTo(40.6331);
+        assertThat(placed).bodyJson().extractingPath("$.longitude").asNumber().isEqualTo(-8.6555);
+        assertThat(registerHub(jardim, PREFIX + " Sem mapa", 4))
+                .bodyJson()
+                .extractingPath("$.latitude")
+                .isNull();
+
+        assertThat(registerHubAt(jardim, PREFIX + " Meio", "\"latitude\": 40.6331")).hasStatus(400);
+        assertThat(registerHubAt(jardim, PREFIX + " Fora", "\"latitude\": 91, \"longitude\": -8.6555"))
+                .hasStatus(400);
+        assertThat(registerHubAt(jardim, PREFIX + " Fora", "\"latitude\": 40.6, \"longitude\": -181"))
+                .hasStatus(400);
+    }
+
+    /** US12: the hubs of the seeded residence are on the map (V17). */
+    @Test
+    @Requirement("SCRUM-100")
+    void theHubListShowsWhereEachHubIs() {
+        assertThat(mvc.get().uri("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, tokens.manager()))
+                .hasStatus(200)
+                .bodyJson()
+                .hasPathSatisfying(
+                        "$[?(@.name == 'Hub Bloco A')].latitude", v -> assertThat(v).asArray().containsExactly(40.631))
+                .hasPathSatisfying(
+                        "$[?(@.name == 'Hub Bloco A')].longitude", v -> assertThat(v).asArray().containsExactly(-8.659));
+    }
+
     @Test
     @Requirement("SCRUM-99")
     void newScooterIsAvailableWithAGeneratedCodeUntilTheHubIsFull() {
@@ -209,6 +242,21 @@ class FleetControllerIT {
         assertThat(third).hasStatus(409);
         assertThat(third).bodyJson().extractingPath("$.rule").isEqualTo("HUB_FULL");
         assertThat(addScooter(999_999L)).hasStatus(404);
+    }
+
+    @Test
+    @Requirement("SCRUM-100")
+    void aRetiredScooterNoLongerTakesAPlaceAtItsHub() {
+        long hub = hubId(registerHub(jardim, PREFIX + " Roubada", 1));
+        long stolen = scooterId(addScooter(hub));
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long scooter = scooterId(addScooter(from));
+        // US12: the scooter was declared lost (stolen or never returned) and left the fleet.
+        jdbc.update("UPDATE scooters SET status = 'RETIRED' WHERE id = ?", stolen);
+
+        assertThat(transfer(scooter, hub)).hasStatus(201);
+        jdbc.update("UPDATE scooters SET status = 'RETIRED' WHERE id = ?", scooter);
+        assertThat(addScooter(hub)).hasStatus(201);
     }
 
     @Test
@@ -319,6 +367,15 @@ class FleetControllerIT {
     /** BR12: a read by the franchisee of Vale da Ria. */
     private MockMvcTester.MockMvcRequestBuilder asFranchisee(String uri, Object id) {
         return mvc.get().uri(uri, id).header(HttpHeaders.AUTHORIZATION, tokens.franchisee());
+    }
+
+    private MvcTestResult registerHubAt(long subfleetId, String name, String place) {
+        return mvc.post()
+                .uri("/api/v1/subfleets/{id}/hubs", subfleetId)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"%s\", \"block\": \"Entrada\", \"capacity\": 4, %s}".formatted(name, place))
+                .exchange();
     }
 
     private MvcTestResult addScooter(long hubId) {

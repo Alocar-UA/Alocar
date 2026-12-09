@@ -28,6 +28,7 @@ o dashboard **Alocar — visão geral**. Tudo sobe com o `docker compose` e cheg
 | Latência p95 por endpoint | `histogram_quantile(0.95, …_bucket)` | comparar com SLO1 (500 ms), SLO2 (300 ms), SLO5 (1 s) |
 | Taxa de erros 5xx | `…_count{status=~"5.."}` / total | erros do servidor |
 | SLO1 (POST /uses) | `increase` do bucket `le="0.5"` / total, só `POST /api/v1/uses`, no intervalo escolhido | SLO1 cumprido com ≥ 95 % (p95 < 500 ms) |
+| SLO4: alertas detetados a tempo | `increase` do bucket `le="10.0"` / total de `alocar_alerts_detection_seconds`, no intervalo escolhido | SLO4 cumprido com ≥ 95 %: alerta aberto até 10 s depois da leitura, mais os 5 s de atualização do ecrã, dá ≤ 15 s |
 | Utilizações ativas | `alocar_uses_active` | métrica de negócio |
 | Trotinetes disponíveis | `alocar_scooters_available` | métrica de negócio |
 | JVM, CPU, threads, Hikari | `jvm_*`, `process_cpu_usage`, `hikaricp_*` | saturação |
@@ -47,6 +48,7 @@ O serviço `blackbox` (`prom/blackbox-exporter:v0.30.0`, configuração de orige
 | `AlocarHealthDown` | o health falha durante 1 minuto |
 | `AlocarSLO6Availability` | menos de 99 % de sondas com sucesso nos últimos 7 dias, durante 5 minutos |
 | `AlocarSLO1Latency` | p95 de `POST /uses` acima de 500 ms em 5 minutos, durante 5 minutos |
+| `AlocarSLO4AlertDetection` | p95 da deteção de alertas (leitura → alerta aberto) acima de 10 s em 15 minutos, durante 5 minutos |
 
 Ainda não há notificações (email/Slack): o alerta fica visível no Grafana e no Prometheus (`/alerts`).
 O arranque conta para o SLO6: as sondas enquanto o backend arranca falham.

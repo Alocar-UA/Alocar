@@ -14,6 +14,9 @@ export interface Hub {
   /** Days the hub opens, Monday first. */
   openDays: DayOfWeek[];
   availableScooters: number;
+  /** US12: where the hub is; both null when it is not on the map. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** US09: the days the hub opens and one window of hours ("HH:mm"), or no hours for all day. */
@@ -91,7 +94,8 @@ export function updateOpeningHours(hubId: number, hours: OpeningHours): Promise<
   });
 }
 
-export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE';
+/** US12: POSSIBLE_THEFT (seen away from its hub) and RETIRED (lost) cannot be picked up. */
+export type ScooterStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'POSSIBLE_THEFT' | 'RETIRED';
 
 export interface Scooter {
   id: number;
@@ -169,6 +173,9 @@ export interface FleetHub {
   closingTime: string | null;
   openDays: DayOfWeek[];
   scooters: Scooter[];
+  /** US12: where the hub is; both null when it is not on the map (no theft alerts for its scooters). */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface ScooterTransfer {
@@ -186,6 +193,9 @@ export interface NewHub {
   name: string;
   block: string;
   capacity: number;
+  /** US12: both or none; left out, the hub is not on the map. */
+  latitude?: number;
+  longitude?: number;
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -383,4 +393,119 @@ export function closeMaintenanceTicket(ticketId: number): Promise<MaintenanceTic
   return request<MaintenanceTicket>(`/api/v1/maintenance-tickets/${ticketId}/close`, {
     method: 'POST',
   });
+}
+
+/** US12 (BR9): a scooter on the live map; the position fields are null while it never reported. */
+export interface ScooterPosition {
+  scooterId: number;
+  scooterCode: string;
+  status: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  latitude: number | null;
+  longitude: number | null;
+  speedKmh: number | null;
+  recordedAt: string | null;
+}
+
+/** US12: every scooter of the franchise at its last position (franchisee, franchisor). */
+export function fetchFranchisePositions(franchiseId: number): Promise<ScooterPosition[]> {
+  return request<ScooterPosition[]>(`/api/v1/franchises/${franchiseId}/scooter-positions`);
+}
+
+/** US12: every scooter of one residence at its last position (its manager, BR12). */
+export function fetchSubfleetPositions(subfleetId: number): Promise<ScooterPosition[]> {
+  return request<ScooterPosition[]>(`/api/v1/subfleets/${subfleetId}/scooter-positions`);
+}
+
+export type AlertKind = 'THEFT' | 'SPEEDING';
+export type AlertStatus = 'OPEN' | 'RECOVERED' | 'LOST' | 'DISMISSED' | 'TICKET_OPENED';
+
+/** US12 (BR10, revised): an alert raised by the telemetry, where the scooter was when it opened. */
+export interface ScooterAlert {
+  id: number;
+  kind: AlertKind;
+  status: AlertStatus;
+  scooterId: number;
+  scooterCode: string;
+  scooterStatus: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  openedAt: string;
+  latitude: number;
+  longitude: number;
+  speedKmh: number | null;
+  closedAt: string | null;
+  ticketId: number | null;
+}
+
+/** US12: the open alerts of the franchise, the most recent first (franchisee, franchisor). */
+export function fetchFranchiseAlerts(franchiseId: number): Promise<ScooterAlert[]> {
+  return request<ScooterAlert[]>(`/api/v1/franchises/${franchiseId}/alerts`);
+}
+
+/** US12: the open alerts of one residence (its manager reads them, BR12). */
+export function fetchSubfleetAlerts(subfleetId: number): Promise<ScooterAlert[]> {
+  return request<ScooterAlert[]>(`/api/v1/subfleets/${subfleetId}/alerts`);
+}
+
+/** What the franchisee does with an alert: recovered or lost (THEFT), dismissed (SPEEDING). */
+export type AlertAction = 'recovery' | 'loss' | 'dismissal';
+
+export function closeAlert(alertId: number, action: AlertAction): Promise<ScooterAlert> {
+  return request<ScooterAlert>(`/api/v1/alerts/${alertId}/${action}`, { method: 'POST' });
+}
+
+/** SPEEDING: the scooter goes to maintenance with a ticket (US13). */
+export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
+  return request<MaintenanceTicket>(`/api/v1/alerts/${alertId}/ticket`, { method: 'POST' });
+}
+
+/**
+ * US12 (decided with Pedro, «proposta»): a scooter a resident did not return. lostAt is null while it
+ * is only late; once declared lost, the loss fine may be waived until lossFineWaivableUntil.
+ */
+export interface OverdueUse {
+  useId: number;
+  residentName: string;
+  scooterId: number;
+  scooterCode: string;
+  scooterStatus: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  expectedEndAt: string;
+  lateMinutes: number;
+  lostAt: string | null;
+  lossFineWaivableUntil: string | null;
+}
+
+export function fetchFranchiseOverdueUses(franchiseId: number): Promise<OverdueUse[]> {
+  return request<OverdueUse[]>(`/api/v1/franchises/${franchiseId}/overdue-uses`);
+}
+
+export function fetchSubfleetOverdueUses(subfleetId: number): Promise<OverdueUse[]> {
+  return request<OverdueUse[]>(`/api/v1/subfleets/${subfleetId}/overdue-uses`);
+}
+
+/** The scooter is declared lost: the use ends, the late fine and the loss fine are charged. */
+export function declareUseLost(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/loss`, { method: 'POST' });
+}
+
+/** The lost scooter came back intact: the loss fine is refunded and the scooter is available. */
+export function waiveLossFine(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/loss-waiver`, { method: 'POST' });
+}
+
+/** US12: one reading on the route of a scooter that may have been stolen. */
+export interface RoutePoint {
+  latitude: number;
+  longitude: number;
+  speedKmh: number | null;
+  recordedAt: string;
+}
+
+/** US12: the route since a THEFT alert opened; only the franchisee may see it (RGPD). */
+export function fetchAlertRoute(alertId: number): Promise<RoutePoint[]> {
+  return request<RoutePoint[]>(`/api/v1/alerts/${alertId}/route`);
 }
