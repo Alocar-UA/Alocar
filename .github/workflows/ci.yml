@@ -1,12 +1,19 @@
 name: CI
 
-# CI on every push and on every pull request to main (practice D2), plus manual runs.
-# A manual run (workflow_dispatch) on main creates one more Xray Test Execution; on any
-# other branch it skips the SonarQube quality gate (pull requests and main only).
+# CI on every pull request, whatever its base branch (stacked PRs included), and on every push
+# to main (practice D2), plus manual runs. Branch pushes run CI only through their pull request:
+# before, a branch with a PR to main ran every job twice (push and pull_request), doubling the
+# cost and the requests to Maven Central (HTTP 429). Tag pushes no longer run CI either: CD
+# checks the CI of the tagged commit, which already ran when it was pushed to main.
+# The required checks of main (backend, frontend, smoke-test, dependency-scan) keep their names:
+# a check run is named after its job, whatever event started the run.
+# SonarQube and Xray run for pull requests to main and for main only (see their steps). A manual
+# run (workflow_dispatch) on main creates one more Xray Test Execution; on any other branch it
+# skips the SonarQube quality gate.
 on:
   push:
-  pull_request:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 # A new push to the same branch or PR cancels the run still going (or waiting) for the
@@ -44,7 +51,7 @@ jobs:
         run: ./mvnw -B verify
       # Sends the test results to Xray: one Test Execution per run in Jira project SCRUM,
       # added to the Test Plan in the repository variable XRAY_TEST_PLAN_KEY (none when unset).
-      # Runs for pull requests and main only (not for every branch push), even when tests fail;
+      # Runs for pull requests to main and for main only (not for stacked PRs), even when tests fail;
       # skipped when the Xray secrets are unavailable (e.g. Dependabot PRs). Reporting to Jira
       # must not block merges, so an import error shows as a warning instead of failing the build.
       - name: Import test results into Xray
@@ -54,7 +61,7 @@ jobs:
         if: >-
           !cancelled()
           && env.XRAY_CLIENT_ID != ''
-          && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+          && ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.ref == 'refs/heads/main')
           && hashFiles('backend/target/xray-reports/*.xml') != ''
         uses: mikepenz/xray-action@v4
         with:
@@ -86,12 +93,13 @@ jobs:
           path: backend/target/cucumber-reports/
           if-no-files-found: ignore
       # TODO: remove this condition once SonarCloud is set up, so a missing token fails the build.
-      # Pull requests and main only: the SonarQube Cloud free plan cannot report the quality
-      # gate of other branches ("not allowed to access data from non main branches").
+      # Pull requests to main and main only: on the SonarQube Cloud free plan, pull request analysis
+      # is available only when the pull request is merged into the main branch, and other branches
+      # fail with "not allowed to access data from non main branches".
       - name: SonarQube analysis and quality gate
         if: >-
           env.SONAR_TOKEN != '' &&
-          (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+          ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.ref == 'refs/heads/main')
         run: >
           ./mvnw -B sonar:sonar
           -Dsonar.host.url=https://sonarcloud.io
@@ -270,14 +278,14 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 14
-      # Same conditions as the backend import: pull requests and main, never blocks a merge.
+      # Same conditions as the backend import: pull requests to main and main, never blocks a merge.
       # The requirements property of each test (story('SCRUM-n')) links it to the story.
       - name: Import end-to-end results into Xray
         continue-on-error: true
         if: >-
           !cancelled()
           && env.XRAY_CLIENT_ID != ''
-          && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+          && ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.ref == 'refs/heads/main')
           && hashFiles('e2e/test-results/junit.xml') != ''
         uses: mikepenz/xray-action@v4
         with:
