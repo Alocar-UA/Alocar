@@ -399,6 +399,21 @@ class AccessScopeTest {
         }
     }
 
+    /** US12: a scooter not returned is declared lost, and its loss fine waived, by the franchisee of its hub. */
+    @Nested
+    class ScooterLoss {
+        @Test
+        @Requirement("SCRUM-100")
+        void franchiseeOfTheUsesHubManagesItsLoss() {
+            assertThat(scope.manageUse(franchiseePorto, USE_1)).isTrue();
+            assertThat(scope.manageUse(franchiseeAveiro, USE_1)).isFalse();
+            assertThat(scope.manageUse(resident1, USE_1)).isFalse();
+            assertThat(scope.manageUse(managerA, USE_1)).isFalse();
+            assertThat(scope.manageUse(franchisor, USE_1)).isFalse();
+            assertThat(scope.manageUse(franchiseePorto, MISSING)).isTrue();
+        }
+    }
+
     @Nested
     class Residents {
         @Test

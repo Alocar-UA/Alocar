@@ -128,6 +128,21 @@ class UseServiceLossTest {
         verify(gateway).charge(eq(100L), eq(30_000L), anyString());
     }
 
+    /** A loss fine set to 0 € («proposta» changed by the group) charges nothing and records no payment. */
+    @Test
+    @Requirement("SCRUM-100")
+    void withoutALossFineOnlyTheLateFineIsCharged() {
+        LateReturnPolicy noLossFine = new LateReturnPolicy(5_000, Duration.ofHours(48), 0, Duration.ofDays(7));
+        UseService service = new UseService(
+                uses, scooters, residents, payments, refusals, tickets, gateway, TARIFF, noLossFine,
+                Clock.fixed(LOST_AT, LISBON));
+
+        service.declareLost(5L);
+
+        assertThat(savedPayments(1)).extracting(Payment::getKind).containsExactly(PaymentKind.FINE);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+    }
+
     @Test
     @Requirement("SCRUM-100")
     void beforeThe48HoursItIsOnlyLate() {

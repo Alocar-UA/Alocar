@@ -15,6 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -283,6 +284,52 @@ class LiveMapControllerIT {
         assertThat(scooterStatus(tr005)).isEqualTo("MAINTENANCE");
     }
 
+    // --- a scooter that is not returned (decided with Pedro) ---
+
+    @Test
+    @Requirement("SCRUM-100")
+    void aScooterNotReturnedFor48HoursIsDeclaredLostAndItsLossFineWaivedWhenItComesBack() {
+        long use = pickUp(tr001, 30); // expected back at 09:05
+        clock.setLocal(2026, 11, 25, 9, 4);
+        assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.rule")
+                .isEqualTo("USE_NOT_LOST_YET");
+
+        clock.setLocal(2026, 11, 25, 9, 5);
+        assertThat(overdue(franchise))
+                .bodyJson()
+                .hasPathSatisfying(
+                        "$[?(@.useId == %d)].lateMinutes".formatted(use),
+                        v -> assertThat(v).asArray().containsExactly(48 * 60))
+                .hasPathSatisfying(
+                        "$[?(@.useId == %d)].residentName".formatted(use),
+                        v -> assertThat(v).asArray().containsExactly("Tiago Mendes"));
+        assertThat(this.<List<Integer>>json(
+                        get("/api/v1/subfleets/{id}/overdue-uses", acacias, tokens.manager()), "$[*].useId"))
+                .contains((int) use);
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.manager())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.resident(TIAGO))).hasStatus(HttpStatus.FORBIDDEN);
+
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.lossFineWaivableUntil")
+                .isEqualTo("2026-12-02T09:05:00Z");
+        assertThat(scooterStatus(tr001)).isEqualTo("RETIRED");
+        assertThat(payment(use, "FINE")).isEqualTo("PAID 5000");
+        assertThat(payment(use, "LOSS")).isEqualTo("PAID 30000");
+
+        clock.setLocal(2026, 11, 28, 18, 0);
+        assertThat(post("/api/v1/uses/{id}/loss-waiver", use, tokens.manager())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(post("/api/v1/uses/{id}/loss-waiver", use, tokens.franchisee())).hasStatus(HttpStatus.OK);
+        assertThat(payment(use, "LOSS")).isEqualTo("REFUNDED 30000");
+        assertThat(scooterStatus(tr001)).isEqualTo("AVAILABLE");
+        assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
+    }
+
     // --- helpers ---
 
     private void reading(String code, double latitude, double longitude, double speedKmh) {
@@ -295,6 +342,21 @@ class LiveMapControllerIT {
                 "$[?(@.scooterCode == '%s' && @.kind == '%s')].id".formatted(code, kind));
         assertThat(ids).hasSize(1);
         return ids.get(0);
+    }
+
+    private long pickUp(long scooterId, int minutes) {
+        MvcTestResult started = mvc.post()
+                .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, tokens.resident(TIAGO))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scooterId\": %d, \"durationMinutes\": %d}".formatted(scooterId, minutes))
+                .exchange();
+        assertThat(started).hasStatus(HttpStatus.CREATED);
+        return this.<Integer>json(started, "$.id");
+    }
+
+    private MvcTestResult overdue(long franchiseId) {
+        return get("/api/v1/franchises/{id}/overdue-uses", franchiseId, tokens.franchisee());
     }
 
     private String otherFranchisee() {
@@ -312,6 +374,14 @@ class LiveMapControllerIT {
 
     private String scooterStatus(long scooterId) {
         return jdbc.queryForObject("SELECT status FROM scooters WHERE id = ?", String.class, scooterId);
+    }
+
+    private String payment(long useId, String kind) {
+        return jdbc.queryForObject(
+                "SELECT status || ' ' || amount_cents FROM payments WHERE use_id = ? AND kind = ?",
+                String.class,
+                useId,
+                kind);
     }
 
     private <T> T json(MvcTestResult result, String path) {
