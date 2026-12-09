@@ -506,14 +506,14 @@ describe('MapPage (US12)', () => {
     expect(backend.posts).toEqual([]);
   });
 
-  it('the franchisee waives the loss fine of a scooter that came back', async () => {
+  it('the franchisee waives the loss fine of a scooter that came back, paid or still owed', async () => {
     render(<MapPage franchiseId={1} />);
     const row = await findOverdueRow('TR-002');
 
     await user().click(within(row).getByRole('button', { name: 'Perdoar coima' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Coima por perda da TR-002 devolvida a Tiago Mendes: a trotinete está disponível',
+      'Coima por perda da TR-002 perdoada a Tiago Mendes: a trotinete está disponível',
     );
     expect(backend.posts).toEqual(['/api/v1/uses/71/loss-waiver']);
     expect(
