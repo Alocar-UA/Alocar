@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPage } from './MapPage';
-import type { FleetHub, Hub, ScooterAlert, ScooterPosition } from './api';
+import type { FleetHub, Hub, OverdueUse, ScooterAlert, ScooterPosition } from './api';
 
 vi.mock('react-leaflet', () => import('./testing/reactLeafletMock'));
 
@@ -67,11 +67,28 @@ function alert(
   };
 }
 
+function overdue(useId: number, scooterCode: string, lostAt: string | null): OverdueUse {
+  return {
+    useId,
+    residentName: 'Tiago Mendes',
+    scooterId: Number(scooterCode.slice(3)),
+    scooterCode,
+    scooterStatus: lostAt ? 'RETIRED' : 'IN_USE',
+    hubId: 100,
+    hubName: 'Hub Bloco A',
+    expectedEndAt: '2026-11-23T09:05:00Z',
+    lateMinutes: 48 * 60 + 5,
+    lostAt,
+    lossFineWaivableUntil: lostAt ? '2026-12-02T09:10:00Z' : null,
+  };
+}
+
 /**
  * Vale da Ria (franchise 1) and its residence Quinta das Acácias (subfleet 10): Hub Bloco A is on the
  * map, Hub Novo is not. TR-001 is at its hub, TR-004 is away (possible theft), TR-006 never reported.
- * Open alerts: TR-004 may have been stolen (alert 40), TR-005 went at 41 km/h (alert 50). Tests can
- * make the next action fail with `failNext`.
+ * Open alerts: TR-004 may have been stolen (alert 40), TR-005 went at 41 km/h (alert 50). Not
+ * returned: TR-001 is 48 h late (use 70); TR-002 was declared lost (use 71). Tests can make the next
+ * action fail with `failNext`.
  */
 function fakeBackend() {
   const state = {
@@ -82,6 +99,7 @@ function fakeBackend() {
     ],
     failPositions: false,
     alerts: [alert(40, 'THEFT', 'TR-004', 15), alert(50, 'SPEEDING', 'TR-005', 41)],
+    overdue: [overdue(70, 'TR-001', null), overdue(71, 'TR-002', '2026-11-25T09:10:00Z')],
     failNext: null as { status: number; detail: string } | null,
   };
   const hubs = [fleetHub(100, 'Hub Bloco A', [40.631, -8.659]), fleetHub(101, 'Hub Novo', null)];
@@ -110,6 +128,28 @@ function fakeBackend() {
         const status = { recovery: 'RECOVERED', loss: 'LOST', dismissal: 'DISMISSED' }[action[2]];
         return json(200, { ...closed, status });
       }
+      const use = url.match(/^\/api\/v1\/uses\/(\d+)\/(loss|loss-waiver)$/);
+      if (use) {
+        const found = state.overdue.find((u) => u.useId === Number(use[1]))!;
+        if (use[2] === 'loss-waiver') {
+          state.overdue = state.overdue.filter((u) => u !== found);
+          return json(200, found);
+        }
+        const lost = {
+          ...found,
+          scooterStatus: 'RETIRED' as const,
+          lostAt: '2026-11-25T09:10:00Z',
+        };
+        lost.lossFineWaivableUntil = '2026-12-02T09:10:00Z';
+        state.overdue = state.overdue.map((u) => (u === found ? lost : u));
+        return json(200, lost);
+      }
+    }
+    if (
+      url === '/api/v1/franchises/1/overdue-uses' ||
+      url === '/api/v1/subfleets/10/overdue-uses'
+    ) {
+      return json(200, state.overdue);
     }
     if (url === '/api/v1/franchises/1/alerts' || url === '/api/v1/subfleets/10/alerts') {
       return json(200, state.alerts);
@@ -160,6 +200,16 @@ async function findAlertRow(code: string) {
   return within(table).getByRole('row', { name: new RegExp(code) });
 }
 
+function overdueRow(code: string) {
+  const table = screen.getByRole('table', { name: 'Trotinetes não devolvidas' });
+  return within(table).getByRole('row', { name: new RegExp(code) });
+}
+
+async function findOverdueRow(code: string) {
+  const table = await screen.findByRole('table', { name: 'Trotinetes não devolvidas' });
+  return within(table).getByRole('row', { name: new RegExp(code) });
+}
+
 function user() {
   return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
@@ -177,6 +227,7 @@ describe('MapPage (US12)', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -372,5 +423,87 @@ describe('MapPage (US12)', () => {
     expect(backend.urls).toContain('/api/v1/subfleets/10/alerts');
     expect(within(alertRow('TR-004')).queryByRole('button')).not.toBeInTheDocument();
     expect(within(alertRow('TR-005')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  // --- scooters not returned (decided with Pedro, «proposta») ---
+
+  it('lists the scooters not returned for 48 hours and those declared lost', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    const late = await findOverdueRow('TR-001');
+    expect(late).toHaveTextContent('Não devolvida');
+    expect(late).toHaveTextContent('Tiago Mendes');
+    expect(late).toHaveTextContent('48 h 5 min');
+    const lost = overdueRow('TR-002');
+    expect(lost).toHaveTextContent('Perdida');
+    expect(lost).toHaveTextContent(new Date('2026-12-02T09:10:00Z').toLocaleString('pt-PT'));
+  });
+
+  it('the franchisee declares a scooter lost after confirming', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<MapPage franchiseId={1} />);
+    const row = await findOverdueRow('TR-001');
+
+    await user().click(within(row).getByRole('button', { name: 'Dar como perdida' }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Dar a TR-001 como perdida? Tiago Mendes paga a coima por atraso e a coima por perda.',
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'TR-001 dada como perdida: coimas cobradas a Tiago Mendes',
+    );
+    expect(backend.posts).toEqual(['/api/v1/uses/70/loss']);
+    expect(
+      within(overdueRow('TR-001')).getByRole('button', { name: 'Perdoar coima' }),
+    ).toBeInTheDocument();
+  });
+
+  it('nothing is charged when the franchisee does not confirm', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<MapPage franchiseId={1} />);
+    const row = await findOverdueRow('TR-001');
+
+    await user().click(within(row).getByRole('button', { name: 'Dar como perdida' }));
+
+    expect(backend.posts).toEqual([]);
+  });
+
+  it('the franchisee waives the loss fine of a scooter that came back', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findOverdueRow('TR-002');
+
+    await user().click(within(row).getByRole('button', { name: 'Perdoar coima' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Coima por perda da TR-002 devolvida a Tiago Mendes: a trotinete está disponível',
+    );
+    expect(backend.posts).toEqual(['/api/v1/uses/71/loss-waiver']);
+    expect(
+      within(screen.getByRole('table', { name: 'Trotinetes não devolvidas' })).queryByRole('row', {
+        name: /TR-002/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says why a loss could not be declared', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<MapPage franchiseId={1} />);
+    const row = await findOverdueRow('TR-001');
+    backend.state.failNext = { status: 409, detail: 'Ainda não passaram 48 horas de atraso' };
+
+    await user().click(within(row).getByRole('button', { name: 'Dar como perdida' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível tratar a utilização: Ainda não passaram 48 horas de atraso',
+    );
+  });
+
+  it('the manager sees the scooters not returned without acting on them (BR12)', async () => {
+    render(<MapPage subfleetId={10} />);
+
+    await findOverdueRow('TR-001');
+    expect(backend.urls).toContain('/api/v1/subfleets/10/overdue-uses');
+    expect(within(overdueRow('TR-001')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(overdueRow('TR-002')).queryByRole('button')).not.toBeInTheDocument();
   });
 });
