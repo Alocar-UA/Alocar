@@ -127,7 +127,20 @@ class AccessControlIT {
                 get("/api/v1/franchises/1/maintenance-tickets"),
                 get("/api/v1/subfleets/1/maintenance-tickets"),
                 get("/api/v1/maintenance-tickets/1"),
-                post("/api/v1/maintenance-tickets/1/close", null));
+                post("/api/v1/maintenance-tickets/1/close", null),
+                get("/api/v1/franchises/1/scooter-positions"),
+                get("/api/v1/subfleets/1/scooter-positions"),
+                get("/api/v1/franchises/1/alerts"),
+                get("/api/v1/subfleets/1/alerts"),
+                post("/api/v1/alerts/1/recovery", null),
+                post("/api/v1/alerts/1/loss", null),
+                post("/api/v1/alerts/1/dismissal", null),
+                post("/api/v1/alerts/1/ticket", null),
+                get("/api/v1/alerts/1/route"),
+                get("/api/v1/franchises/1/overdue-uses"),
+                get("/api/v1/subfleets/1/overdue-uses"),
+                post("/api/v1/uses/1/loss", null),
+                post("/api/v1/uses/1/loss-waiver", null));
     }
 
     @ParameterizedTest
@@ -179,7 +192,7 @@ class AccessControlIT {
 
     /** US03: the tariff of a hub is read by everyone whose scope holds the hub (readHub). */
     @Test
-    @Requirement({"SCRUM-361", "SCRUM-91"})
+    @Requirement("SCRUM-91")
     void everyRoleInScopeReadsTheTariffOfTheHub() {
         for (String authorization :
                 List.of(residentToken(tiago), tokens.manager(), tokens.franchisee(), tokens.franchisor())) {

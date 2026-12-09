@@ -6,13 +6,15 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 ## Estrutura
 
 - `tests/` — um ficheiro por fluxo (`login`, `hubs`, `hub-hours`, `fleet`, `franchises`, `manager`,
-  `resident-signup`, `pick-up`, `return`, `history`, `a11y`).
+  `resident-signup`, `pick-up`, `return`, `history`, `live-map`, `a11y`).
 - `pages/` — Page Objects: só sabem encontrar e usar os elementos de um ecrã, pelos papéis e nomes
   acessíveis (`getByRole`, `getByLabel`), com os textos copiados de `frontend/src`.
 - `support/` — contas de demonstração (`accounts.ts`), password do ambiente (`env.ts`), sufixos
   únicos (`unique.ts`), preparação de dados pela API (`api.ts`), um residente novo com hub e
-  trotinete próprios (`resident.ts`), ativação de conta noutro browser (`activation.ts`) e a ligação
-  à história no Jira (`story.ts`).
+  trotinete próprios (`resident.ts`), ativação de conta noutro browser
+  (`activation.ts`), leituras de telemetria publicadas no broker MQTT da stack (`telemetry.ts`, para
+  trotinetes criadas pelo teste, que o simulador não mexe; `E2E_MQTT_URL`, por omissão
+  `mqtt://localhost:1883`) e a ligação à história no Jira (`story.ts`).
 
 ## Regras
 
@@ -25,6 +27,10 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 - Os testes são independentes e podem correr várias vezes na mesma base: tudo o que criam tem um
   sufixo de `unique()`, e nunca mudam dados de demonstração que outros testes leem.
 - Sem `waitForTimeout` nem seletores CSS; só asserções com espera automática (`await expect(...)`).
+- Antes de publicar leituras no broker, `untilTheBackendReadsTelemetry()` (`telemetry.ts`) espera que
+  o backend esteja a ler o broker: a TR-001 do simulador aparece no mapa com uma leitura recente. Se a
+  primeira ligação do backend ao broker falhar, só volta a tentar 30 s depois, e uma leitura publicada
+  nesse intervalo perdia-se. É uma espera por uma condição (`expect.poll`), não um tempo fixo.
 - Sem passwords no código: a das contas de demonstração vem de `E2E_DEMO_PASSWORD`.
 - Cada história nova com ecrã (US01, US03, US04, US06, …) traz o seu teste E2E no mesmo PR.
 

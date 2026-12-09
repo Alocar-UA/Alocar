@@ -19,4 +19,10 @@ public class SandboxPaymentGateway implements PaymentGateway {
         LOG.info("Sandbox payment approved: resident={} amountCents={} ({})", residentId, amountCents, description);
         return true;
     }
+
+    @Override
+    public boolean refund(Long residentId, long amountCents, String description) {
+        LOG.info("Sandbox refund approved: resident={} amountCents={} ({})", residentId, amountCents, description);
+        return true;
+    }
 }

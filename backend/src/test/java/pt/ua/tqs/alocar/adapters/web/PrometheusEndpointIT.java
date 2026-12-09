@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.adapters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -74,6 +75,18 @@ class PrometheusEndpointIT {
         assertThat(text)
                 .contains("alocar_uses_active{application=\"alocar\"}")
                 .contains("alocar_scooters_available{application=\"alocar\"}");
+    }
+
+    /**
+     * SLO4: alert detection has a bucket at 10 s, the backend's share of the 15 s (the screen polls every
+     * 5 s), so Prometheus and Grafana count the alerts opened in time.
+     */
+    @Test
+    @Requirement("SCRUM-100")
+    void alertDetectionHasTheSlo4Bucket() throws Exception {
+        assertThat(scrape())
+                .contains("alocar_alerts_detection_seconds_bucket{")
+                .containsPattern("alocar_alerts_detection_seconds_bucket\\{[^}]*le=\"10\\.0\"");
     }
 
     private String scrape() throws IOException, InterruptedException {

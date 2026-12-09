@@ -12,12 +12,17 @@ const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
     heading: 'Hubs',
     menu: ['Hubs', 'Levantar', 'Utilização em curso', 'Histórico'],
   },
-  { role: 'manager', url: '/', heading: 'Hubs', menu: ['Hubs', 'Horário do hub', 'Manutenção'] },
+  {
+    role: 'manager',
+    url: '/',
+    heading: 'Hubs',
+    menu: ['Hubs', 'Horário do hub', 'Mapa', 'Manutenção'],
+  },
   {
     role: 'franchisee',
     url: '/franqueado/frota',
     heading: 'Frota da franquia',
-    menu: ['Hubs', 'Horário do hub', 'Frota', 'Indicadores', 'Manutenção'],
+    menu: ['Hubs', 'Horário do hub', 'Frota', 'Mapa', 'Indicadores', 'Manutenção'],
   },
   {
     role: 'franchisor',
