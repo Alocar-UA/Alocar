@@ -33,6 +33,8 @@ function hub(
     closingTime: null,
     openDays: EVERY_DAY,
     scooters: [],
+    latitude: null,
+    longitude: null,
   };
 }
 
@@ -108,6 +110,8 @@ function fakeBackend() {
         body.capacity,
       );
       created.block = body.block;
+      created.latitude = body.latitude ?? null;
+      created.longitude = body.longitude ?? null;
       hubs.push(created);
       return json(201, created);
     }
@@ -238,6 +242,39 @@ describe('FleetPage (US11)', () => {
       url: '/api/v1/subfleets/10/hubs',
       body: { name: 'Hub Central', block: 'C', capacity: 6 },
     });
+  });
+
+  it('registers a hub at its place on the map (US12)', async () => {
+    await renderPage();
+
+    await userEvent.type(screen.getByLabelText('Nome do hub'), 'Hub Central');
+    await userEvent.type(screen.getByLabelText('Bloco'), 'C');
+    await userEvent.type(screen.getByLabelText('Latitude'), '40.6310');
+    await userEvent.type(screen.getByLabelText('Longitude'), '-8.6590');
+    await userEvent.click(screen.getByRole('button', { name: 'Registar hub' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Hub registado: Hub Central');
+    expect(lastPost().body).toEqual({
+      name: 'Hub Central',
+      block: 'C',
+      capacity: 4,
+      latitude: 40.631,
+      longitude: -8.659,
+    });
+  });
+
+  it('says which hubs are on the map and which are not (US12)', async () => {
+    backend.hubs[0].latitude = 40.631;
+    backend.hubs[0].longitude = -8.659;
+    await renderPage();
+
+    expect(screen.getByRole('region', { name: 'Hub Ria Nova' })).toHaveTextContent(
+      'No mapa em 40.631, -8.659',
+    );
+    await userEvent.selectOptions(subfleetSelect(), 'Condomínio Jardim do Rio');
+    expect(await screen.findByRole('region', { name: 'Hub Jardim' })).toHaveTextContent(
+      'Fora do mapa: sem alertas de roubo',
+    );
   });
 
   it('shows why a hub was refused', async () => {
