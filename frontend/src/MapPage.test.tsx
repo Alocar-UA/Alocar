@@ -101,6 +101,10 @@ function fakeBackend() {
     alerts: [alert(40, 'THEFT', 'TR-004', 15), alert(50, 'SPEEDING', 'TR-005', 41)],
     overdue: [overdue(70, 'TR-001', null), overdue(71, 'TR-002', '2026-11-25T09:10:00Z')],
     failNext: null as { status: number; detail: string } | null,
+    route: [
+      { latitude: 40.632, longitude: -8.658, speedKmh: 12, recordedAt: '2026-11-23T09:00:05Z' },
+      { latitude: 40.64, longitude: -8.65, speedKmh: 15, recordedAt: '2026-11-23T09:00:10Z' },
+    ],
   };
   const hubs = [fleetHub(100, 'Hub Bloco A', [40.631, -8.659]), fleetHub(101, 'Hub Novo', null)];
   const urls: string[] = [];
@@ -144,6 +148,9 @@ function fakeBackend() {
         state.overdue = state.overdue.map((u) => (u === found ? lost : u));
         return json(200, lost);
       }
+    }
+    if (url === '/api/v1/alerts/40/route') {
+      return json(200, state.route);
     }
     if (
       url === '/api/v1/franchises/1/overdue-uses' ||
@@ -505,5 +512,72 @@ describe('MapPage (US12)', () => {
     expect(backend.urls).toContain('/api/v1/subfleets/10/overdue-uses');
     expect(within(overdueRow('TR-001')).queryByRole('button')).not.toBeInTheDocument();
     expect(within(overdueRow('TR-002')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  // --- the route of a possible theft (franchisee only, RGPD) ---
+
+  it('the franchisee follows the route of a possibly stolen scooter', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-004');
+
+    await user().click(within(row).getByRole('button', { name: 'Ver percurso' }));
+
+    expect(await screen.findByTestId('route')).toHaveAttribute(
+      'data-positions',
+      JSON.stringify([
+        [40.632, -8.658],
+        [40.64, -8.65],
+      ]),
+    );
+    expect(screen.getByText(/Percurso da TR-004 desde o alerta: 2 leituras/)).toBeInTheDocument();
+    expect(backend.urls).toContain('/api/v1/alerts/40/route');
+  });
+
+  it('the route keeps following the scooter every 5 seconds', async () => {
+    render(<MapPage franchiseId={1} />);
+    await user().click(
+      within(await findAlertRow('TR-004')).getByRole('button', { name: 'Ver percurso' }),
+    );
+    await screen.findByTestId('route');
+
+    backend.state.route = [
+      ...backend.state.route,
+      { latitude: 40.645, longitude: -8.645, speedKmh: 16, recordedAt: '2026-11-23T09:00:15Z' },
+    ];
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(screen.getByText(/Percurso da TR-004 desde o alerta: 3 leituras/)).toBeInTheDocument();
+  });
+
+  it('the route is hidden again', async () => {
+    render(<MapPage franchiseId={1} />);
+    await user().click(
+      within(await findAlertRow('TR-004')).getByRole('button', { name: 'Ver percurso' }),
+    );
+    await screen.findByTestId('route');
+
+    await user().click(screen.getByRole('button', { name: 'Esconder percurso' }));
+
+    expect(screen.queryByTestId('route')).not.toBeInTheDocument();
+  });
+
+  it('the route goes away once the scooter is recovered', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-004');
+    await user().click(within(row).getByRole('button', { name: 'Ver percurso' }));
+    await screen.findByTestId('route');
+
+    await user().click(within(row).getByRole('button', { name: 'Recuperada' }));
+
+    await screen.findByRole('status');
+    expect(screen.queryByTestId('route')).not.toBeInTheDocument();
+  });
+
+  it('a speeding alert has no route', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    expect(
+      within(await findAlertRow('TR-005')).queryByRole('button', { name: 'Ver percurso' }),
+    ).not.toBeInTheDocument();
   });
 });
