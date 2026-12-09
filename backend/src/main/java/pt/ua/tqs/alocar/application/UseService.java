@@ -25,6 +25,7 @@ import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
+import pt.ua.tqs.alocar.domain.ScooterStatus;
 import pt.ua.tqs.alocar.domain.Tariff;
 import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
@@ -225,7 +226,8 @@ public class UseService {
     /**
      * US12: the lost scooter came back intact within alocar.pricing.loss-waiver-window of being declared
      * lost, and the franchisee waives the loss fine: a paid one is refunded, one the resident still owes
-     * (declined) is cancelled, and the scooter is available again.
+     * (declined) is cancelled. The scooter is available again if its hub has room (US11); otherwise it stays
+     * retired until there is one (SCRUM-1019), so the resident never loses the waiver over the hub's places.
      */
     public Use waiveLossFine(Long useId) {
         Use use = useRepository
@@ -253,8 +255,13 @@ public class UseService {
         } else {
             throw new BusinessRuleException(REFUND_DECLINED, "O serviço de pagamentos recusou a devolução");
         }
-        use.getScooter().returnFound();
-        LOG.atInfo().addKeyValue("useId", use.getId()).log("Loss fine waived");
+        if (hasRoomAt(use.getScooter().getHub())) {
+            use.getScooter().returnFound();
+        }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("scooterStatus", use.getScooter().getStatus())
+                .log("Loss fine waived");
         return use;
     }
 
@@ -300,6 +307,18 @@ public class UseService {
         }
         paymentRepository.save(
                 new Payment(use, kind, amount, paid ? PaymentStatus.PAID : PaymentStatus.DECLINED, now));
+    }
+
+    /**
+     * US11: whether the hub has a place for one more scooter. The hub is locked, as when the franchisee
+     * registers or transfers a scooter, so two of them cannot take its last place; a retired scooter takes
+     * none.
+     */
+    private boolean hasRoomAt(Hub hub) {
+        Hub locked = hubRepository
+                .findByIdForUpdate(hub.getId())
+                .orElseThrow(() -> new NotFoundException("Hub " + hub.getId() + " not found"));
+        return locked.hasRoomFor(scooterRepository.countByHubIdAndStatusNot(hub.getId(), ScooterStatus.RETIRED));
     }
 
     private void requireResident(Long residentId) {
