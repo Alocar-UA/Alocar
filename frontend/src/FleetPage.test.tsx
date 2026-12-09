@@ -155,6 +155,7 @@ function fakeBackend() {
   return {
     fetchMock,
     calls,
+    hubs,
     failNextWith(status: number, detail: string) {
       failNext = { status, detail };
     },
@@ -199,6 +200,18 @@ describe('FleetPage (US11)', () => {
     expect(within(riaNova).getByText('TR-007 (disponível)')).toBeInTheDocument();
     expect(within(riaNova).getByText('TR-008 (em manutenção)')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Hub Jardim' })).not.toBeInTheDocument();
+  });
+
+  it('names the states of a scooter that may have been stolen or was retired (US12)', async () => {
+    backend.hubs[1].scooters = [
+      { id: 30, code: 'TR-030', hubId: 101, status: 'POSSIBLE_THEFT' },
+      { id: 31, code: 'TR-031', hubId: 101, status: 'RETIRED' },
+    ];
+    render(<FleetPage franchiseId={1} />);
+
+    const jardim = await screen.findByRole('region', { name: 'Hub Jardim' });
+    expect(within(jardim).getByText('TR-030 (possível roubo)')).toBeInTheDocument();
+    expect(within(jardim).getByText('TR-031 (retirada)')).toBeInTheDocument();
   });
 
   it('switching subfleet shows its hubs', async () => {
