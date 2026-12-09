@@ -3,14 +3,19 @@ import { useEffect, useState } from 'react';
 import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
 import {
   closeAlert,
+  declareUseLost,
   fetchFranchiseAlerts,
   fetchFranchiseHubs,
+  fetchFranchiseOverdueUses,
   fetchFranchisePositions,
   fetchHubs,
   fetchSubfleetAlerts,
+  fetchSubfleetOverdueUses,
   fetchSubfleetPositions,
   openAlertTicket,
+  waiveLossFine,
   type AlertAction,
+  type OverdueUse,
   type ScooterAlert,
   type ScooterPosition,
   type ScooterStatus,
@@ -49,6 +54,7 @@ type Load =
 interface Live {
   positions: ScooterPosition[];
   alerts: ScooterAlert[];
+  overdue: OverdueUse[];
 }
 
 type Feedback = { kind: 'done'; message: string } | { kind: 'error'; message: string } | null;
@@ -59,6 +65,8 @@ const DONE: Record<AlertAction | 'ticket', (code: string) => string> = {
   dismissal: (code) => `Alerta da ${code} descartado`,
   ticket: (code) => `Ticket de manutenção aberto para a ${code}`,
 };
+
+const formatDelay = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 
 function describeAlert(alert: ScooterAlert): string {
   return alert.kind === 'THEFT'
@@ -103,11 +111,13 @@ function centreOf(
 }
 
 function fetchLive(scope: Scope): Promise<Live> {
-  const [positions, alerts] =
-    scope.franchiseId !== undefined
-      ? [fetchFranchisePositions(scope.franchiseId), fetchFranchiseAlerts(scope.franchiseId)]
-      : [fetchSubfleetPositions(scope.subfleetId), fetchSubfleetAlerts(scope.subfleetId)];
-  return Promise.all([positions, alerts]).then(([p, a]) => ({ positions: p, alerts: a }));
+  const id = scope.franchiseId ?? scope.subfleetId;
+  const franchise = scope.franchiseId !== undefined;
+  return Promise.all([
+    franchise ? fetchFranchisePositions(id) : fetchSubfleetPositions(id),
+    franchise ? fetchFranchiseAlerts(id) : fetchSubfleetAlerts(id),
+    franchise ? fetchFranchiseOverdueUses(id) : fetchSubfleetOverdueUses(id),
+  ]).then(([positions, alerts, overdue]) => ({ positions, alerts, overdue }));
 }
 
 /**
@@ -119,7 +129,8 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const [acting, setActing] = useState<number | null>(null);
+  /** The alert or use being acted on, so its buttons wait for the answer. */
+  const [acting, setActing] = useState<string | null>(null);
   const canAct = franchiseId !== undefined;
 
   useEffect(() => {
@@ -161,7 +172,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
 
   async function act(alert: ScooterAlert, action: AlertAction | 'ticket') {
     setFeedback(null);
-    setActing(alert.id);
+    setActing(`alert-${alert.id}`);
     try {
       await (action === 'ticket' ? openAlertTicket(alert.id) : closeAlert(alert.id, action));
       // The alert is closed; the scooter's new state comes with the next refresh.
@@ -187,8 +198,53 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
     }
   }
 
+  async function actOnUse(use: OverdueUse, action: 'loss' | 'loss-waiver') {
+    if (
+      action === 'loss' &&
+      !window.confirm(
+        `Dar a ${use.scooterCode} como perdida? ${use.residentName} paga a coima por atraso e a coima por perda.`,
+      )
+    ) {
+      return;
+    }
+    setFeedback(null);
+    setActing(`use-${use.useId}`);
+    try {
+      if (action === 'loss') {
+        const lost = await declareUseLost(use.useId);
+        replaceOverdue((list) => list.map((u) => (u.useId === use.useId ? lost : u)));
+        setFeedback({
+          kind: 'done',
+          message: `${use.scooterCode} dada como perdida: coimas cobradas a ${use.residentName}`,
+        });
+      } else {
+        await waiveLossFine(use.useId);
+        replaceOverdue((list) => list.filter((u) => u.useId !== use.useId));
+        setFeedback({
+          kind: 'done',
+          message: `Coima por perda da ${use.scooterCode} devolvida a ${use.residentName}: a trotinete está disponível`,
+        });
+      }
+    } catch (error) {
+      setFeedback({
+        kind: 'error',
+        message: `Não foi possível tratar a utilização: ${(error as Error).message}`,
+      });
+    } finally {
+      setActing(null);
+    }
+  }
+
+  function replaceOverdue(change: (list: OverdueUse[]) => OverdueUse[]) {
+    setLoad((current) =>
+      current.status === 'loaded'
+        ? { ...current, live: { ...current.live, overdue: change(current.live.overdue) } }
+        : current,
+    );
+  }
+
   const { hubs } = load;
-  const { positions, alerts } = load.live;
+  const { positions, alerts, overdue } = load.live;
   const centre = centreOf(hubs, positions);
   return (
     <>
@@ -299,6 +355,69 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
           {canAct
             ? 'Possível roubo: «Recuperada» volta a pôr a trotinete disponível, «Perdida» tira-a da frota; se voltar ao hub, o alerta fecha sozinho. Excesso de velocidade: descarte o alerta ou abra um ticket de manutenção.'
             : 'O franqueado trata os alertas; aqui só se consultam.'}
+        </small>
+      </p>
+
+      <h3>Trotinetes não devolvidas</h3>
+      {overdue.length === 0 ? (
+        <p>Não há trotinetes por devolver há mais de 48 horas.</p>
+      ) : (
+        <table aria-label="Trotinetes não devolvidas">
+          <thead>
+            <tr>
+              <th scope="col">Trotinete</th>
+              <th scope="col">Residente</th>
+              <th scope="col">Hub</th>
+              <th scope="col">Devia voltar</th>
+              <th scope="col">Atraso</th>
+              <th scope="col">Situação</th>
+              {canAct && <th scope="col">Ações</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {overdue.map((use) => (
+              <tr key={use.useId}>
+                <th scope="row">{use.scooterCode}</th>
+                <td>{use.residentName}</td>
+                <td>{use.hubName}</td>
+                <td>{formatDate(use.expectedEndAt)}</td>
+                <td>{formatDelay(use.lateMinutes)}</td>
+                <td>
+                  {use.lostAt === null
+                    ? 'Não devolvida'
+                    : `Perdida; a coima pode ser perdoada até ${formatDate(use.lossFineWaivableUntil!)}`}
+                </td>
+                {canAct && (
+                  <td>
+                    {use.lostAt === null ? (
+                      <button
+                        type="button"
+                        disabled={acting !== null}
+                        onClick={() => actOnUse(use, 'loss')}
+                      >
+                        Dar como perdida
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={acting !== null}
+                        onClick={() => actOnUse(use, 'loss-waiver')}
+                      >
+                        Perdoar coima
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p>
+        <small>
+          {canAct
+            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 7 dias, «Perdoar coima» devolve a coima por perda e volta a pô-la disponível.'
+            : 'O franqueado decide se a trotinete fica perdida e se perdoa a coima; aqui só se consulta.'}
         </small>
       </p>
 

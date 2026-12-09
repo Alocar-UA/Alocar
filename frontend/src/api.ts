@@ -414,3 +414,39 @@ export function closeAlert(alertId: number, action: AlertAction): Promise<Scoote
 export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
   return request<MaintenanceTicket>(`/api/v1/alerts/${alertId}/ticket`, { method: 'POST' });
 }
+
+/**
+ * US12 (decided with Pedro, «proposta»): a scooter a resident did not return. lostAt is null while it
+ * is only late; once declared lost, the loss fine may be waived until lossFineWaivableUntil.
+ */
+export interface OverdueUse {
+  useId: number;
+  residentName: string;
+  scooterId: number;
+  scooterCode: string;
+  scooterStatus: ScooterStatus;
+  hubId: number;
+  hubName: string;
+  expectedEndAt: string;
+  lateMinutes: number;
+  lostAt: string | null;
+  lossFineWaivableUntil: string | null;
+}
+
+export function fetchFranchiseOverdueUses(franchiseId: number): Promise<OverdueUse[]> {
+  return request<OverdueUse[]>(`/api/v1/franchises/${franchiseId}/overdue-uses`);
+}
+
+export function fetchSubfleetOverdueUses(subfleetId: number): Promise<OverdueUse[]> {
+  return request<OverdueUse[]>(`/api/v1/subfleets/${subfleetId}/overdue-uses`);
+}
+
+/** The scooter is declared lost: the use ends, the late fine and the loss fine are charged. */
+export function declareUseLost(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/loss`, { method: 'POST' });
+}
+
+/** The lost scooter came back intact: the loss fine is refunded and the scooter is available. */
+export function waiveLossFine(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/loss-waiver`, { method: 'POST' });
+}
