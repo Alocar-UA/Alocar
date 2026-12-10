@@ -1,5 +1,6 @@
 package pt.ua.tqs.alocar.application;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -29,6 +30,7 @@ public class TelemetryService {
     private final TelemetryReadingRepository readings;
     private final MaintenanceService maintenance;
     private final AlertService alerts;
+    private final MeterRegistry registry;
     private final Clock clock;
 
     public TelemetryService(
@@ -37,12 +39,14 @@ public class TelemetryService {
             TelemetryReadingRepository readings,
             MaintenanceService maintenance,
             AlertService alerts,
+            MeterRegistry registry,
             Clock clock) {
         this.scooters = scooters;
         this.positions = positions;
         this.readings = readings;
         this.maintenance = maintenance;
         this.alerts = alerts;
+        this.registry = registry;
         this.clock = clock;
     }
 
