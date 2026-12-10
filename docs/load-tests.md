@@ -14,8 +14,8 @@ threshold falhar, e o job de CI falha.
 | --- | --- | --- |
 | SLO1 | p95 de `POST /uses` < 500 ms com 50 utilizadores; erros < 1 % | Medido |
 | SLO2 | p95 de `GET /hubs/{id}/scooters` < 300 ms com 100 utilizadores | Medido |
-| SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | Não medido pelo k6: a telemetria chega por MQTT a partir do simulador (SCRUM-362); medir o atraso precisa de uma métrica no Prometheus, fora deste PR |
-| SLO4 | Alerta de roubo ≤ 15 s | Não medido pelo k6: precisa de um cenário do simulador com roubo e de medir o tempo até ao alerta, fora deste PR |
+| SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | Não medido pelo k6 (a telemetria chega por MQTT a partir do simulador): medido no Prometheus, `alocar_telemetry_delay_seconds`, painel «SLO3: telemetria a tempo» e regra `AlocarSLO3TelemetryDelay` (SCRUM-1018; ver `docs/observability.md`) |
+| SLO4 | Alerta de roubo ≤ 15 s | Não medido pelo k6: medido no Prometheus, `alocar_alerts_detection_seconds` (10 s no backend + 5 s de atualização do ecrã), painel «SLO4: alertas detetados a tempo» e regra `AlocarSLO4AlertDetection` (US12, #60) |
 | SLO5 | p95 de terminar a utilização e cobrar < 1 s | Medido em `POST /uses/{id}/return` |
 | SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | Não é k6: sonda no Prometheus (SCRUM-360). O k6 só verifica no arranque que `GET /api/v1/hubs` responde 401 (o actuator está na porta de gestão 8081, que o compose não publica) |
 
@@ -71,7 +71,7 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
   ([GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)),
   partilhados pelo k6, pelo backend e pelo PostgreSQL. Os números são indicativos, não os da VM.
 - Não corre contra a VM (`deti-tqs-04`) pelas razões acima.
-- SLO3, SLO4 e SLO6 não são medidos aqui (o SLO6 mede-se no Prometheus, SCRUM-360).
+- SLO3, SLO4 e SLO6 não são medidos aqui: medem-se no Prometheus (SLO3 e SLO4 por métricas do backend, SLO6 por uma sonda, SCRUM-360; ver `docs/observability.md`).
 - O `short` (1 min a carga constante, sem rampa) não substitui o `full` (10 min com rampa até 50 e 100
   utilizadores) que o QA Manual pede para validar os SLOs; o `full` ainda não correu.
 - SLO5 mede só devoluções a tempo: cada utilização é devolvida logo a seguir a começar, por isso não há
