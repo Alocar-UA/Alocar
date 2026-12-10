@@ -73,6 +73,10 @@ class LiveMapControllerIT {
     private long tr004;
     private long tr005;
 
+    /** The hub whose capacity a test changed, and its capacity before (restored after the test). */
+    private Long filledHub;
+    private int filledHubCapacity;
+
     @BeforeEach
     void setUp() {
         clock.setLocal(2026, 11, 23, 8, 35);
@@ -96,6 +100,10 @@ class LiveMapControllerIT {
         jdbc.update("DELETE FROM uses WHERE scooter_id IN (?, ?, ?)", ours);
         jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE id IN (?, ?, ?)", ours);
         jdbc.update("DELETE FROM accounts WHERE email = ?", OTHER_FRANCHISEE);
+        if (filledHub != null) {
+            jdbc.update("UPDATE hubs SET capacity = ? WHERE id = ?", filledHubCapacity, filledHub);
+            filledHub = null;
+        }
     }
 
     // --- the map ---
@@ -347,7 +355,64 @@ class LiveMapControllerIT {
         assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
     }
 
+    /**
+     * SCRUM-1019: a replacement took the lost scooter's place, so its hub is full. The loss fine is still
+     * refunded (the 7 days do not wait for a place) and the scooter stays retired until there is one.
+     */
+    @Test
+    @Requirement("SCRUM-100")
+    void aLossFineIsWaivedEvenWhenTheHubIsFull() {
+        long use = pickUp(tr001, 30); // expected back at 09:05
+        clock.setLocal(2026, 11, 25, 9, 5);
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.franchisee())).hasStatus(HttpStatus.OK);
+        fillTheHubOf(tr001);
+
+        clock.setLocal(2026, 11, 26, 10, 0);
+        assertThat(post("/api/v1/uses/{id}/loss-waiver", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.scooterStatus")
+                .isEqualTo("RETIRED");
+        assertThat(payment(use, "LOSS")).isEqualTo("REFUNDED 30000");
+        assertThat(scooterStatus(tr001)).isEqualTo("RETIRED");
+        // It stays in the list, waiting to be put back, also after the 7 days of the waiver.
+        clock.setLocal(2026, 12, 10, 10, 0);
+        assertThat(overdue(franchise))
+                .bodyJson()
+                .hasPathSatisfying(
+                        "$[?(@.useId == %d)].lossFineWaived".formatted(use),
+                        v -> assertThat(v).asArray().containsExactly(true));
+
+        // «Pôr de volta no hub»: refused while the hub is full, done once a place is free.
+        assertThat(post("/api/v1/uses/{id}/lost-scooter-return", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.rule")
+                .isEqualTo("HUB_FULL");
+        assertThat(post("/api/v1/uses/{id}/lost-scooter-return", use, tokens.manager()))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        jdbc.update("UPDATE hubs SET capacity = capacity + 1 WHERE id = ?", filledHub);
+        assertThat(post("/api/v1/uses/{id}/lost-scooter-return", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.scooterStatus")
+                .isEqualTo("AVAILABLE");
+        assertThat(scooterStatus(tr001)).isEqualTo("AVAILABLE");
+        assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
+    }
+
     // --- helpers ---
+
+    /** Every place of the scooter's hub is taken by the other scooters (a retired one takes none). */
+    private void fillTheHubOf(long scooterId) {
+        filledHub = jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, scooterId);
+        filledHubCapacity = jdbc.queryForObject("SELECT capacity FROM hubs WHERE id = ?", Integer.class, filledHub);
+        jdbc.update(
+                "UPDATE hubs SET capacity = (SELECT count(*) FROM scooters WHERE hub_id = ? AND status <> 'RETIRED')"
+                        + " WHERE id = ?",
+                filledHub,
+                filledHub);
+    }
 
     private void reading(String code, double latitude, double longitude, double speedKmh) {
         assertThat(telemetry.record(code, clock.instant(), latitude, longitude, speedKmh)).isTrue();
