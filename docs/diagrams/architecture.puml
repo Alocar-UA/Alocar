@@ -1,0 +1,53 @@
+@startuml architecture
+' SCRUM-1018: logical view of Alocar (Product Specs, section 4.3). Render: java -jar plantuml.jar -tpng architecture.puml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 150
+skinparam componentStyle rectangle
+
+actor "Residente\nGestor de residência\nFranqueado\nFranqueador" as users
+
+rectangle "Frontend (aplicação web de página única)" as fe {
+  component "Páginas por papel\n(utilização, histórico, frota,\nmapa, manutenção, indicadores)" as pages
+  component "api.ts\n(cliente REST com token JWT)" as apits
+}
+
+rectangle "Backend" as be {
+  rectangle "adapters" {
+    component "web\nREST /api/v1, OpenAPI,\nerros Problem Details" as web
+    component "security\nJWT, âmbito por papel (BR12)" as sec
+    component "telemetry\ncliente MQTT 5" as tel
+    component "payment\nSandboxPaymentGateway" as pay
+  }
+  component "application\nserviços e casos de uso,\ntransações" as app
+  component "application/port\nPaymentGateway" as port
+  component "domain\nentidades, regras BR1–BR12,\nrepositórios" as dom
+  component "métricas e health\n(porta de gestão)" as act
+}
+
+database "Base de dados relacional\n(esquema versionado)" as db
+queue "Broker MQTT" as mqtt
+component "Simulador de telemetria\n(do professor, contrato 1.0.0)" as sim
+cloud "Mosaicos do\nOpenStreetMap" as osm
+rectangle "Observabilidade" {
+  component "Recolha de métricas,\nsonda e regras de alerta" as prom
+  component "Painéis" as graf
+}
+
+users --> pages
+pages --> apits
+pages ..> osm : mapa
+apits --> web : HTTP/JSON\n(proxy /api)
+web --> sec
+web --> app
+tel --> app
+app --> dom
+app --> port
+pay ..|> port : implementa
+dom --> db : SQL
+sim --> mqtt : publica de 5 em 5 s
+mqtt --> tel : subscreve\nfleet/alocar/vehicles/+/telemetry e /events
+prom --> act : recolhe métricas\ne sonda o health
+graf --> prom
+@enduml
