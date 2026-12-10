@@ -39,6 +39,7 @@ public class UseService {
     public static final String NO_LOSS_FINE = "NO_LOSS_FINE";
     public static final String LOSS_WAIVER_EXPIRED = "LOSS_WAIVER_EXPIRED";
     public static final String REFUND_DECLINED = "REFUND_DECLINED";
+    public static final String SCOOTER_NOT_WAITING = "SCOOTER_NOT_WAITING";
 
     private static final Logger LOG = LoggerFactory.getLogger(UseService.class);
 
@@ -263,6 +264,11 @@ public class UseService {
                 .addKeyValue("scooterStatus", use.getScooter().getStatus())
                 .log("Loss fine waived");
         return use;
+    }
+
+    /** SCRUM-1019: puts back at its hub a lost scooter whose loss fine was waived, once the hub has room. */
+    public Use returnLostScooter(Long useId) {
+        throw new UnsupportedOperationException("SCRUM-1019: not built yet");
     }
 
     @Transactional(readOnly = true)

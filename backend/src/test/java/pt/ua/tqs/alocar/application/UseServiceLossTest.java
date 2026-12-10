@@ -253,6 +253,32 @@ class UseServiceLossTest {
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
     }
 
+    /** SCRUM-1019: the scooter that waited for a place goes back when its hub has one, not before. */
+    @Test
+    @Requirement("SCRUM-100")
+    void aScooterWaitingForAPlaceGoesBackOnlyWhenItsHubHasOne() {
+        declaredLostWithLossPayment();
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(8L);
+        serviceAt(LOST_AT.plusSeconds(60)).waiveLossFine(5L);
+
+        assertRefused(() -> serviceAt(LOST_AT.plus(Duration.ofDays(9))).returnLostScooter(5L), FleetService.HUB_FULL);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(7L);
+        serviceAt(LOST_AT.plus(Duration.ofDays(9))).returnLostScooter(5L);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("SCRUM-100")
+    void onlyALostScooterWhoseLossFineWasWaivedIsPutBack() {
+        assertRefused(() -> serviceAt(EXPECTED_END).returnLostScooter(5L), UseService.SCOOTER_NOT_WAITING);
+
+        declaredLostWithLossPayment();
+        assertRefused(() -> serviceAt(LOST_AT.plusSeconds(60)).returnLostScooter(5L), UseService.SCOOTER_NOT_WAITING);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+    }
+
     // --- helpers ---
 
     private Payment declaredLostWithLossPayment() {

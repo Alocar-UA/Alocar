@@ -382,6 +382,23 @@ class LiveMapControllerIT {
                 .hasPathSatisfying(
                         "$[?(@.useId == %d)].lossFineWaived".formatted(use),
                         v -> assertThat(v).asArray().containsExactly(true));
+
+        // «Pôr de volta no hub»: refused while the hub is full, done once a place is free.
+        assertThat(post("/api/v1/uses/{id}/lost-scooter-return", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.rule")
+                .isEqualTo("HUB_FULL");
+        assertThat(post("/api/v1/uses/{id}/lost-scooter-return", use, tokens.manager()))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        jdbc.update("UPDATE hubs SET capacity = capacity + 1 WHERE id = ?", filledHub);
+        assertThat(post("/api/v1/uses/{id}/lost-scooter-return", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.scooterStatus")
+                .isEqualTo("AVAILABLE");
+        assertThat(scooterStatus(tr001)).isEqualTo("AVAILABLE");
+        assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
     }
 
     // --- helpers ---
