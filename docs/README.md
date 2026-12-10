@@ -4,7 +4,7 @@
 
 | Document | Files | Status |
 | -------- | ----- | ------ |
-| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | Draft: section 4 (architecture) still in progress; rules marked «proposta» pending group confirmation |
+| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | Draft: sections 4 (architecture) and 5 (API) written; rules marked «proposta» waiting for the PO's answers; sections 1.2, 1.3 and 2.3 still to complete |
 | QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1: stack, tools and SLOs marked «proposta» pending group confirmation |
 
 ## Deployment
@@ -21,6 +21,12 @@
 | ------- | ---- |
 | Domain class diagram | [class-diagram.png](diagrams/class-diagram.png) |
 | Scooter state diagram | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) |
+| Logical architecture (Product Specs, figure 4) | [architecture.png](diagrams/architecture.png) · [source](diagrams/architecture.puml) |
+| Sequence of a use: pick up, telemetry, return (figure 5) | [use-sequence.png](diagrams/use-sequence.png) · [source](diagrams/use-sequence.puml) |
+| Deployment on the VM (figure 6) | [deployment.png](diagrams/deployment.png) · [source](diagrams/deployment.puml) |
+
+The `.puml` files are the sources of the PNGs; after changing one, render it with
+[PlantUML](https://plantuml.com/) (`java -jar plantuml.jar -tpng -charset UTF-8 docs/diagrams/<name>.puml`).
 
 ![Domain class diagram](diagrams/class-diagram.png)
 
