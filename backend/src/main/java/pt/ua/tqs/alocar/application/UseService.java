@@ -266,9 +266,28 @@ public class UseService {
         return use;
     }
 
-    /** SCRUM-1019: puts back at its hub a lost scooter whose loss fine was waived, once the hub has room. */
+    /**
+     * SCRUM-1019: puts back at its hub a lost scooter whose loss fine was waived but that found no place
+     * then. Refused while the hub is still full (US11).
+     */
     public Use returnLostScooter(Long useId) {
-        throw new UnsupportedOperationException("SCRUM-1019: not built yet");
+        Use use = useRepository
+                .findByIdForUpdate(useId)
+                .orElseThrow(() -> new NotFoundException("Use " + useId + " not found"));
+        boolean waived = use.isLost()
+                && paymentRepository.findByUseIdAndKind(useId, PaymentKind.LOSS)
+                        .filter(p -> p.getStatus() == PaymentStatus.REFUNDED || p.getStatus() == PaymentStatus.WAIVED)
+                        .isPresent();
+        if (!waived || use.getScooter().getStatus() != ScooterStatus.RETIRED) {
+            throw new BusinessRuleException(SCOOTER_NOT_WAITING, "Esta trotinete não está à espera de voltar ao hub");
+        }
+        if (!hasRoomAt(use.getScooter().getHub())) {
+            throw new BusinessRuleException(
+                    FleetService.HUB_FULL, "O hub está cheio: transfira uma trotinete antes de pôr esta de volta");
+        }
+        use.getScooter().returnFound();
+        LOG.atInfo().addKeyValue("useId", use.getId()).log("Lost scooter back at its hub");
+        return use;
     }
 
     @Transactional(readOnly = true)
