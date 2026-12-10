@@ -512,6 +512,7 @@ export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
 /**
  * US12 (decided with Pedro, «proposta»): a scooter a resident did not return. lostAt is null while it
  * is only late; once declared lost, the loss fine may be waived until lossFineWaivableUntil.
+ * lossFineWaived (SCRUM-1019): the fine was waived but the hub had no place, so the scooter waits.
  */
 export interface OverdueUse {
   useId: number;
@@ -525,6 +526,7 @@ export interface OverdueUse {
   lateMinutes: number;
   lostAt: string | null;
   lossFineWaivableUntil: string | null;
+  lossFineWaived: boolean;
 }
 
 export function fetchFranchiseOverdueUses(franchiseId: number): Promise<OverdueUse[]> {
