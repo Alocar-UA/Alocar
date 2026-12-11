@@ -2,6 +2,7 @@ package pt.ua.tqs.alocar.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -19,7 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.FranchiseTotals;
 import pt.ua.tqs.alocar.domain.InvalidPeriodException;
 import pt.ua.tqs.alocar.domain.ReportPeriod;
 import pt.ua.tqs.alocar.domain.SubfleetIndicators;
@@ -87,5 +91,41 @@ class IndicatorsServiceTest {
         assertThatThrownBy(() -> service.ofFranchise(1L, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 9)))
                 .isInstanceOf(InvalidPeriodException.class);
         verifyNoInteractions(indicatorsRepository);
+    }
+
+    /** US17: each franchise of the network, by city, adds up its subfleets for the same period. */
+    @Test
+    @Requirement("SCRUM-105")
+    void theNetworkHasOneRowPerFranchiseByCityForTheSamePeriod() {
+        Instant start = Instant.parse("2026-11-01T00:00:00Z");
+        Instant end = Instant.parse("2026-11-24T00:00:00Z");
+        when(franchiseRepository.findAllByOrderByCityAsc())
+                .thenReturn(List.of(franchise(3L, "Lagoa Serena"), franchise(4L, "Vila Ventosa")));
+        SubfleetIndicators mare = mock(SubfleetIndicators.class);
+        when(mare.getUses()).thenReturn(2L);
+        when(mare.getRevenueCents()).thenReturn(300L);
+        when(indicatorsRepository.findByFranchise(3L, start, end, NOW)).thenReturn(List.of(mare));
+        when(indicatorsRepository.findByFranchise(4L, start, end, NOW)).thenReturn(List.of());
+
+        NetworkIndicators network = service.ofNetwork(null, null);
+
+        assertThat(network.period()).isEqualTo(new ReportPeriod(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 23)));
+        assertThat(network.franchises())
+                .extracting(FranchiseTotals::city, FranchiseTotals::subfleets, FranchiseTotals::uses, FranchiseTotals::revenueCents)
+                .containsExactly(tuple("Lagoa Serena", 1L, 2L, 300L), tuple("Vila Ventosa", 0L, 0L, 0L));
+    }
+
+    @Test
+    @Requirement("SCRUM-105")
+    void networkPeriodEndingBeforeItStartsIsRefusedWithoutReadingAnything() {
+        assertThatThrownBy(() -> service.ofNetwork(LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 9)))
+                .isInstanceOf(InvalidPeriodException.class);
+        verifyNoInteractions(indicatorsRepository);
+    }
+
+    private static Franchise franchise(Long id, String city) {
+        Franchise franchise = new Franchise(city);
+        ReflectionTestUtils.setField(franchise, "id", id);
+        return franchise;
     }
 }
