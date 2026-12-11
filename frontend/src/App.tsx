@@ -11,6 +11,7 @@ import { IndicatorsPage } from './IndicatorsPage';
 import { JoinLinkPage } from './JoinLinkPage';
 import { MaintenancePage } from './MaintenancePage';
 import { MapPage } from './MapPage';
+import { NetworkPage } from './NetworkPage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { PickUpPage } from './PickUpPage';
@@ -41,6 +42,7 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
   ],
   FRANCHISOR: [
     { to: '/franqueador/franquias', label: 'Franquias' },
+    { to: '/franqueador/rede', label: 'Rede' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
   ],
 };
@@ -280,6 +282,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/gestor/manutencao']}>
                 <h2>Tickets de manutenção</h2>
                 <Maintenance />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueador/rede"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueador/rede']}>
+                <h2>Indicadores da rede</h2>
+                <NetworkPage />
               </RequireRole>
             }
           />

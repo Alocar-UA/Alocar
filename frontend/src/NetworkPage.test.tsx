@@ -26,7 +26,13 @@ function franchise(
 
 /** Three cities, by city; Serra Clara has no residences yet. Without dates: the month so far. */
 const NETWORK = [
-  franchise(2, 'Porto Sereno', { subfleets: 1, scooters: 3, uses: 6, usedMinutes: 240, revenueCents: 1200 }),
+  franchise(2, 'Porto Sereno', {
+    subfleets: 1,
+    scooters: 3,
+    uses: 6,
+    usedMinutes: 240,
+    revenueCents: 1200,
+  }),
   franchise(3, 'Serra Clara'),
   franchise(1, 'Vale da Ria', {
     subfleets: 4,
@@ -54,7 +60,10 @@ function fakeBackend(franchises: FranchiseTotals[] = NETWORK) {
     const from = params.get('from') ?? '2026-11-01';
     const to = params.get('to') ?? '2026-11-23';
     if (to < from) {
-      return json(400, { status: 400, detail: 'A data de fim não pode ser anterior à data de início' });
+      return json(400, {
+        status: 400,
+        detail: 'A data de fim não pode ser anterior à data de início',
+      });
     }
     return json(200, { from, to, franchises });
   });
@@ -101,10 +110,54 @@ describe('NetworkPage (US17)', () => {
         'Coimas em dívida',
         'Pedidos recusados por falta de trotinetes',
       ],
-      ['Porto Sereno', '1', '3', '6', '2,0', '240', euros('12,00 €'), euros('0,00 €'), euros('0,00 €'), '0'],
-      ['Serra Clara', '0', '0', '0', '—', '0', euros('0,00 €'), euros('0,00 €'), euros('0,00 €'), '0'],
-      ['Vale da Ria', '4', '4', '2', '0,5', '95', euros('4,50 €'), euros('3,00 €'), euros('2,80 €'), '1'],
-      ['Rede', '5', '7', '8', '1,1', '335', euros('16,50 €'), euros('3,00 €'), euros('2,80 €'), '1'],
+      [
+        'Porto Sereno',
+        '1',
+        '3',
+        '6',
+        '2,0',
+        '240',
+        euros('12,00 €'),
+        euros('0,00 €'),
+        euros('0,00 €'),
+        '0',
+      ],
+      [
+        'Serra Clara',
+        '0',
+        '0',
+        '0',
+        '—',
+        '0',
+        euros('0,00 €'),
+        euros('0,00 €'),
+        euros('0,00 €'),
+        '0',
+      ],
+      [
+        'Vale da Ria',
+        '4',
+        '4',
+        '2',
+        '0,5',
+        '95',
+        euros('4,50 €'),
+        euros('3,00 €'),
+        euros('2,80 €'),
+        '1',
+      ],
+      [
+        'Rede',
+        '5',
+        '7',
+        '8',
+        '1,1',
+        '335',
+        euros('16,50 €'),
+        euros('3,00 €'),
+        euros('2,80 €'),
+        '1',
+      ],
     ]);
     expect(backend.urls).toEqual(['/api/v1/network/indicators']);
   });

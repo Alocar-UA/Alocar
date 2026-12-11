@@ -400,6 +400,13 @@ export function fetchIndicators(
   franchiseId: number,
   period: { from?: string; to?: string } = {},
 ): Promise<FranchiseIndicators> {
+  return request<FranchiseIndicators>(
+    `/api/v1/franchises/${franchiseId}/indicators${periodQuery(period)}`,
+  );
+}
+
+/** The days of a period as "?from=…&to=…", leaving out those not given; "" without any. */
+function periodQuery(period: { from?: string; to?: string }): string {
   const params = new URLSearchParams();
   if (period.from) {
     params.set('from', period.from);
@@ -408,9 +415,35 @@ export function fetchIndicators(
     params.set('to', period.to);
   }
   const query = params.toString();
-  return request<FranchiseIndicators>(
-    `/api/v1/franchises/${franchiseId}/indicators${query === '' ? '' : `?${query}`}`,
-  );
+  return query === '' ? '' : `?${query}`;
+}
+
+/** US17: one franchise of the network, its subfleets added up (the US15 columns, in cents). */
+export interface FranchiseTotals {
+  franchiseId: number;
+  city: string;
+  subfleets: number;
+  scooters: number;
+  uses: number;
+  usedMinutes: number;
+  revenueCents: number;
+  finesPaidCents: number;
+  finesOwedCents: number;
+  refusedForLackOfScooters: number;
+}
+
+/** US17: every franchise of the network, by city, for the days `from` to `to` ("yyyy-MM-dd"). */
+export interface NetworkIndicators {
+  from: string;
+  to: string;
+  franchises: FranchiseTotals[];
+}
+
+/** US17 (franchisor only): a day left empty is chosen by the server, by default the month so far. */
+export function fetchNetworkIndicators(
+  period: { from?: string; to?: string } = {},
+): Promise<NetworkIndicators> {
+  return request<NetworkIndicators>(`/api/v1/network/indicators${periodQuery(period)}`);
 }
 
 /** US13: a maintenance ticket opened by a fault report; closedAt is null while it is open. */
