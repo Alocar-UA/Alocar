@@ -80,6 +80,16 @@ function overdue(useId: number, scooterCode: string, lostAt: string | null): Ove
     lateMinutes: 48 * 60 + 5,
     lostAt,
     lossFineWaivableUntil: lostAt ? '2026-12-02T09:10:00Z' : null,
+    lossFineWaived: false,
+  };
+}
+
+/** SCRUM-1019: a lost scooter whose loss fine was waived, waiting for a place at its full hub. */
+function waiting(useId: number, scooterCode: string): OverdueUse {
+  return {
+    ...overdue(useId, scooterCode, '2026-11-25T09:10:00Z'),
+    lossFineWaivableUntil: null,
+    lossFineWaived: true,
   };
 }
 
@@ -87,8 +97,9 @@ function overdue(useId: number, scooterCode: string, lostAt: string | null): Ove
  * Vale da Ria (franchise 1) and its residence Quinta das Acácias (subfleet 10): Hub Bloco A is on the
  * map, Hub Novo is not. TR-001 is at its hub, TR-004 is away (possible theft), TR-006 never reported.
  * Open alerts: TR-004 may have been stolen (alert 40), TR-005 went at 41 km/h (alert 50). Not
- * returned: TR-001 is 48 h late (use 70); TR-002 was declared lost (use 71). Tests can make the next
- * action fail with `failNext`.
+ * returned: TR-001 is 48 h late (use 70); TR-002 was declared lost (use 71); TR-003's loss fine was
+ * waived but Hub Bloco A had no place for it (use 72). With `hubFull`, a waiver leaves the scooter
+ * waiting. Tests can make the next action fail with `failNext`.
  */
 function fakeBackend() {
   const state = {
@@ -99,7 +110,12 @@ function fakeBackend() {
     ],
     failPositions: false,
     alerts: [alert(40, 'THEFT', 'TR-004', 15), alert(50, 'SPEEDING', 'TR-005', 41)],
-    overdue: [overdue(70, 'TR-001', null), overdue(71, 'TR-002', '2026-11-25T09:10:00Z')],
+    overdue: [
+      overdue(70, 'TR-001', null),
+      overdue(71, 'TR-002', '2026-11-25T09:10:00Z'),
+      waiting(72, 'TR-003'),
+    ],
+    hubFull: false,
     failNext: null as { status: number; detail: string } | null,
     route: [
       { latitude: 40.632, longitude: -8.658, speedKmh: 12, recordedAt: '2026-11-23T09:00:05Z' },
@@ -132,12 +148,17 @@ function fakeBackend() {
         const status = { recovery: 'RECOVERED', loss: 'LOST', dismissal: 'DISMISSED' }[action[2]];
         return json(200, { ...closed, status });
       }
-      const use = url.match(/^\/api\/v1\/uses\/(\d+)\/(loss|loss-waiver)$/);
+      const use = url.match(/^\/api\/v1\/uses\/(\d+)\/(loss|loss-waiver|lost-scooter-return)$/);
       if (use) {
         const found = state.overdue.find((u) => u.useId === Number(use[1]))!;
-        if (use[2] === 'loss-waiver') {
+        if (use[2] === 'loss-waiver' && state.hubFull) {
+          const waived = { ...found, lossFineWaivableUntil: null, lossFineWaived: true };
+          state.overdue = state.overdue.map((u) => (u === found ? waived : u));
+          return json(200, waived);
+        }
+        if (use[2] === 'loss-waiver' || use[2] === 'lost-scooter-return') {
           state.overdue = state.overdue.filter((u) => u !== found);
-          return json(200, found);
+          return json(200, { ...found, scooterStatus: 'AVAILABLE' });
         }
         const lost = {
           ...found,
@@ -537,6 +558,52 @@ describe('MapPage (US12)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('with the hub full, the loss fine is still waived and the scooter waits for a place', async () => {
+    backend.state.hubFull = true;
+    render(<MapPage franchiseId={1} />);
+    const row = await findOverdueRow('TR-002');
+
+    await user().click(within(row).getByRole('button', { name: 'Perdoar coima' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Coima por perda da TR-002 perdoada a Tiago Mendes: o hub está cheio, a trotinete espera por um lugar',
+    );
+    expect(overdueRow('TR-002')).toHaveTextContent('Coima perdoada; à espera de lugar no hub');
+    expect(
+      within(overdueRow('TR-002')).getByRole('button', { name: 'Pôr de volta no hub' }),
+    ).toBeInTheDocument();
+  });
+
+  it('the franchisee puts a waiting scooter back once its hub has a place', async () => {
+    render(<MapPage franchiseId={1} />);
+    const row = await findOverdueRow('TR-003');
+    expect(row).toHaveTextContent('Coima perdoada; à espera de lugar no hub');
+    expect(within(row).queryByRole('button', { name: 'Perdoar coima' })).not.toBeInTheDocument();
+    backend.state.failNext = {
+      status: 409,
+      detail: 'O hub está cheio: transfira uma trotinete antes de pôr esta de volta',
+    };
+
+    await user().click(within(row).getByRole('button', { name: 'Pôr de volta no hub' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível tratar a utilização: O hub está cheio: transfira uma trotinete antes de pôr esta de volta',
+    );
+
+    await user().click(within(row).getByRole('button', { name: 'Pôr de volta no hub' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'TR-003 voltou ao Hub Bloco A: está disponível',
+    );
+    expect(backend.posts).toEqual([
+      '/api/v1/uses/72/lost-scooter-return',
+      '/api/v1/uses/72/lost-scooter-return',
+    ]);
+    expect(
+      within(screen.getByRole('table', { name: 'Trotinetes não devolvidas' })).queryByRole('row', {
+        name: /TR-003/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('says why a loss could not be declared', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<MapPage franchiseId={1} />);
@@ -557,6 +624,7 @@ describe('MapPage (US12)', () => {
     expect(backend.urls).toContain('/api/v1/subfleets/10/overdue-uses');
     expect(within(overdueRow('TR-001')).queryByRole('button')).not.toBeInTheDocument();
     expect(within(overdueRow('TR-002')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(overdueRow('TR-003')).queryByRole('button')).not.toBeInTheDocument();
   });
 
   // --- the route of a possible theft (franchisee only, RGPD) ---

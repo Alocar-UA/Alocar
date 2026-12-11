@@ -217,6 +217,27 @@ public class LiveMapSteps {
         act(post("/api/v1/uses/{id}/loss-waiver", useOf(code, resident), franchisee()));
     }
 
+    /** SCRUM-1019: the other scooters take every place of the hub (a replacement took the lost one's). */
+    @E("que o hub da trotinete {string} ficou cheio")
+    public void hubOfScooterIsFull(String code) {
+        long hub = hubIdOf(code);
+        jdbc.update(
+                "UPDATE hubs SET capacity = (SELECT count(*) FROM scooters WHERE hub_id = ? AND status <> 'RETIRED')"
+                        + " WHERE id = ?",
+                hub,
+                hub);
+    }
+
+    @Quando("o hub da trotinete {string} fica com um lugar livre")
+    public void hubOfScooterHasAPlace(String code) {
+        jdbc.update("UPDATE hubs SET capacity = capacity + 1 WHERE id = ?", hubIdOf(code));
+    }
+
+    @E("o franqueado põe de volta no hub a trotinete {string} do residente {string}")
+    public void franchiseePutsLostScooterBack(String code, String resident) {
+        act(post("/api/v1/uses/{id}/lost-scooter-return", useOf(code, resident), franchisee()));
+    }
+
     @Então("o franqueado vê a trotinete {string} como não devolvida")
     public void franchiseeSeesNotReturned(String code) {
         assertNotReturned(get("/api/v1/franchises/{id}/overdue-uses", uses.franchiseId(), franchisee()), code);
@@ -241,6 +262,11 @@ public class LiveMapSteps {
     }
 
     // --- helpers ---
+
+    private long hubIdOf(String scooterCode) {
+        return jdbc.queryForObject(
+                "SELECT hub_id FROM scooters WHERE id = ?", Long.class, uses.scooterOf(scooterCode).getId());
+    }
 
     /** A reading at the scenario's clock, that many metres north of the hub. */
     private boolean record(String code, int meters, double speedKmh) {

@@ -140,7 +140,8 @@ class AccessControlIT {
                 get("/api/v1/franchises/1/overdue-uses"),
                 get("/api/v1/subfleets/1/overdue-uses"),
                 post("/api/v1/uses/1/loss", null),
-                post("/api/v1/uses/1/loss-waiver", null));
+                post("/api/v1/uses/1/loss-waiver", null),
+                post("/api/v1/uses/1/lost-scooter-return", null));
     }
 
     @ParameterizedTest

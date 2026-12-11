@@ -29,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Franchise;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Payment;
@@ -70,6 +71,9 @@ class UseServiceLossTest {
     private ScooterRepository scooters;
 
     @Mock
+    private HubRepository hubs;
+
+    @Mock
     private ResidentRepository residents;
 
     @Mock
@@ -99,6 +103,9 @@ class UseServiceLossTest {
         lenient().when(uses.findByIdForUpdate(5L)).thenReturn(Optional.of(use));
         lenient().when(gateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(gateway.refund(anyLong(), anyLong(), anyString())).thenReturn(true);
+        lenient().when(hubs.findByIdForUpdate(10L)).thenReturn(Optional.of(hub));
+        // The hub has 8 places; besides the lost scooter (retired, it takes none) 7 scooters are there.
+        lenient().when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(7L);
     }
 
     /** BR8 with its cap: 12 h late would be 144 € at 20 cents a minute; it stops at 50 €. */
@@ -134,7 +141,7 @@ class UseServiceLossTest {
     void withoutALossFineOnlyTheLateFineIsCharged() {
         LateReturnPolicy noLossFine = new LateReturnPolicy(5_000, Duration.ofHours(48), 0, Duration.ofDays(7));
         UseService service = new UseService(
-                uses, scooters, residents, payments, refusals, tickets, gateway, TARIFF, noLossFine,
+                uses, scooters, hubs, residents, payments, refusals, tickets, gateway, TARIFF, noLossFine,
                 Clock.fixed(LOST_AT, LISBON));
 
         service.declareLost(5L);
@@ -229,6 +236,49 @@ class UseServiceLossTest {
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
     }
 
+    /**
+     * SCRUM-1019: a replacement took the lost scooter's place, so its hub is full. The resident still gets
+     * the loss fine back (the 7 days do not wait for a place); the scooter stays retired until there is one.
+     */
+    @Test
+    @Requirement("SCRUM-100")
+    void aLossFineIsWaivedEvenWhenTheHubIsFullAndTheScooterWaitsForAPlace() {
+        Payment loss = declaredLostWithLossPayment();
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(8L);
+
+        serviceAt(LOST_AT.plusSeconds(60)).waiveLossFine(5L);
+
+        assertThat(loss.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        verify(gateway).refund(eq(100L), eq(30_000L), anyString());
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+    }
+
+    /** SCRUM-1019: the scooter that waited for a place goes back when its hub has one, not before. */
+    @Test
+    @Requirement("SCRUM-100")
+    void aScooterWaitingForAPlaceGoesBackOnlyWhenItsHubHasOne() {
+        declaredLostWithLossPayment();
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(8L);
+        serviceAt(LOST_AT.plusSeconds(60)).waiveLossFine(5L);
+
+        assertRefused(() -> serviceAt(LOST_AT.plus(Duration.ofDays(9))).returnLostScooter(5L), FleetService.HUB_FULL);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(7L);
+        serviceAt(LOST_AT.plus(Duration.ofDays(9))).returnLostScooter(5L);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("SCRUM-100")
+    void onlyALostScooterWhoseLossFineWasWaivedIsPutBack() {
+        assertRefused(() -> serviceAt(EXPECTED_END).returnLostScooter(5L), UseService.SCOOTER_NOT_WAITING);
+
+        declaredLostWithLossPayment();
+        assertRefused(() -> serviceAt(LOST_AT.plusSeconds(60)).returnLostScooter(5L), UseService.SCOOTER_NOT_WAITING);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+    }
+
     // --- helpers ---
 
     private Payment declaredLostWithLossPayment() {
@@ -240,7 +290,7 @@ class UseServiceLossTest {
 
     private UseService serviceAt(Instant now) {
         return new UseService(
-                uses, scooters, residents, payments, refusals, tickets, gateway, TARIFF, POLICY,
+                uses, scooters, hubs, residents, payments, refusals, tickets, gateway, TARIFF, POLICY,
                 Clock.fixed(now, LISBON));
     }
 

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.MaintenanceTicketRepository;
 import pt.ua.tqs.alocar.domain.Payment;
@@ -24,6 +25,7 @@ import pt.ua.tqs.alocar.domain.Resident;
 import pt.ua.tqs.alocar.domain.ResidentRepository;
 import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
+import pt.ua.tqs.alocar.domain.ScooterStatus;
 import pt.ua.tqs.alocar.domain.Tariff;
 import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
@@ -37,11 +39,13 @@ public class UseService {
     public static final String NO_LOSS_FINE = "NO_LOSS_FINE";
     public static final String LOSS_WAIVER_EXPIRED = "LOSS_WAIVER_EXPIRED";
     public static final String REFUND_DECLINED = "REFUND_DECLINED";
+    public static final String SCOOTER_NOT_WAITING = "SCOOTER_NOT_WAITING";
 
     private static final Logger LOG = LoggerFactory.getLogger(UseService.class);
 
     private final UseRepository useRepository;
     private final ScooterRepository scooterRepository;
+    private final HubRepository hubRepository;
     private final ResidentRepository residentRepository;
     private final PaymentRepository paymentRepository;
     private final PickUpRefusalRepository refusalRepository;
@@ -54,6 +58,7 @@ public class UseService {
     public UseService(
             UseRepository useRepository,
             ScooterRepository scooterRepository,
+            HubRepository hubRepository,
             ResidentRepository residentRepository,
             PaymentRepository paymentRepository,
             PickUpRefusalRepository refusalRepository,
@@ -64,6 +69,7 @@ public class UseService {
             Clock clock) {
         this.useRepository = useRepository;
         this.scooterRepository = scooterRepository;
+        this.hubRepository = hubRepository;
         this.residentRepository = residentRepository;
         this.paymentRepository = paymentRepository;
         this.refusalRepository = refusalRepository;
@@ -221,7 +227,8 @@ public class UseService {
     /**
      * US12: the lost scooter came back intact within alocar.pricing.loss-waiver-window of being declared
      * lost, and the franchisee waives the loss fine: a paid one is refunded, one the resident still owes
-     * (declined) is cancelled, and the scooter is available again.
+     * (declined) is cancelled. The scooter is available again if its hub has room (US11); otherwise it stays
+     * retired until there is one (SCRUM-1019), so the resident never loses the waiver over the hub's places.
      */
     public Use waiveLossFine(Long useId) {
         Use use = useRepository
@@ -249,8 +256,37 @@ public class UseService {
         } else {
             throw new BusinessRuleException(REFUND_DECLINED, "O serviço de pagamentos recusou a devolução");
         }
+        if (hasRoomAt(use.getScooter().getHub())) {
+            use.getScooter().returnFound();
+        }
+        LOG.atInfo()
+                .addKeyValue("useId", use.getId())
+                .addKeyValue("scooterStatus", use.getScooter().getStatus())
+                .log("Loss fine waived");
+        return use;
+    }
+
+    /**
+     * SCRUM-1019: puts back at its hub a lost scooter whose loss fine was waived but that found no place
+     * then. Refused while the hub is still full (US11).
+     */
+    public Use returnLostScooter(Long useId) {
+        Use use = useRepository
+                .findByIdForUpdate(useId)
+                .orElseThrow(() -> new NotFoundException("Use " + useId + " not found"));
+        boolean waived = use.isLost()
+                && paymentRepository.findByUseIdAndKind(useId, PaymentKind.LOSS)
+                        .filter(p -> p.getStatus() == PaymentStatus.REFUNDED || p.getStatus() == PaymentStatus.WAIVED)
+                        .isPresent();
+        if (!waived || use.getScooter().getStatus() != ScooterStatus.RETIRED) {
+            throw new BusinessRuleException(SCOOTER_NOT_WAITING, "Esta trotinete não está à espera de voltar ao hub");
+        }
+        if (!hasRoomAt(use.getScooter().getHub())) {
+            throw new BusinessRuleException(
+                    FleetService.HUB_FULL, "O hub está cheio: transfira uma trotinete antes de pôr esta de volta");
+        }
         use.getScooter().returnFound();
-        LOG.atInfo().addKeyValue("useId", use.getId()).log("Loss fine waived");
+        LOG.atInfo().addKeyValue("useId", use.getId()).log("Lost scooter back at its hub");
         return use;
     }
 
@@ -296,6 +332,18 @@ public class UseService {
         }
         paymentRepository.save(
                 new Payment(use, kind, amount, paid ? PaymentStatus.PAID : PaymentStatus.DECLINED, now));
+    }
+
+    /**
+     * US11: whether the hub has a place for one more scooter. The hub is locked, as when the franchisee
+     * registers or transfers a scooter, so two of them cannot take its last place; a retired scooter takes
+     * none.
+     */
+    private boolean hasRoomAt(Hub hub) {
+        Hub locked = hubRepository
+                .findByIdForUpdate(hub.getId())
+                .orElseThrow(() -> new NotFoundException("Hub " + hub.getId() + " not found"));
+        return locked.hasRoomFor(scooterRepository.countByHubIdAndStatusNot(hub.getId(), ScooterStatus.RETIRED));
     }
 
     private void requireResident(Long residentId) {

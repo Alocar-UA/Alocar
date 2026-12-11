@@ -121,6 +121,22 @@ Funcionalidade: Mapa das trotinetes em tempo real e alertas (US12, UC10)
     E a trotinete "RN-01" fica disponível
 
   @SCRUM-100 @BR8
+  Cenário: Com o hub cheio a coima por perda é perdoada na mesma e a trotinete volta quando houver lugar
+    Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
+    E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
+    E que o hub da trotinete "RN-01" ficou cheio
+    Quando o franqueado perdoa a coima por perda da trotinete "RN-01" do residente "Tiago"
+    Então o pedido é aceite
+    E a coima por perda do residente "Tiago" foi devolvida
+    E a trotinete "RN-01" fica retirada
+    Quando o franqueado põe de volta no hub a trotinete "RN-01" do residente "Tiago"
+    Então o pedido é recusado pela HUB_FULL
+    Quando o hub da trotinete "RN-01" fica com um lugar livre
+    E o franqueado põe de volta no hub a trotinete "RN-01" do residente "Tiago"
+    Então o pedido é aceite
+    E a trotinete "RN-01" fica disponível
+
+  @SCRUM-100 @BR8
   Cenário: Depois de 7 dias a coima por perda já não é perdoada
     Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
     E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
