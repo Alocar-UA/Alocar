@@ -123,6 +123,29 @@ export function fetchHubTariff(hubId: number): Promise<HubTariff> {
   return request<HubTariff>(`/api/v1/hubs/${hubId}/tariff`);
 }
 
+/** US14: the rate per minute and the late fine per minute of a franchise, in euro cents (BR4, BR8). */
+export interface FranchiseTariff {
+  franchiseId: number;
+  ratePerMinuteCents: number;
+  finePerLateMinuteCents: number;
+}
+
+export function fetchFranchiseTariff(franchiseId: number): Promise<FranchiseTariff> {
+  return request<FranchiseTariff>(`/api/v1/franchises/${franchiseId}/tariff`);
+}
+
+/** US14: sets both rates; the uses already started keep theirs. */
+export function defineFranchiseTariff(
+  franchiseId: number,
+  rates: { ratePerMinuteCents: number; finePerLateMinuteCents: number },
+): Promise<FranchiseTariff> {
+  return request<FranchiseTariff>(`/api/v1/franchises/${franchiseId}/tariff`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(rates),
+  });
+}
+
 /** A use of a scooter (UC2–UC4), as the server returns it; instants in ISO 8601. */
 export interface Use {
   id: number;
