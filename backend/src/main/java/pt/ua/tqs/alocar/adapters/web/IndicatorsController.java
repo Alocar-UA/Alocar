@@ -10,8 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.ua.tqs.alocar.application.IndicatorsService;
 
 /**
- * US15 (UC7): the franchisee sees the use, revenue, fines and refused pick-ups of each subfleet. BR12:
- * only the franchisee of the franchise and the franchisor read them (403 for the other roles).
+ * UC7. US15: the franchisee sees the use, revenue, fines and refused pick-ups of each subfleet; only the
+ * franchisee of the franchise and the franchisor read them. US17: the franchisor compares the franchises
+ * of the network. BR12: 403 for the other roles.
  */
 @RestController
 public class IndicatorsController {
@@ -34,5 +35,17 @@ public class IndicatorsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return FranchiseIndicatorsResponse.from(indicatorsService.ofFranchise(franchiseId, from, to));
+    }
+
+    /**
+     * US17: each franchise of the network, by city, with the indicators of its subfleets added up, for the
+     * same period as {@link #ofFranchise}. Only the franchisor (BR12).
+     */
+    @GetMapping("/api/v1/network/indicators")
+    @PreAuthorize("@scope.isFranchisor(authentication)")
+    public NetworkIndicatorsResponse ofNetwork(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return NetworkIndicatorsResponse.from(indicatorsService.ofNetwork(from, to));
     }
 }
