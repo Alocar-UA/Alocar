@@ -331,7 +331,37 @@ describe('App', () => {
     renderAt('/franqueador/franquias');
 
     expect(screen.getByRole('heading', { name: 'Franquias' })).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Franquias', 'Indicadores']);
+    expect(linkNames()).toEqual(['Franquias', 'Rede', 'Indicadores']);
+  });
+
+  it('Rede compares the franchises of the network for the franchisor (US17)', async () => {
+    signInAs('FRANCHISOR');
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve(
+            url === '/api/v1/network/indicators'
+              ? { from: '2026-11-01', to: '2026-11-23', franchises: [] }
+              : [],
+          ),
+      }),
+    );
+    renderAt('/franqueador/franquias');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Rede' }));
+    expect(screen.getByRole('heading', { name: 'Indicadores da rede' })).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não existem franquias.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/network/indicators');
+  });
+
+  it('the network page is only for the franchisor (US17, BR12)', () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    renderAt('/franqueador/rede');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows the franchisee the indicators of the own franchise, without choosing one', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatEuros, formatTime } from './format';
+import { formatDateTime, formatDay, formatEuros, formatTime, formatUsesPerScooter } from './format';
 
 /** Intl puts a no-break space before the euro sign; compare with plain spaces. */
 function plain(text: string): string {
@@ -40,5 +40,22 @@ describe('formatDateTime', () => {
   it('uses the Lisbon day around midnight', () => {
     expect(formatDateTime('2026-06-30T23:30:00Z')).toBe('01/07/2026 00:30');
     expect(formatDateTime('2026-12-31T23:59:00Z')).toBe('31/12/2026 23:59');
+  });
+});
+
+describe('formatDay', () => {
+  it('shows a day of the API (yyyy-MM-dd) as dd/MM/yyyy', () => {
+    expect(formatDay('2026-11-01')).toBe('01/11/2026');
+  });
+});
+
+describe('formatUsesPerScooter', () => {
+  it('shows one decimal with a comma', () => {
+    expect(formatUsesPerScooter(8, 7)).toBe('1,1');
+    expect(formatUsesPerScooter(6, 3)).toBe('2,0');
+  });
+
+  it('has no number without scooters', () => {
+    expect(formatUsesPerScooter(0, 0)).toBe('—');
   });
 });
