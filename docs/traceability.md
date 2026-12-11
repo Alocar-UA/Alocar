@@ -38,7 +38,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US12 Mapa das trotinetes em tempo real e alertas | SCRUM-100 | Feito (API + UI, ecrãs `/franqueado/mapa` e `/gestor/mapa`) | `us12_mapa_alertas.feature` (18 cenários) | `LiveMapControllerIT` (mapa, alertas, ações, percurso, trotinete não devolvida; BR12: gestor, franqueador, franqueado de outra cidade e residente), `AlertPersistenceIT`, `LostUsePersistenceIT`, `FleetControllerIT.aHubIsRegisteredWithItsPlaceOnTheMap`, `FleetControllerIT.theHubListShowsWhereEachHubIs`, `FleetControllerIT.aRetiredScooterNoLongerTakesAPlaceAtItsHub`, `MqttTelemetryIT.slo4APossibleTheftIsInTheFranchiseesAlertsWithin10SecondsOfTheMessage` (SLO4), `PrometheusEndpointIT.alertDetectionHasTheSlo4Bucket`, `AccessControlIT` (BR12); frontend: `MapPage.test.tsx`, `FleetPage.test.tsx` (coordenadas do hub, estados novos), `App.test.tsx`; E2E: `live-map.spec.ts` |
 | US13 Abrir ticket de manutenção a partir das avarias | SCRUM-101 | Feito (API + UI) | `us13_ticket_manutencao.feature` (7 cenários) | `MaintenanceControllerIT` (incl. BR12: gestor, franqueador, franqueado de outra cidade e residente), `FaultControllerIT.residentReportsAFaultAndTheScooterGoesToMaintenance` (`Location` e prazo), `AccessControlIT` (BR12); frontend: `MaintenancePage.test.tsx`, `App.test.tsx` |
-| US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API + UI, ecrã `/franqueado/tarifa`) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12); frontend: `TariffPage.test.tsx`, `App.test.tsx` (menu e BR12); E2E: `tariff.spec.ts` |
 | US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-104 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
 | US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
 
@@ -168,7 +168,7 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
   (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
   (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03), Utilização em curso (`/utilizacao`, US04) e Histórico (`/historico`, US06), o token fica em `sessionStorage` e o menu depende do
-  papel. O ecrã do franqueado para a tarifa (US14) ainda não existe; o gestor vê o link de adesão da sua residência em `/gestor/link` (US08); o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). US16 está só em parte: o franqueador regista
+  papel. O franqueado vê e altera a tarifa da sua franquia em `/franqueado/tarifa` (US14, SCRUM-1013); o gestor vê o link de adesão da sua residência em `/gestor/link` (US08); o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). US16 está só em parte: o franqueador regista
   a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não
   tem permissão e envia um corpo inválido recebe 400 em vez de 403 (não revela dados do recurso).
@@ -229,7 +229,12 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   (`PUT /api/v1/franchises/{id}/tariff`, em cêntimos inteiros, de 0 a 10000 «proposta»); sem valores próprios usa os
   de `alocar.pricing.*`. O limiar de 10 min (BR8) e os limites de duração são iguais em todas. Uma utilização já
   começada mantém a coima que tinha no início («proposta»). BR12 (critério «Só altera a sua franquia»): só o
-  franqueado da franquia muda a tarifa (403 para os outros); o franqueador só a lê.
+  franqueado da franquia muda a tarifa (403 para os outros); o franqueador só a lê. O ecrã
+  (`/franqueado/tarifa`, SCRUM-1013) pede os dois valores em cêntimos inteiros e recusa, sem chamar o
+  servidor, um valor vazio, negativo, com casas decimais ou acima de 10000; o texto «a partir de 10 min
+  de atraso» está escrito no ecrã (o limiar não vem na resposta da API). O E2E usa uma franquia criada
+  para o teste, para não mudar a tarifa da franquia de demonstração, que os testes de levantar e
+  devolver esperam.
 - US15: `GET /api/v1/franchises/{id}/indicators?from=&to=` (dias `yyyy-MM-dd`, ambos incluídos, hora
   de Lisboa; sem `to` acaba hoje, sem `from` começa no dia 1 desse mês; fim antes do início dá 400).
   Uma linha por subfrota da franquia, por nome, também sem atividade. As trotinetes são as de agora; as
