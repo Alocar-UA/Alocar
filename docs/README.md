@@ -4,7 +4,7 @@
 
 | Document | Files | Status |
 | -------- | ----- | ------ |
-| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | Draft: sections 4 (architecture) and 5 (API) written; rules marked «proposta» waiting for the PO's answers; sections 1.2, 1.3 and 2.3 still to complete |
+| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | All sections written and checked against the code; values marked «proposta» waiting for the PO's answers |
 | QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1: stack, tools and SLOs marked «proposta» pending group confirmation |
 
 ## Deployment
