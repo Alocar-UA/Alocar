@@ -1,7 +1,8 @@
 # Decisões do PO sobre as regras «proposta» (SCRUM-1018)
 
 Estas regras já estão implementadas com o valor proposto pela equipa e estão marcadas como «proposta» no
-Product Specs (secção 3) e no `docs/traceability.md`. Para cada uma pedimos ao PO: **aceita o valor
+Product Specs (secções 1.2, 3.2 e 4.2) e no `docs/traceability.md`. A BR13 (pergunta 5) é a exceção: ainda
+não está implementada. Para cada uma pedimos ao PO: **aceita o valor
 proposto, ou qual é o valor certo?**
 
 Mudar um valor é mudar uma linha em `backend/src/main/resources/application.properties` e os testes de
@@ -64,7 +65,7 @@ com a data desta página.
 | SLO1 | p95 de começar uma utilização < 500 ms com 50 utilizadores; erros < 1 % | k6 | p95 5,7 ms; 0 % de erros (perfil completo, 10/12/2026) |
 | SLO2 | p95 de ver as trotinetes livres de um hub < 300 ms com 100 utilizadores | k6 | p95 3,8 ms (perfil completo, 10/12/2026) |
 | SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | `load-tests/slo3.sh` ao lado do k6; métrica no Prometheus | 100 % das leituras em < 5 s (200 trotinetes, 10/12/2026) |
-| SLO4 | alerta de roubo no ecrã em ≤ 15 s | métrica no Prometheus (até 10 s no backend, mais 5 s de atualização do ecrã) | painel e alerta no Grafana |
+| SLO4 | alerta (excesso de velocidade ou possível roubo) no ecrã em ≤ 15 s | métrica no Prometheus (até 10 s no backend, mais 5 s de atualização do ecrã) | painel e alerta no Grafana |
 | SLO5 | p95 de terminar a utilização e cobrar < 1 s | k6 | p95 4,6 ms (perfil completo, 10/12/2026) |
 | SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | sonda no Prometheus | painel e alerta no Grafana |
 
