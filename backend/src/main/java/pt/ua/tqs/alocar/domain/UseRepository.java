@@ -59,6 +59,27 @@ public interface UseRepository extends JpaRepository<Use, Long> {
     List<Use> findLostOfFranchise(
             Long franchiseId, Instant since, PaymentKind kind, Collection<PaymentStatus> statuses);
 
+    /**
+     * SCRUM-1019: the uses of a franchise whose loss fine was waived (in one of those states) while their
+     * scooter is still in that state (retired: its hub had no place for it), the oldest loss first.
+     */
+    @Query("""
+            select u from Use u join fetch u.scooter s join fetch u.hub h join fetch u.resident
+            where h.subfleet.franchise.id = :franchiseId and u.lostAt is not null and s.status = :scooterStatus
+              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status in :statuses)
+            order by u.lostAt, u.id""")
+    List<Use> findWaitingForAPlaceOfFranchise(
+            Long franchiseId, PaymentKind kind, Collection<PaymentStatus> statuses, ScooterStatus scooterStatus);
+
+    /** SCRUM-1019: the same, for one residence (subfleet). */
+    @Query("""
+            select u from Use u join fetch u.scooter s join fetch u.hub h join fetch u.resident
+            where h.subfleet.id = :subfleetId and u.lostAt is not null and s.status = :scooterStatus
+              and exists (select p from Payment p where p.use = u and p.kind = :kind and p.status in :statuses)
+            order by u.lostAt, u.id""")
+    List<Use> findWaitingForAPlaceOfSubfleet(
+            Long subfleetId, PaymentKind kind, Collection<PaymentStatus> statuses, ScooterStatus scooterStatus);
+
     /** US12: the same, for one residence (subfleet). */
     @Query("""
             select u from Use u join fetch u.scooter join fetch u.hub h join fetch u.resident

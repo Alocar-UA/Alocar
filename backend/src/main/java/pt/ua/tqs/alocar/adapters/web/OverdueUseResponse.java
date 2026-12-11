@@ -8,6 +8,8 @@ import pt.ua.tqs.alocar.domain.Use;
 /**
  * US12: a scooter a resident did not return. lostAt is null while it is only late («Não devolvida»);
  * once declared lost, lossFineWaivableUntil says until when the franchisee may waive the loss fine.
+ * lossFineWaived: the loss fine was waived but the scooter's hub had no place for it, so it is still
+ * retired and waits to be put back (SCRUM-1019).
  */
 public record OverdueUseResponse(
         Long useId,
@@ -20,7 +22,8 @@ public record OverdueUseResponse(
         Instant expectedEndAt,
         long lateMinutes,
         Instant lostAt,
-        Instant lossFineWaivableUntil) {
+        Instant lossFineWaivableUntil,
+        boolean lossFineWaived) {
 
     static OverdueUseResponse from(OverdueUse overdue) {
         Use use = overdue.use();
@@ -35,6 +38,7 @@ public record OverdueUseResponse(
                 use.getExpectedEndAt(),
                 overdue.lateMinutes(),
                 use.getLostAt(),
-                overdue.lossFineWaivableUntil());
+                overdue.lossFineWaivableUntil(),
+                overdue.lossFineWaived());
     }
 }

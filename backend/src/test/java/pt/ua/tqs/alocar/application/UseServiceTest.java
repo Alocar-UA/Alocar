@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 import pt.ua.tqs.alocar.domain.Hub;
+import pt.ua.tqs.alocar.domain.HubRepository;
 import pt.ua.tqs.alocar.domain.LateReturnPolicy;
 import pt.ua.tqs.alocar.domain.Payment;
 import pt.ua.tqs.alocar.domain.PaymentKind;
@@ -71,6 +72,9 @@ class UseServiceTest {
 
     @Mock
     private ScooterRepository scooterRepository;
+
+    @Mock
+    private HubRepository hubRepository;
 
     @Mock
     private ResidentRepository residentRepository;
@@ -167,6 +171,7 @@ class UseServiceTest {
         return new UseService(
                 useRepository,
                 scooterRepository,
+                hubRepository,
                 residentRepository,
                 paymentRepository,
                 refusalRepository,
