@@ -8,6 +8,9 @@ import io.cucumber.java.pt.Dado;
 import io.cucumber.java.pt.Então;
 import io.cucumber.java.pt.Quando;
 import java.io.UnsupportedEncodingException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -39,6 +42,7 @@ public class InvitationSteps {
     private long movedMinutes;
     private MvcTestResult lastResult;
     private Number franchiseId;
+    private String registeredCity;
     private String holderEmail;
     private String holderToken;
     private String holderPassword;
@@ -58,8 +62,50 @@ public class InvitationSteps {
         holderEmail = unique(email);
         lastResult = registerFranchise(tokens.franchisor(), city, holderEmail);
         assertThat(lastResult).hasStatus(201);
+        registeredCity = city(city);
         franchiseId = json("$.franchiseId");
         holderToken = json("$.activationToken");
+    }
+
+    @Então("a franquia {string} é criada com uma frota vazia")
+    public void franchiseCreatedWithAnEmptyFleet(String city) {
+        assertThat(this.<String>json("$.city")).isEqualTo(city(city));
+        MvcTestResult franchises = asFranchisor("/api/v1/franchises");
+        assertThat(this.<List<String>>read(franchises, "$[?(@.id == %d)].city".formatted(franchiseId.longValue())))
+                .containsExactly(city(city));
+        assertThat(this.<List<?>>read(asFranchisor("/api/v1/franchises/" + franchiseId + "/subfleets"), "$"))
+                .isEmpty();
+        assertThat(this.<List<?>>read(asFranchisor("/api/v1/franchises/" + franchiseId + "/hubs"), "$"))
+                .isEmpty();
+    }
+
+    @Então("o titular é convidado a configurá-la com um link de ativação válido por {int} horas")
+    public void holderInvitedWithAnActivationLink(int hours) {
+        assertThat(this.<String>json("$.holderEmail")).isEqualTo(holderEmail);
+        assertThat(holderToken).isNotBlank();
+        assertThat(Instant.parse(json("$.activationExpiresAt")))
+                .isEqualTo(clock.instant().plus(Duration.ofHours(hours)));
+        // Invited, not active yet: no password works until the link is used.
+        assertThat(login(holderEmail, "uma frase longa e secreta do titular")).hasStatus(401);
+    }
+
+    @Quando("o franqueador tenta registar outra franquia em {string} com o titular {string}")
+    public void franchisorTriesToRegisterAnotherFranchise(String city, String email) {
+        lastResult = registerFranchise(tokens.franchisor(), city, unique(email));
+    }
+
+    @Então("a franquia não é registada porque já existe uma franquia nesta cidade")
+    public void franchiseRefusedBecauseTheCityIsTaken() {
+        assertThat(lastResult).hasStatus(409);
+        assertThat(this.<String>json("$.rule")).isEqualTo("CITY_TAKEN");
+        assertThat(this.<String>json("$.detail")).isEqualTo("Já existe uma franquia nesta cidade");
+        List<String> cities = read(asFranchisor("/api/v1/franchises"), "$[*].city");
+        assertThat(cities).filteredOn(c -> c.equalsIgnoreCase(registeredCity)).containsExactly(registeredCity);
+    }
+
+    @Então("o email {string} fica livre para ser titular de outra franquia")
+    public void emailStaysFree(String email) {
+        assertThat(registerFranchise(tokens.franchisor(), "Lagoa Serena Norte", unique(email))).hasStatus(201);
     }
 
     @Dado("que o franqueador registou a franquia {string} com o titular {string}")
@@ -161,6 +207,15 @@ public class InvitationSteps {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"city\": \"%s\", \"holderEmail\": \"%s\"}".formatted(city(city), email))
                 .exchange();
+    }
+
+    private MvcTestResult asFranchisor(String uri) {
+        MvcTestResult result = mvc.get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisor())
+                .exchange();
+        assertThat(result).hasStatusOk();
+        return result;
     }
 
     private MvcTestResult activate(String token, String password) {
