@@ -20,8 +20,8 @@
 
 | Diagram | File |
 | ------- | ---- |
-| Domain class diagram | [class-diagram.png](diagrams/class-diagram.png) |
-| Scooter state diagram | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) |
+| Domain class diagram (Product Specs, figure 2) | [class-diagram.png](diagrams/class-diagram.png) · [source](diagrams/class-diagram.puml) |
+| Scooter state diagram (figure 3) | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) · [source](diagrams/scooter-state-diagram.puml) |
 | Logical architecture (Product Specs, figure 4) | [architecture.png](diagrams/architecture.png) · [source](diagrams/architecture.puml) |
 | Sequence of a use: pick up, telemetry, return (figure 5) | [use-sequence.png](diagrams/use-sequence.png) · [source](diagrams/use-sequence.puml) |
 | Deployment on the VM (figure 6) | [deployment.png](diagrams/deployment.png) · [source](diagrams/deployment.puml) |
