@@ -14,6 +14,7 @@
 ## Quality
 
 - [Load tests (k6) against the SLOs](load-tests.md)
+- [PO decisions on the rules marked «proposta»](po-decisions.md) (questions; answers pending)
 
 ## Diagrams
 
