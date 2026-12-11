@@ -14,6 +14,7 @@ import { MapPage } from './MapPage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { PickUpPage } from './PickUpPage';
+import { TariffPage } from './TariffPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
@@ -35,6 +36,7 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/tarifa', label: 'Tarifa' },
     { to: '/franqueado/mapa', label: 'Mapa' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
     { to: '/franqueado/manutencao', label: 'Manutenção' },
@@ -52,6 +54,16 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+/** US14: the tariff of the signed-in franchisee's own franchise. */
+function FranchiseTariff() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <TariffPage franchiseId={franchiseId} />;
 }
 
 /** US08: the join link of the signed-in manager's residence. */
@@ -235,6 +247,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/franqueado/frota']}>
                 <h2>Frota da franquia</h2>
                 <FranchiseFleet />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueado/tarifa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/tarifa']}>
+                <h2>Tarifa da franquia</h2>
+                <FranchiseTariff />
               </RequireRole>
             }
           />
