@@ -114,6 +114,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/1/tariff"),
                 put("/api/v1/franchises/1/tariff", tariff()),
                 get("/api/v1/franchises/1/indicators"),
+                get("/api/v1/network/indicators"),
                 get("/api/v1/subfleets/1"),
                 post("/api/v1/subfleets/1/join-link", null),
                 delete("/api/v1/subfleets/1/join-link"),
@@ -216,6 +217,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/%d/tariff".formatted(valeDaRia)),
                 put("/api/v1/franchises/%d/tariff".formatted(valeDaRia), tariff()),
                 get("/api/v1/franchises/%d/indicators".formatted(valeDaRia)),
+                get("/api/v1/network/indicators"),
                 get("/api/v1/subfleets/%d".formatted(acacias)),
                 post("/api/v1/subfleets/%d/join-link".formatted(acacias), null),
                 delete("/api/v1/subfleets/%d/join-link".formatted(acacias)),
@@ -249,6 +251,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/%d/tariff".formatted(valeDaRia)),
                 put("/api/v1/franchises/%d/tariff".formatted(valeDaRia), tariff()),
                 get("/api/v1/franchises/%d/indicators".formatted(valeDaRia)),
+                get("/api/v1/network/indicators"),
                 get("/api/v1/subfleets/%d".formatted(jardim)),
                 post("/api/v1/subfleets/%d/join-link".formatted(acacias), null),
                 delete("/api/v1/subfleets/%d/join-link".formatted(acacias)),
@@ -277,6 +280,7 @@ class AccessControlIT {
                 get("/api/v1/franchises/%d/tariff".formatted(portoSereno)),
                 put("/api/v1/franchises/%d/tariff".formatted(portoSereno), tariff()),
                 get("/api/v1/franchises/%d/indicators".formatted(portoSereno)),
+                get("/api/v1/network/indicators"),
                 get("/api/v1/subfleets/%d".formatted(farol)),
                 post("/api/v1/subfleets/%d/join-link".formatted(farol), null),
                 delete("/api/v1/subfleets/%d/join-link".formatted(farol)),
@@ -318,6 +322,13 @@ class AccessControlIT {
         assertThat(call(valeDaRiaIndicators, tokens.franchisee())).hasStatus(HttpStatus.OK);
         assertThat(call(valeDaRiaIndicators, tokens.franchisor())).hasStatus(HttpStatus.OK);
         assertThat(call(portoSerenoIndicators, tokens.franchisor())).hasStatus(HttpStatus.OK);
+    }
+
+    /** US17: only the franchisor compares the franchises of the network. */
+    @Test
+    @Requirement("SCRUM-105")
+    void franchisorReadsTheIndicatorsOfTheNetwork() {
+        assertThat(call(get("/api/v1/network/indicators"), tokens.franchisor())).hasStatus(HttpStatus.OK);
     }
 
     // --- helpers ---

@@ -7,6 +7,7 @@ import { HistoryPage } from '../pages/HistoryPage';
 import { HubsPage } from '../pages/HubsPage';
 import { JoinPage } from '../pages/JoinPage';
 import { LoginPage } from '../pages/LoginPage';
+import { NetworkPage } from '../pages/NetworkPage';
 import { PickUpPage } from '../pages/PickUpPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
@@ -129,6 +130,16 @@ test('the franchises page has no axe violations', task('SCRUM-359'), async ({ pa
   await signIn(page, DEMO.franchisor.email);
   await expect(new AppShell(page).heading('Franquias')).toBeVisible();
   await expect(new FranchisesPage(page).list).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the network page has no axe violations', story('SCRUM-105'), async ({ page }) => {
+  await signIn(page, DEMO.franchisor.email);
+  const network = new NetworkPage(page);
+  await network.open();
+  await expect(new AppShell(page).heading('Indicadores da rede')).toBeVisible();
+  await expect(network.table).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });

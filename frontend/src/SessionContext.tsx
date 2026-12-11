@@ -77,6 +77,7 @@ export const ROUTE_ROLES: Record<string, Role[]> = {
   '/franqueado/indicadores': ['FRANCHISEE', 'FRANCHISOR'],
   '/franqueado/manutencao': ['FRANCHISEE'],
   '/franqueador/franquias': ['FRANCHISOR'],
+  '/franqueador/rede': ['FRANCHISOR'],
 };
 
 /** Renders the children only for the given roles; visitors go to Entrar. */
