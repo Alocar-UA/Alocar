@@ -19,6 +19,7 @@ const ACTIVE: Use = {
   fineCents: null,
   active: true,
   hubClosesBeforeExpectedEnd: false,
+  returnWarning: null,
 };
 
 function returned(

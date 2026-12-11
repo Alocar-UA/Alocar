@@ -44,6 +44,7 @@ const ACTIVE: Use = {
   fineCents: null,
   active: true,
   hubClosesBeforeExpectedEnd: false,
+  returnWarning: null,
 };
 
 const PREVIOUS: Use = {
@@ -137,8 +138,105 @@ describe('CurrentUsePage', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     sessionStorage.clear();
+  });
+
+  // --- US05: the warnings about the end of the chosen time ---
+
+  function useActiveUse(use: Partial<Use>) {
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, ...use }]) });
+  }
+
+  it('warns when the chosen time ends soon (US05)', async () => {
+    useActiveUse({ returnWarning: 'ENDS_SOON' });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O tempo escolhido está a acabar: devolva a trotinete no Hub Bloco A até às 14:30 para não pagar coima.',
+    );
+  });
+
+  it('warns that the time is over and the fine starts at 10 min late (US05, BR8)', async () => {
+    useActiveUse({ returnWarning: 'LATE' });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O tempo acabou às 14:30. Devolva a trotinete no Hub Bloco A: com 10 min de atraso ou mais paga coima.',
+    );
+  });
+
+  it('shows no warning while there is time left', async () => {
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    expect(screen.queryByRole('region', { name: 'Avisos' })).not.toBeInTheDocument();
+  });
+
+  it('warns when the hub now closes before the expected end (US09)', async () => {
+    useActiveUse({ hubClosesBeforeExpectedEnd: true });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O horário do Hub Bloco A mudou e o hub fecha antes do fim previsto: devolva a trotinete antes de fechar.',
+    );
+  });
+
+  it('updates the warning without reloading the page (US05)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let warning: Use['returnWarning'] = null;
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, returnWarning: warning }]),
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    expect(screen.queryByRole('region', { name: 'Avisos' })).not.toBeInTheDocument();
+
+    warning = 'ENDS_SOON';
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await screen.findByRole('region', { name: 'Avisos' })).toHaveTextContent(
+      'O tempo escolhido está a acabar',
+    );
+
+    warning = 'LATE';
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await screen.findByText(/^O tempo acabou às 14:30\./)).toBeInTheDocument();
+    // The hubs are read once; only the uses are asked again.
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/hubs')).toHaveLength(1);
+  });
+
+  it('stops asking once the scooter is returned', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderPage();
+    await giveBack();
+    await screen.findByRole('status');
+    const asked = fetchMock.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(90_000);
+
+    expect(fetchMock.mock.calls).toHaveLength(asked);
+  });
+
+  it('keeps the use on screen when a refresh fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let fail = false;
+    useServer({
+      'GET /api/v1/residents/3/uses': () =>
+        fail ? reply(500) : reply(200, [{ ...ACTIVE, returnWarning: 'ENDS_SOON' }]),
+    });
+    renderPage();
+    await screen.findByRole('region', { name: 'Avisos' });
+
+    fail = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(screen.getByRole('button', { name: 'Devolver no Hub Bloco A' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Avisos' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says when there is no use in progress and links to Levantar', async () => {
