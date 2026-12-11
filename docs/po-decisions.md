@@ -70,6 +70,19 @@ com a data desta página.
 
 - **Pergunta:** aceita estas metas?
 
+## 7. Prazo do ticket de manutenção (US13)
+
+- **Hoje:** um ticket de manutenção tem um prazo de **48 h** depois de ser aberto
+  (`alocar.maintenance.ticket-deadline`). O prazo só aparece no ecrã; não há aviso quando passa.
+- **Pergunta:** aceita as 48 h?
+
+## 8. Retenção da telemetria (BR9)
+
+- **Hoje:** as leituras de telemetria (posição e velocidade) são apagadas ao fim de **7 dias**, todas as
+  noites às 03:00 (`alocar.telemetry.retention`). Fica só a última posição de cada trotinete. O percurso de um
+  alerta de roubo com mais de 7 dias deixa de se poder ver.
+- **Pergunta:** aceita os 7 dias?
+
 ## Respostas do PO
 
 Data: ____
@@ -80,3 +93,5 @@ Data: ____
 4. US05:
 5. BR13:
 6. SLOs:
+7. Prazo do ticket:
+8. Retenção da telemetria:
