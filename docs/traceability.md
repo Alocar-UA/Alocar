@@ -39,7 +39,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 | US12 Mapa das trotinetes em tempo real e alertas | SCRUM-100 | Feito (API + UI, ecrãs `/franqueado/mapa` e `/gestor/mapa`) | `us12_mapa_alertas.feature` (18 cenários) | `LiveMapControllerIT` (mapa, alertas, ações, percurso, trotinete não devolvida; BR12: gestor, franqueador, franqueado de outra cidade e residente), `AlertPersistenceIT`, `LostUsePersistenceIT`, `FleetControllerIT.aHubIsRegisteredWithItsPlaceOnTheMap`, `FleetControllerIT.theHubListShowsWhereEachHubIs`, `FleetControllerIT.aRetiredScooterNoLongerTakesAPlaceAtItsHub`, `MqttTelemetryIT.slo4APossibleTheftIsInTheFranchiseesAlertsWithin10SecondsOfTheMessage` (SLO4), `PrometheusEndpointIT.alertDetectionHasTheSlo4Bucket`, `AccessControlIT` (BR12); frontend: `MapPage.test.tsx`, `FleetPage.test.tsx` (coordenadas do hub, estados novos), `App.test.tsx`; E2E: `live-map.spec.ts` |
 | US13 Abrir ticket de manutenção a partir das avarias | SCRUM-101 | Feito (API + UI) | `us13_ticket_manutencao.feature` (7 cenários) | `MaintenanceControllerIT` (incl. BR12: gestor, franqueador, franqueado de outra cidade e residente), `FaultControllerIT.residentReportsAFaultAndTheScooterGoesToMaintenance` (`Location` e prazo), `AccessControlIT` (BR12); frontend: `MaintenancePage.test.tsx`, `App.test.tsx` |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
-| US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-104 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
+| US16 Registar uma franquia para uma cidade e o seu titular (API e convites da SCRUM-361) | SCRUM-104 | Feito (API + UI) | `us16_registar_franquia.feature` (6 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
 | US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
 
 ## Testes end-to-end (Playwright, `e2e/`)
@@ -59,7 +59,7 @@ só a etiqueta, porque o Xray recusa Tasks como requisito.
 | US09 Horário do hub | SCRUM-97 | `hub-hours.spec.ts` (guardar dias e horas; pedir as horas sem «Aberto 24 horas») |
 | US11 Registar hubs e trotinetes e transferir | SCRUM-99 | `fleet.spec.ts` (registar hub, adicionar trotinete, transferir e ver o histórico) |
 | US12 Mapa e alertas | SCRUM-100 | `live-map.spec.ts` (leituras publicadas no broker MQTT: possível roubo com percurso e «Recuperada»; excesso de velocidade com «Abrir ticket»; o gestor só lê; axe do mapa) |
-| Login, ativação e BR12 (inclui US16 parcial) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
+| Login, ativação e BR12 (inclui US16) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
 | Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, utilização em curso, histórico, horário, frota, franquias) |
 
 As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu teste E2E.
@@ -168,8 +168,8 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
   (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
   (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03), Utilização em curso (`/utilizacao`, US04) e Histórico (`/historico`, US06), o token fica em `sessionStorage` e o menu depende do
-  papel. O ecrã do franqueado para a tarifa (US14) ainda não existe; o gestor vê o link de adesão da sua residência em `/gestor/link` (US08); o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). US16 está só em parte: o franqueador regista
-  a franquia e convida o titular; falta o resto da história (por exemplo, editar ou desativar franquias).
+  papel. O ecrã do franqueado para a tarifa (US14) ainda não existe; o gestor vê o link de adesão da sua residência em `/gestor/link` (US08); o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). O franqueador regista
+  a franquia e convida o titular (US16).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não
   tem permissão e envia um corpo inválido recebe 400 em vez de 403 (não revela dados do recurso).
   Contas: só as seis contas de demonstração documentadas (`demo = true` na V13; os residentes pelo
@@ -202,8 +202,8 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   simultâneo deixam os avisos certos para o horário gravado em último lugar. Fica por resolver um caso
   raro: um levantamento que começa exatamente enquanto o horário muda é validado com o horário anterior
   e pode ficar sem aviso (fechá-lo obrigaria o `UseService.start` a ler o hub com um bloqueio partilhado).
-- US10: a franquia existe na base de dados (V8, com a franquia de seed «Vale da Ria») mas ainda não se
-  regista pela API (US16). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
+- US10: a franquia existe na base de dados (V8, com a franquia de seed «Vale da Ria») e o franqueador
+  regista as novas pela API (US16, SCRUM-361). Gerar um link novo substitui o anterior (o antigo passa a dar 404) e volta a
   abrir a adesão; desativar é idempotente e não afeta quem já aderiu. O nome da subfrota é único dentro
   da franquia (409 com `rule` = `SUBFLEET_NAME_TAKEN`), com até 100 caracteres. O token do link só é
   devolvido ao criar a subfrota, ao gerar um link novo e, com o link ativo, no `GET /subfleets/{id}` do
@@ -225,6 +225,12 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   a franquia «Porto Sereno» com «Residência Farol Azul», sem hubs. Não há edição nem remoção de hubs ou
   trotinetes. BR12: só o franqueado da franquia regista hubs e trotinetes e transfere; o franqueador
   só lê (frota da franquia e histórico de transferências).
+- US16: os dois critérios de aceitação da SCRUM-104 têm cenário em `us16_registar_franquia.feature`: a
+  franquia nova aparece na rede sem subfrotas nem hubs e o titular recebe um link de ativação válido por
+  24 h (não entra antes de o usar); uma cidade que já tem franquia, mesmo com outras maiúsculas, dá 409
+  `CITY_TAKEN` e o email do titular recusado fica livre. Só há uma franquia por cidade (V14); o rascunho
+  do Jira ainda tem esta regra «a confirmar» com o PO. Editar ou desativar franquias não faz parte da
+  história.
 - US14: cada franquia pode definir a tarifa por minuto e a coima por minuto de atraso
   (`PUT /api/v1/franchises/{id}/tariff`, em cêntimos inteiros, de 0 a 10000 «proposta»); sem valores próprios usa os
   de `alocar.pricing.*`. O limiar de 10 min (BR8) e os limites de duração são iguais em todas. Uma utilização já
