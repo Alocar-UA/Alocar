@@ -14,6 +14,7 @@ import {
   fetchSubfleetOverdueUses,
   fetchSubfleetPositions,
   openAlertTicket,
+  returnLostScooter,
   waiveLossFine,
   type AlertAction,
   type OverdueUse,
@@ -69,6 +70,16 @@ const DONE: Record<AlertAction | 'ticket', (code: string) => string> = {
 };
 
 const formatDelay = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+
+/** Where a scooter that was not returned stands: late, lost, or (SCRUM-1019) waiting for a place. */
+function situationOf(use: OverdueUse): string {
+  if (use.lostAt === null) {
+    return 'Não devolvida';
+  }
+  return use.lossFineWaived
+    ? 'Coima perdoada; à espera de lugar no hub'
+    : `Perdida; a coima pode ser perdoada até ${formatDate(use.lossFineWaivableUntil!)}`;
+}
 
 function describeAlert(alert: ScooterAlert): string {
   return alert.kind === 'THEFT'
@@ -251,7 +262,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
     }
   }
 
-  async function actOnUse(use: OverdueUse, action: 'loss' | 'loss-waiver') {
+  async function actOnUse(use: OverdueUse, action: 'loss' | 'loss-waiver' | 'lost-scooter-return') {
     if (
       action === 'loss' &&
       !window.confirm(
@@ -270,12 +281,29 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
           kind: 'done',
           message: `${use.scooterCode} dada como perdida: coimas cobradas a ${use.residentName}`,
         });
+      } else if (action === 'loss-waiver') {
+        const waived = await waiveLossFine(use.useId);
+        const back = waived.scooterStatus === 'AVAILABLE';
+        // SCRUM-1019: with the hub full, the fine is waived all the same and the scooter waits.
+        replaceOverdue((list) =>
+          back
+            ? list.filter((u) => u.useId !== use.useId)
+            : list.map((u) => (u.useId === use.useId ? waived : u)),
+        );
+        setFeedback({
+          kind: 'done',
+          message: `Coima por perda da ${use.scooterCode} perdoada a ${use.residentName}: ${
+            back
+              ? 'a trotinete está disponível'
+              : 'o hub está cheio, a trotinete espera por um lugar'
+          }`,
+        });
       } else {
-        await waiveLossFine(use.useId);
+        await returnLostScooter(use.useId);
         replaceOverdue((list) => list.filter((u) => u.useId !== use.useId));
         setFeedback({
           kind: 'done',
-          message: `Coima por perda da ${use.scooterCode} perdoada a ${use.residentName}: a trotinete está disponível`,
+          message: `${use.scooterCode} voltou ao ${use.hubName}: está disponível`,
         });
       }
     } catch (error) {
@@ -463,11 +491,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
                 <td>{use.hubName}</td>
                 <td>{formatDate(use.expectedEndAt)}</td>
                 <td>{formatDelay(use.lateMinutes)}</td>
-                <td>
-                  {use.lostAt === null
-                    ? 'Não devolvida'
-                    : `Perdida; a coima pode ser perdoada até ${formatDate(use.lossFineWaivableUntil!)}`}
-                </td>
+                <td>{situationOf(use)}</td>
                 {canAct && (
                   <td>
                     {use.lostAt === null ? (
@@ -477,6 +501,14 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
                         onClick={() => actOnUse(use, 'loss')}
                       >
                         Dar como perdida
+                      </button>
+                    ) : use.lossFineWaived ? (
+                      <button
+                        type="button"
+                        disabled={acting !== null}
+                        onClick={() => actOnUse(use, 'lost-scooter-return')}
+                      >
+                        Pôr de volta no hub
                       </button>
                     ) : (
                       <button
@@ -497,7 +529,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
       <p>
         <small>
           {canAct
-            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 7 dias, «Perdoar coima» devolve a coima por perda (ou anula-a, se o residente não a conseguiu pagar) e volta a pô-la disponível.'
+            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 7 dias, «Perdoar coima» devolve a coima por perda (ou anula-a, se o residente não a conseguiu pagar) e volta a pô-la disponível; se o hub estiver cheio, a coima é perdoada na mesma e a trotinete espera por um lugar: «Pôr de volta no hub» quando houver.'
             : 'O franqueado decide se a trotinete fica perdida e se perdoa a coima; aqui só se consulta.'}
         </small>
       </p>

@@ -512,6 +512,7 @@ export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
 /**
  * US12 (decided with Pedro, «proposta»): a scooter a resident did not return. lostAt is null while it
  * is only late; once declared lost, the loss fine may be waived until lossFineWaivableUntil.
+ * lossFineWaived (SCRUM-1019): the fine was waived but the hub had no place, so the scooter waits.
  */
 export interface OverdueUse {
   useId: number;
@@ -525,6 +526,7 @@ export interface OverdueUse {
   lateMinutes: number;
   lostAt: string | null;
   lossFineWaivableUntil: string | null;
+  lossFineWaived: boolean;
 }
 
 export function fetchFranchiseOverdueUses(franchiseId: number): Promise<OverdueUse[]> {
@@ -540,9 +542,17 @@ export function declareUseLost(useId: number): Promise<OverdueUse> {
   return request<OverdueUse>(`/api/v1/uses/${useId}/loss`, { method: 'POST' });
 }
 
-/** The lost scooter came back intact: the loss fine is refunded and the scooter is available. */
+/**
+ * The lost scooter came back intact: the loss fine is refunded (or cancelled, if still owed). The scooter
+ * is available if its hub has a place; otherwise it waits (scooterStatus RETIRED, lossFineWaived).
+ */
 export function waiveLossFine(useId: number): Promise<OverdueUse> {
   return request<OverdueUse>(`/api/v1/uses/${useId}/loss-waiver`, { method: 'POST' });
+}
+
+/** SCRUM-1019: a scooter waiting for a place goes back to its hub, once the hub has one (409 HUB_FULL). */
+export function returnLostScooter(useId: number): Promise<OverdueUse> {
+  return request<OverdueUse>(`/api/v1/uses/${useId}/lost-scooter-return`, { method: 'POST' });
 }
 
 /** US12: one reading on the route of a scooter that may have been stolen. */
