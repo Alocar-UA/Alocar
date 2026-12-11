@@ -138,7 +138,13 @@ export interface Use {
   lateMinutes: number | null;
   fineCents: number | null;
   active: boolean;
+  /** US09 (UC6): the hub's hours changed during the use and it now closes before the expected end. */
   hubClosesBeforeExpectedEnd: boolean;
+  /**
+   * US05: ENDS_SOON when the chosen time ends soon (alocar.uses.return-warning-before), LATE once it is
+   * over and the scooter is not back; null otherwise and once the use ended.
+   */
+  returnWarning: 'ENDS_SOON' | 'LATE' | null;
 }
 
 /** US03: picks up the scooter and pays the chosen duration up front; the resident comes from the token. */

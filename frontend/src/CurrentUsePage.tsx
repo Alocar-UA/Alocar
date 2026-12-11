@@ -21,6 +21,31 @@ function describeReturn(use: Use): string {
   return 'Trotinete devolvida. Sem coima.';
 }
 
+/** US05: how often the use is asked again, so its warnings change without reloading the page. */
+const REFRESH_MS = 30_000;
+
+/** US05 and US09: what the resident is warned about while the use is in progress. */
+function warningsFor(use: Use, hubName: string): string[] {
+  const end = formatTime(use.expectedEndAt);
+  const warnings: string[] = [];
+  if (use.returnWarning === 'ENDS_SOON') {
+    warnings.push(
+      `O tempo escolhido está a acabar: devolva a trotinete no ${hubName} até às ${end} para não pagar coima.`,
+    );
+  }
+  if (use.returnWarning === 'LATE') {
+    warnings.push(
+      `O tempo acabou às ${end}. Devolva a trotinete no ${hubName}: com 10 min de atraso ou mais paga coima.`,
+    );
+  }
+  if (use.hubClosesBeforeExpectedEnd) {
+    warnings.push(
+      `O horário do ${hubName} mudou e o hub fecha antes do fim previsto: devolva a trotinete antes de fechar.`,
+    );
+  }
+  return warnings;
+}
+
 /** US04 (UC3): the resident's use in progress and the return of the scooter at the pick-up hub. */
 export function CurrentUsePage({ residentId }: { residentId: number }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -53,6 +78,33 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
       ignore = true;
     };
   }, [residentId]);
+
+  // US05: while a use is in progress, ask for it again so its warnings change on their own. A failed
+  // refresh keeps what is on screen; the next one tries again.
+  const inProgress = load.status === 'loaded' && load.use !== null;
+  useEffect(() => {
+    if (!inProgress) {
+      return undefined;
+    }
+    let ignore = false;
+    const timer = setInterval(() => {
+      fetchUses(residentId)
+        .then((uses) => {
+          if (ignore) {
+            return;
+          }
+          const use = uses.find((u) => u.active) ?? null;
+          setLoad((current) =>
+            current.status === 'loaded' && current.use !== null ? { ...current, use } : current,
+          );
+        })
+        .catch(() => undefined);
+    }, REFRESH_MS);
+    return () => {
+      ignore = true;
+      clearInterval(timer);
+    };
+  }, [inProgress, residentId]);
 
   if (load.status === 'loading') {
     return <p>A carregar a utilização…</p>;
@@ -89,8 +141,18 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
     }
   }
 
+  const warnings = warningsFor(use, hubName);
   return (
     <>
+      {warnings.length > 0 && (
+        <section aria-label="Avisos">
+          {warnings.map((warning) => (
+            <p key={warning}>
+              <strong>{warning}</strong>
+            </p>
+          ))}
+        </section>
+      )}
       <dl>
         <dt>Trotinete</dt>
         <dd>{use.scooterCode}</dd>
