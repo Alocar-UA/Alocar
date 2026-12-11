@@ -41,6 +41,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US16 Registar franquias e convidar o titular (parcial: só o registo mínimo e os convites, SCRUM-361) | SCRUM-104 | Parcial (API + UI) | `us16_registar_franquia.feature` (3 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
 | US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
+| US17 Comparar a utilização entre franquias | SCRUM-105 | Feito (API + UI, ecrã `/franqueador/rede`) | `us17_comparar_franquias.feature` (2 cenários, um `@BR12`) | `IndicatorsControllerIT` (rede: uma linha por franquia, com e sem subfrotas, dentro e fora do período; mês corrente sem datas; período ao contrário 400), `AccessControlIT` (BR12: só o franqueador, incl. `franchisorReadsTheIndicatorsOfTheNetwork`), `IndicatorsServiceTest`, `FranchiseTotalsTest`; frontend: `NetworkPage.test.tsx`, `format.test.ts`, `App.test.tsx` (menu «Rede» e BR12); E2E: `network.spec.ts` |
 
 ## Testes end-to-end (Playwright, `e2e/`)
 
@@ -61,6 +62,7 @@ só a etiqueta, porque o Xray recusa Tasks como requisito.
 | US12 Mapa e alertas | SCRUM-100 | `live-map.spec.ts` (leituras publicadas no broker MQTT: possível roubo com percurso e «Recuperada»; excesso de velocidade com «Abrir ticket»; o gestor só lê; axe do mapa) |
 | Login, ativação e BR12 (inclui US16 parcial) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
 | Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, utilização em curso, histórico, horário, frota, franquias) |
+| US17 Comparar franquias | SCRUM-105 | `network.spec.ts` (o franqueador regista uma franquia e vê a sua linha a zeros ao lado das franquias de demonstração); axe do ecrã «Rede» em `a11y.spec.ts` |
 
 As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu teste E2E.
 
@@ -243,6 +245,13 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   por um problema anterior à US15 no `UseService.start`, a tratar à parte). BR12: só o franqueado da
   franquia e o franqueador leem os indicadores (403 para os outros papéis e outras franquias). Os indicadores do gestor (subfrota) e da rede (US17) ficam
   para as suas histórias.
+- US17: `GET /api/v1/network/indicators?from=&to=` (só o franqueador, BR12; 403 para os outros papéis) dá
+  uma linha por franquia, pela ordem das cidades, com o número de subfrotas e as colunas da US15 somadas
+  das suas subfrotas, também para uma franquia ainda sem residências (a zeros). O período segue as regras
+  da US15 (mês corrente sem datas, 400 se acabar antes de começar). Usa a consulta da US15 uma vez por
+  franquia, para os dois ecrãs darem sempre os mesmos números; à escala da rede (poucas cidades) chega.
+  O ecrã «Rede» (`/franqueador/rede`) mostra a tabela com o total da rede; o detalhe por subfrota de cada
+  franquia continua em «Indicadores».
 - Pagamento: `SandboxPaymentGateway` aprova tudo. Desde a US06 cada cobrança fica em `payments`
   (duração paga no levantamento e coima cobrada na devolução); uma coima recusada termina na mesma a
   utilização e fica registada como `DECLINED` (em dívida); o mesmo se o serviço de pagamentos falhar. Falta decidir com o grupo o que acontece a
