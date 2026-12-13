@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchHubs, fetchUses, returnScooter, type Use } from './api';
+import { fetchHubs, fetchUses, returnScooter, type Hub, type Use } from './api';
 import { formatEuros, formatTime } from './format';
 
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'loaded'; use: Use | null; hubName: string };
+  | { status: 'loaded'; use: Use | null; hubs: Hub[] };
 
 /** What the resident is told after giving the scooter back: the delay and the fine, if any (BR8). */
 function describeReturn(use: Use): string {
@@ -30,7 +30,7 @@ function warningsFor(use: Use, hubName: string): string[] {
   const warnings: string[] = [];
   if (use.returnWarning === 'ENDS_SOON') {
     warnings.push(
-      `O tempo escolhido está a acabar: devolva a trotinete no ${hubName} até às ${end} para não pagar coima.`,
+      `O tempo escolhido está a acabar: devolva a trotinete no ${hubName} até às ${end}.`,
     );
   }
   if (use.returnWarning === 'LATE') {
@@ -61,13 +61,7 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
         if (ignore) {
           return;
         }
-        const use = uses.find((u) => u.active) ?? null;
-        const hub = use === null ? undefined : hubs.find((h) => h.id === use.hubId);
-        setLoad({
-          status: 'loaded',
-          use,
-          hubName: hub?.name ?? (use === null ? '' : `hub ${use.hubId}`),
-        });
+        setLoad({ status: 'loaded', use: uses.find((u) => u.active) ?? null, hubs });
       })
       .catch((e: Error) => {
         if (!ignore) {
@@ -114,7 +108,7 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
   }
 
   const confirmation = returned && <p role="status">{describeReturn(returned)}</p>;
-  const { use, hubName } = load;
+  const { use, hubs } = load;
   if (use === null) {
     return (
       <>
@@ -133,7 +127,7 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
     try {
       const ended = await returnScooter(current.id, current.hubId);
       setReturned(ended);
-      setLoad({ status: 'loaded', use: null, hubName: '' });
+      setLoad({ status: 'loaded', use: null, hubs });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível devolver a trotinete');
     } finally {
@@ -141,18 +135,23 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
     }
   }
 
+  // The hub of the use on screen now: a refresh may bring another use, at another hub (BR7).
+  const hubName = hubs.find((h) => h.id === use.hubId)?.name ?? `hub ${use.hubId}`;
   const warnings = warningsFor(use, hubName);
   return (
     <>
-      {warnings.length > 0 && (
-        <section aria-label="Avisos">
-          {warnings.map((warning) => (
-            <p key={warning}>
-              <strong>{warning}</strong>
-            </p>
-          ))}
-        </section>
-      )}
+      {/* Always on the page while a use is in progress, so a warning that appears is announced. */}
+      <div aria-live="polite">
+        {warnings.length > 0 && (
+          <section aria-label="Avisos">
+            {warnings.map((warning) => (
+              <p key={warning}>
+                <strong>{warning}</strong>
+              </p>
+            ))}
+          </section>
+        )}
+      </div>
       <dl>
         <dt>Trotinete</dt>
         <dd>{use.scooterCode}</dd>
