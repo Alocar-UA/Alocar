@@ -20,11 +20,12 @@
 
 | Diagram | File |
 | ------- | ---- |
-| Domain class diagram (Product Specs, figure 2) | [class-diagram.png](diagrams/class-diagram.png) · [source](diagrams/class-diagram.puml) |
-| Scooter state diagram (figure 3) | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) · [source](diagrams/scooter-state-diagram.puml) |
-| Logical architecture (Product Specs, figure 4) | [architecture.png](diagrams/architecture.png) · [source](diagrams/architecture.puml) |
-| Sequence of a use: pick up, telemetry, return (figure 5) | [use-sequence.png](diagrams/use-sequence.png) · [source](diagrams/use-sequence.puml) |
-| Deployment on the VM (figure 6) | [deployment.png](diagrams/deployment.png) · [source](diagrams/deployment.puml) |
+| Jira timeline: sprints and epics (Product Specs, figure 1; screenshot) | [jira-timeline.png](reports/jira-timeline.png) |
+| Domain class diagram (Product Specs, figure 3) | [class-diagram.png](diagrams/class-diagram.png) · [source](diagrams/class-diagram.puml) |
+| Scooter state diagram (figure 4) | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) · [source](diagrams/scooter-state-diagram.puml) |
+| Logical architecture (Product Specs, figure 5) | [architecture.png](diagrams/architecture.png) · [source](diagrams/architecture.puml) |
+| Sequence of a use: pick up, telemetry, return (figure 6) | [use-sequence.png](diagrams/use-sequence.png) · [source](diagrams/use-sequence.puml) |
+| Deployment on the VM (figure 7) | [deployment.png](diagrams/deployment.png) · [source](diagrams/deployment.puml) |
 
 The `.puml` files are the sources of the PNGs; after changing one, render it with
 [PlantUML](https://plantuml.com/) (`java -jar plantuml.jar -tpng -charset UTF-8 docs/diagrams/<name>.puml`).
