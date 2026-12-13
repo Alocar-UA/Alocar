@@ -5,6 +5,9 @@ Product Specs (secções 1.2, 3.2 e 4.2) e no `docs/traceability.md`. A BR13 (pe
 não está implementada. Para cada uma pedimos ao PO: **aceita o valor
 proposto, ou qual é o valor certo?**
 
+O grupo reviu e aceitou estas perguntas a 13/12/2026, com uma alteração: na pergunta 2 propõe 14 dias para
+perdoar a coima por perda, em vez dos 7 que estão implementados.
+
 Mudar um valor é mudar uma linha em `backend/src/main/resources/application.properties` e os testes de
 limite dessa regra. Depois das respostas, o Product Specs e o traceability passam a dizer «decidido pelo PO»
 com a data desta página.
@@ -26,8 +29,9 @@ com a data desta página.
     pode perdoar a coima por perda: devolve-a, se foi paga, ou anula a dívida, se ficou por pagar;
   - se entretanto o hub ficou cheio com uma substituta, a coima é perdoada na mesma e a trotinete fica à
     espera de um lugar no hub (SCRUM-1019).
+- **Proposta do grupo (13/12/2026):** **14 dias** para perdoar a coima por perda, em vez de 7.
 - **Perguntas:**
-  - aceita as 48 h, os 300 € e os 7 dias?
+  - aceita as 48 h, os 300 € e os 14 dias?
   - o franqueado decide quando a trotinete é dada como perdida, ou deve ser automático às 48 h?
 
 ## 3. BR10: alertas de excesso de velocidade e de possível roubo
