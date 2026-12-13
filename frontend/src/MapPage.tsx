@@ -529,7 +529,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
       <p>
         <small>
           {canAct
-            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 7 dias, «Perdoar coima» devolve a coima por perda (ou anula-a, se o residente não a conseguiu pagar) e volta a pô-la disponível; se o hub estiver cheio, a coima é perdoada na mesma e a trotinete espera por um lugar: «Pôr de volta no hub» quando houver.'
+            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 14 dias, «Perdoar coima» devolve a coima por perda (ou anula-a, se o residente não a conseguiu pagar) e volta a pô-la disponível; se o hub estiver cheio, a coima é perdoada na mesma e a trotinete espera por um lugar: «Pôr de volta no hub» quando houver.'
             : 'O franqueado decide se a trotinete fica perdida e se perdoa a coima; aqui só se consulta.'}
         </small>
       </p>
