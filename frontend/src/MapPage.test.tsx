@@ -512,6 +512,13 @@ describe('MapPage (US12)', () => {
     expect(lost).toHaveTextContent(new Date('2026-12-02T09:10:00Z').toLocaleString('pt-PT'));
   });
 
+  it('tells the franchisee that a lost scooter back within 14 days gets its loss fine waived', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    await findOverdueRow('TR-001');
+    expect(screen.getByText(/Se a trotinete voltar inteira dentro de 14 dias/)).toBeInTheDocument();
+  });
+
   it('the franchisee declares a scooter lost after confirming', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<MapPage franchiseId={1} />);
