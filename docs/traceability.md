@@ -75,9 +75,9 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
 | BR5 | A utilização acaba antes de o hub fechar (22:00 + 60 aceite, 61 recusado); aberto 24 h só em alguns dias: não passa para um dia fechado | `HubOpeningHoursTest.br5*`, `UseServiceTest.br5UseMustEndBeforeTheHubCloses` | `@BR5` em US03 e US09 |
 | BR6 | Uma utilização ativa por residente | `UseServiceTest.br6SecondActiveUseIsRefused` | `@BR6` em US03, `UseControllerIT.br6SecondActiveUseIsRefused` |
 | BR7 | Devolução no hub de levantamento | `UseServiceTest.br7ReturnAtAnotherHubIsRefused` | `@BR7` em US04, `UseControllerIT.br7ReturnAtAnotherHubIsRefused` |
-| BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução. US12 («proposta»): a coima por atraso tem um teto de 50 €; com 48 h de atraso o franqueado pode dar a trotinete como perdida (coima por atraso até aí e coima por perda de 300 €) e perdoar a coima por perda até 7 dias depois (devolvida, se foi paga; anulada, se ficou por pagar). SCRUM-1019: com o hub cheio, a coima é perdoada na mesma e a trotinete fica retirada até o franqueado a pôr de volta, quando houver lugar | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*`, `LateReturnPolicyTest` (47 h 59 min 59 s / 48 h; 7 dias / 7 dias e 1 s), `UseServiceLossTest` | `@BR8` em US04, US06, US12 e US14, `LostUsePersistenceIT`, `LiveMapControllerIT.aScooterNotReturnedFor48HoursIsDeclaredLostAndItsLossFineWaivedWhenItComesBack`, `LiveMapControllerIT.aLostScooterWhoseLossFineWasDeclinedComesBackWithTheDebtWaived`, `LiveMapControllerIT.aLossFineIsWaivedEvenWhenTheHubIsFull` (SCRUM-1019), `OverdueUseServiceTest` |
+| BR8 | Sem coima abaixo de 10 min; coima por minuto a partir de 10 min, cobrada na devolução. US12 (decidido pelo PO a 13/12/2026): a coima por atraso tem um teto de 50 €; com 48 h de atraso o franqueado pode dar a trotinete como perdida (coima por atraso até aí e coima por perda de 300 €) e perdoar a coima por perda até 14 dias depois (devolvida, se foi paga; anulada, se ficou por pagar). SCRUM-1019: com o hub cheio, a coima é perdoada na mesma e a trotinete fica retirada até o franqueado a pôr de volta, quando houver lugar | `TariffTest.br8*`, `UseServiceTest.br8*`, `UseServiceTest.declinedFineEndsTheUseAndIsRecordedAsDeclined`, `UseServiceTest.paymentServiceOutageEndsTheUseAndRecordsTheFineAsOwed`, `UseServiceTariffTest.br8*`, `LateReturnPolicyTest` (47 h 59 min 59 s / 48 h; 14 dias / 14 dias e 1 s), `UseServiceLossTest` | `@BR8` em US04, US06, US12 e US14, `LostUsePersistenceIT`, `LiveMapControllerIT.aScooterNotReturnedFor48HoursIsDeclaredLostAndItsLossFineWaivedWhenItComesBack`, `LiveMapControllerIT.aLostScooterWhoseLossFineWasDeclinedComesBackWithTheDebtWaived`, `LiveMapControllerIT.aLossFineIsWaivedEvenWhenTheHubIsFull` (SCRUM-1019), `OverdueUseServiceTest` |
 | BR9 | Telemetria (posição e velocidade) de 5 em 5 s pelo broker MQTT; o backend guarda as leituras (7 dias) e a última posição, e ignora leituras repetidas ou mais antigas | `TelemetryReadingTest`, `TelemetryServiceTest`, `TelemetryRetentionTest`, `TelemetryRetentionJobTest`, `TelemetryContractTest` (exemplos do contrato 1.0.0), `TelemetryMessageReaderTest`, `TelemetryMessageHandlerTest` | `@BR9` em `scrum362_telemetria.feature`, `TelemetryPersistenceIT`, `MqttTelemetryIT` (Mosquitto 2.0.22), `@BR9` em `us12_mapa_alertas.feature` (o mapa), `LiveMapControllerIT`, `LiveMapServiceTest`, `MapPage.test.tsx` (atualiza de 5 em 5 s) |
-| BR10 (revista com o Pedro, à espera do PO) | Acima de 35 km/h abre-se um alerta de excesso de velocidade, em qualquer estado (o franqueado descarta-o ou abre um ticket, BR11). Uma trotinete disponível a mais de 50 m do seu hub (só hubs com coordenadas) passa a «possível roubo» e abre-se um alerta de roubo; de volta ao raio, fecha sozinho; o franqueado marca-a recuperada (disponível) ou perdida (retirada). Um alerta aberto de cada tipo por trotinete | `GeoPointTest`, `HubLocationTest`, `AlertPolicyTest` (35,0 / 35,1 km/h; 50 / 50,1 m), `ScooterAlertTest`, `ScooterTheftTest`, `AlertServiceTest`, `TelemetryServiceTest`, `LiveMapServiceTest` (percurso só para roubo) | `@BR10` em `us12_mapa_alertas.feature`, `AlertPersistenceIT`, `LiveMapControllerIT`, `MqttTelemetryIT.slo4APossibleTheftIsInTheFranchiseesAlertsWithin10SecondsOfTheMessage` |
+| BR10 (revista com o Pedro, decidido pelo PO a 13/12/2026) | Acima de 35 km/h abre-se um alerta de excesso de velocidade, em qualquer estado (o franqueado descarta-o ou abre um ticket, BR11). Uma trotinete disponível a mais de 50 m do seu hub (só hubs com coordenadas) passa a «possível roubo» e abre-se um alerta de roubo; de volta ao raio, fecha sozinho; o franqueado marca-a recuperada (disponível) ou perdida (retirada). Um alerta aberto de cada tipo por trotinete | `GeoPointTest`, `HubLocationTest`, `AlertPolicyTest` (35,0 / 35,1 km/h; 50 / 50,1 m), `ScooterAlertTest`, `ScooterTheftTest`, `AlertServiceTest`, `TelemetryServiceTest`, `LiveMapServiceTest` (percurso só para roubo) | `@BR10` em `us12_mapa_alertas.feature`, `AlertPersistenceIT`, `LiveMapControllerIT`, `MqttTelemetryIT.slo4APossibleTheftIsInTheFranchiseesAlertsWithin10SecondsOfTheMessage` |
 | BR11 | Avaria reportada (ou detetada pela própria trotinete, SCRUM-362): a trotinete disponível passa a «em manutenção» e abre-se um ticket com prazo (48 h); não pode ser levantada até o ticket fechar; fechar o ticket volta a pô-la disponível. Uma trotinete em uso com ticket aberto fica em manutenção quando é devolvida | `ScooterFaultTest`, `FaultServiceTest`, `ScooterRepairTest`, `MaintenanceTicketTest`, `MaintenancePolicyTest`, `MaintenanceServiceTest`, `MaintenanceServiceDetectedFaultTest`, `ScooterReturnForRepairTest`, `UseServiceTest.aScooterWithAnOpenTicketGoesToMaintenanceWhenReturned` | `@BR11` em US07, US12 (alerta de velocidade que abre um ticket), US13 e `scrum362_telemetria.feature`, `FaultControllerIT.br11ScooterWithAReportedFaultCannotBePickedUp`, `MaintenanceControllerIT.br11ScooterStaysUnavailableWhileTheTicketIsOpen`, `MaintenanceControllerIT.closingTheTicketMakesTheScooterAvailableAgain`, `MqttTelemetryIT.aFaultRaisedOnTheBrokerOpensATicketAndTakesTheScooterToMaintenance` |
 | BR12 | Cada papel só vê e gere o seu âmbito: residente (os seus dados e os hubs da sua subfrota), gestor (a sua subfrota), franqueado (a sua franquia), franqueador (a rede, só leitura, e o registo de franquias). Sem token 401, fora do âmbito 403; a API está fechada por omissão | `AccessScopeTest`, `TokenIssuerTest` (incl. `decoderRefusesATokenOneSecondAfterItExpiresWithoutClockSkew`), `AccountTest.reInvitingADemoAccountToAnotherEmailMakesItAnOrdinaryAccount`, `DemoAccountsInitializerTest.aDemoAccountWithAPendingActivationLinkIsLeftAlone`, `AuthenticatedAccountTest`, `SecurityPropertiesTest`, `ProblemHandlersTest`, `AuthServiceTest`, `PasswordPolicyTest` | `br12_ambito_por_papel.feature` (4 cenários, um por papel), `@BR12` em US01, US09, US10, US11, US13 (o gestor só acompanha os tickets, um franqueado não fecha os de outra cidade), US14, US15 (incl. «Um franqueado não vê os indicadores de outra franquia») e US16, `AccessControlIT` (matriz completa: cada endpoint sem token 401, cada papel 403 nos endpoints que não pode usar, públicos sem token, caminho desconhecido em `/api` 401; indicadores da US15: residente, gestor e franqueado de outra franquia 403, avaria da US07: só o residente, como ele próprio (gestor, franqueado e franqueador 403), tickets da US13: só o franqueado da franquia fecha, tarifa do hub da US03, `GET /api/v1/hubs/{hubId}/tariff`: lida por todos os papéis com o hub no âmbito, mapa, alertas e trotinetes não devolvidas da US12: só o franqueado da franquia age e vê o percurso, `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`), `MaintenanceControllerIT` (gestor lê os tickets da sua residência, franqueador lê, nenhum dos dois fecha; franqueado de outra cidade e residente 403), `LiveMapControllerIT` (US12: o gestor e o franqueador leem o mapa e os alertas, não agem nem veem o percurso), `AccessScopeTest$Alerts`, `AccessScopeTest$ScooterLoss`, `TariffControllerIT` (tarifa do hub: residente de outra subfrota 403), `AuthControllerIT` (incl. `loginWithAStaleBearerTokenStillLogsIn`, `otherPublicEndpointsWithAStaleBearerTokenReachTheirController`), `FranchiseeAccessIT`, `HubAccessIT`, `ResidentAccessIT`, `FleetControllerIT.transfersAreRefusedForAnotherCityAScooterNotAvailableTheSameHubOrAFullHub` (transferência para um hub de outra franquia: 403), `DemoAccountsInitializerIT`, `AccountRepositoryIT` (incl. `theDemoPasswordSkipsADemoAccountWithAPendingActivation`), `AccountsMigrationIT.residentDemoAccountsAreTheSeededEmailsNotTheirNames`, `OpenApiDocsIT.openApiDocumentDeclaresTheBearerScheme`; frontend (Vitest): `session.test.ts`, `api.test.ts` (cabeçalho Bearer, 401, 403), `LoginPage.test.tsx`, `ActivatePage.test.tsx`, `password.test.ts`, `IndicatorsPage.test.tsx` (franqueado sem seletor de franquia e sem pedir `/franchises`), `MaintenancePage.test.tsx` (tickets da franquia do franqueado; os do gestor sem «Fechar ticket»), `MapPage.test.tsx` (o gestor vê o mapa da residência sem ações), `App.test.tsx` (menus por papel, rotas protegidas, indicadores só para franqueado e franqueador, Sair) |
 
@@ -86,7 +86,7 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
 - US05: as respostas de uma utilização têm `returnWarning`: `ENDS_SOON` a partir de 10 minutos antes do fim
   previsto, `LATE` depois dele e `null` antes disso ou depois de devolver (`UseReturnWarningTest`: 12:24:59 sem
   aviso, 12:25:00 `ENDS_SOON`, 12:35:00 `LATE`). O aviso é calculado quando a aplicação lê a utilização; não há
-  notificações enviadas. A antecedência é `alocar.uses.return-warning-before` (10 min, proposta, a confirmar com o PO).
+  notificações enviadas. A antecedência é `alocar.uses.return-warning-before` (10 min, decidido pelo PO a 13/12/2026).
 - SCRUM-362 (telemetria): o backend subscreve `fleet/alocar/vehicles/+/telemetry` e `.../events` (contrato
   1.0.0 do simulador, `simulator/contract`) com o cliente Eclipse Paho (MQTT 5), em `adapters/telemetry`.
   Cada leitura com posição fica em `telemetry_readings` (V16) e passa a ser a última posição da trotinete
@@ -94,13 +94,13 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   com a mesma hora ou mais antigas que a última (entregas repetidas do QoS 1, mensagens retidas antigas),
   sem posição ou de trotinetes desconhecidas (por exemplo `LOAD-0001` do teste de carga) são ignoradas.
   As leituras são apagadas ao fim de 7 dias, todas as noites às 03:00 (`alocar.telemetry.retention`,
-  «proposta», RGPD). Um `FAULT_RAISED`, de qualquer severidade, abre um ticket de manutenção (BR11), a não
+  decidido pelo PO a 13/12/2026, RGPD). Um `FAULT_RAISED`, de qualquer severidade, abre um ticket de manutenção (BR11), a não
   ser que a trotinete já tenha um aberto ou que a avaria seja anterior à última reparação; um
   `FAULT_CLEARED` não fecha o ticket, porque é o técnico que o fecha. No docker compose o backend
   recebe `MQTT_URL=tcp://mqtt:1883`, o broker do simulador.
 - US07 / US13: reportar uma avaria (`POST /api/v1/scooters/{id}/faults`) passa a trotinete a «em manutenção» e
   guarda um ticket na base de dados (V15, `maintenance_tickets`) com prazo de 48 h depois da abertura
-  (`alocar.maintenance.ticket-deadline`, «proposta»); o 201 traz o `Location` do ticket. Só há um ticket
+  (`alocar.maintenance.ticket-deadline`, decidido pelo PO a 13/12/2026); o 201 traz o `Location` do ticket. Só há um ticket
   aberto por trotinete (índice único parcial). O franqueado vê os tickets abertos da franquia, o prazo mais
   próximo primeiro (`GET /api/v1/franchises/{id}/maintenance-tickets`), e o técnico fecha-os
   (`POST /api/v1/maintenance-tickets/{id}/close`): a trotinete volta a disponível. Fechar um ticket já fechado
@@ -119,7 +119,7 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   devolvidas de 5 em 5 s (polling, não SSE nem WebSocket); o mapa é Leaflet 1.9 com mosaicos do
   OpenStreetMap, que precisam de internet (os testes E2E bloqueiam-nos). A página não manda `Referer`
   (`index.html`), mas o OpenStreetMap recusa mosaicos sem ele, por isso a camada do mapa manda só a origem.
-  O raio de 50 m e o limite de 35 km/h são globais (`alocar.telemetry.speeding-threshold-kmh` e `hub-radius-meters`, «proposta»). O percurso só existe
+  O raio de 50 m e o limite de 35 km/h são globais (`alocar.telemetry.speeding-threshold-kmh` e `hub-radius-meters`, decidido pelo PO a 13/12/2026). O percurso só existe
   para um alerta de roubo, desde que abriu até fechar, e só o franqueado o vê (RGPD). O mapa abre a
   mostrar todos os hubs e trotinetes que conhece (perto, se só conhecer um sítio; Portugal continental, se
   não conhecer nenhum) e as atualizações não o mexem. «Dar como perdida» (trotinete não devolvida) e
@@ -136,25 +136,24 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   avançar 48 h no relógio da stack: fica coberto por `MapPage.test.tsx`, `LiveMapControllerIT` e o
   Gherkin. «Recuperada» com a trotinete ainda longe do hub deixa-a disponível, e a
   leitura seguinte abre outro alerta de roubo, que fecha sozinho quando ela chega ao hub; a ajuda do ecrã
-  diz para a usar com a trotinete já no hub. O círculo de 50 m e os textos «48 horas» e «7 dias» do ecrã
-  estão escritos em `MapPage.tsx`: se o PO mudar `alocar.telemetry.hub-radius-meters`,
+  diz para a usar com a trotinete já no hub. O círculo de 50 m e os textos «48 horas» e «14 dias» do ecrã
+  estão escritos em `MapPage.tsx`: se mudar `alocar.telemetry.hub-radius-meters`,
   `alocar.pricing.lost-after` ou `alocar.pricing.loss-waiver-window`, muda-se também o ecrã. Limitação:
   o percurso é pedido inteiro de 5 em 5 s enquanto está aberto (um alerta aberto há 2 dias tem cerca de
   34 000 leituras); à escala do projeto chega, e se crescer passa a pedir só as leituras novas. Uma trotinete
   roubada durante uma utilização não abre alerta de roubo: fica coberta pela coima da BR8 e, com 48 h, pode
   ser dada como perdida. SLO4: o alerta tem de chegar ao ecrã em 15 s; como o ecrã atualiza de 5 em 5 s, o
   backend tem 10 s (métrica `alocar_alerts_detection_seconds`, regra `AlocarSLO4AlertDetection`, painel no
-  Grafana, `docs/observability.md`). A revisão da BR10 e a regra da trotinete perdida são «proposta»,
-  a confirmar com o PO.
-- BR13 «proposta» (US07 / US13 / US04, por decidir com o PO; não implementada): o residente pode reportar
-  uma avaria durante a sua utilização. Na devolução, a trotinete vai para manutenção e o pagamento da
-  utilização fica pendente. Ao fechar o ticket, o técnico indica se havia avaria: se havia, o residente é
-  reembolsado da utilização e não paga a coima de atraso (BR8); se não havia, mantém-se a cobrança da
-  utilização e cobra-se uma multa fixa por report falso (`alocar.maintenance.false-report-fine-cents`,
-  valor «proposta»). Tickets sem utilização associada (reportados no hub ou pela telemetria) não cobram
-  nada. Os pontos a mudar têm `TODO(US07, SCRUM-95)` no `FaultService`, `TODO(US04, SCRUM-92)` no
-  `UseService.returnScooter` e `TODO(US13, SCRUM-101)` no `MaintenanceService.close`; falta também um
-  reembolso no `PaymentGateway` e um estado de pagamento pendente.
+  Grafana, `docs/observability.md`). A revisão da BR10 e a regra da trotinete perdida foram decidido pelo PO a 13/12/2026
+  (`docs/po-decisions.md`); o perdão passou de 7 para 14 dias.
+- BR13 (US07 / US13 / US04; não implementada, decidido pelo PO a 13/12/2026: fica só como ideia, Product Specs §1.2): o residente poderia reportar
+  uma avaria durante a sua utilização. Na devolução, a trotinete iria para manutenção e o pagamento da
+  utilização ficaria pendente. Ao fechar o ticket, o técnico indicaria se havia avaria: se havia, o residente
+  seria reembolsado da utilização e não pagaria a coima de atraso (BR8); se não havia, mantinha-se a cobrança
+  da utilização e cobrava-se uma multa fixa por report falso. Tickets sem utilização associada (reportados no
+  hub ou pela telemetria) não cobrariam nada. Os comentários no `FaultService`, no `UseService.returnScooter`
+  e no `MaintenanceService.close` dizem o que mudar se um dia se fizer; falta também um estado de pagamento
+  pendente.
 
 - BR7 com telemetria: hoje o residente indica o hub onde deixou a trotinete (no ecrã
   `/utilizacao` o botão «Devolver no <hub>» envia o hub do levantamento); falta confirmar com a
