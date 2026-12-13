@@ -155,7 +155,7 @@ describe('CurrentUsePage', () => {
 
     const warnings = await screen.findByRole('region', { name: 'Avisos' });
     expect(warnings).toHaveTextContent(
-      'O tempo escolhido está a acabar: devolva a trotinete no Hub Bloco A até às 14:30 para não pagar coima.',
+      'O tempo escolhido está a acabar: devolva a trotinete no Hub Bloco A até às 14:30.',
     );
   });
 
@@ -207,6 +207,66 @@ describe('CurrentUsePage', () => {
     expect(await screen.findByText(/^O tempo acabou às 14:30\./)).toBeInTheDocument();
     // The hubs are read once; only the uses are asked again.
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/hubs')).toHaveLength(1);
+  });
+
+  it('after a refresh with another use, names the hub of that use (BR7)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Returned on another device and a new scooter picked up at Hub Bloco B within the 30 s.
+    let current: Use = ACTIVE;
+    const atHubB: Use = {
+      ...ACTIVE,
+      id: 12,
+      scooterId: 2,
+      scooterCode: 'TR-002',
+      hubId: 2,
+      expectedEndAt: '2026-12-08T15:00:00Z',
+      returnWarning: 'ENDS_SOON',
+    };
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [current]),
+      'POST /api/v1/uses/12/return': () => reply(200, { ...atHubB, active: false }),
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+
+    current = atHubB;
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(
+      await screen.findByRole('button', { name: 'Devolver no Hub Bloco B' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Hub').nextElementSibling).toHaveTextContent('Hub Bloco B');
+    expect(screen.getByRole('region', { name: 'Avisos' })).toHaveTextContent(
+      'devolva a trotinete no Hub Bloco B até às 15:00.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver no Hub Bloco B' }));
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST') ?? [];
+    expect(url).toBe('/api/v1/uses/12/return');
+    expect(JSON.parse(init?.body as string)).toEqual({ hubId: 2 });
+  });
+
+  it('announces a new warning to screen readers from a live region already on the page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let warning: Use['returnWarning'] = null;
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, returnWarning: warning }]),
+    });
+    const { container } = render(
+      <MemoryRouter>
+        <CurrentUsePage residentId={3} />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live).toBeEmptyDOMElement();
+
+    warning = 'ENDS_SOON';
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await screen.findByRole('region', { name: 'Avisos' });
+    expect(container.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live).toHaveTextContent('O tempo escolhido está a acabar');
   });
 
   it('stops asking once the scooter is returned', async () => {
