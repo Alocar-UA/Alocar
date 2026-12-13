@@ -89,6 +89,18 @@ class PrometheusEndpointIT {
                 .containsPattern("alocar_alerts_detection_seconds_bucket\\{[^}]*le=\"10\\.0\"");
     }
 
+    /**
+     * SLO3: the telemetry delay (from a reading's own time until the backend kept it) has a bucket at 5 s,
+     * so Prometheus and Grafana count the readings processed in time.
+     */
+    @Test
+    @Requirement("SCRUM-100")
+    void telemetryDelayHasTheSlo3Bucket() throws Exception {
+        assertThat(scrape())
+                .contains("alocar_telemetry_delay_seconds_bucket{")
+                .containsPattern("alocar_telemetry_delay_seconds_bucket\\{[^}]*le=\"5\\.0\"");
+    }
+
     private String scrape() throws IOException, InterruptedException {
         return get(managementPort, "/actuator/prometheus").body();
     }

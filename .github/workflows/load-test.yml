@@ -61,8 +61,14 @@ jobs:
           done
           docker compose logs backend
           exit 1
+      - name: "SLO3: 200 scooters publish telemetry during the run"
+        id: slo3
+        run: load-tests/slo3.sh start http://localhost:8080
       - name: Run k6 (${{ env.PROFILE }} profile)
         run: load-tests/run.sh "$PROFILE" http://localhost:8080
+      - name: "SLO3: telemetry delay of the 200 scooters"
+        if: always() && steps.slo3.outcome == 'success'
+        run: load-tests/slo3.sh finish
       - name: Publish the results in the job summary
         if: always()
         run: |

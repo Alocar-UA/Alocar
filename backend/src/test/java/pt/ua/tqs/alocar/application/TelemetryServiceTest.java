@@ -9,11 +9,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -54,13 +57,20 @@ class TelemetryServiceTest {
     @Mock
     private AlertService alerts;
 
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private TelemetryService service;
     private Scooter scooter;
 
     @BeforeEach
     void setUp() {
         service = new TelemetryService(
-                scooters, positions, readings, maintenance, alerts, Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
+                scooters,
+                positions,
+                readings,
+                maintenance,
+                alerts,
+                registry,
+                Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         scooter = new Scooter("TR-001", new Hub("Hub Bloco A", "A", 8), ScooterStatus.AVAILABLE);
         ReflectionTestUtils.setField(scooter, "id", 1L);
     }
@@ -96,6 +106,46 @@ class TelemetryServiceTest {
         assertThat(service.record("TR-001", RECORDED, 40.6405, -8.6538, 12.5)).isFalse();
         verify(readings, never()).save(any());
         verify(alerts, never()).onReading(any(), any(), any(), any());
+    }
+
+    /** SLO3: each kept reading records how late it is processed, from its own time to now (1 s here). */
+    @Test
+    @Requirement("SCRUM-100")
+    void slo3AKeptReadingRecordsItsDelay() {
+        when(scooters.findByCode("TR-001")).thenReturn(Optional.of(scooter));
+        when(positions.moveTo(1L, 40.6405, -8.6538, 12.5, RECORDED)).thenReturn(1);
+
+        service.record("TR-001", RECORDED, 40.6405, -8.6538, 12.5);
+
+        Timer delay = registry.get("alocar.telemetry.delay").timer();
+        assertThat(delay.count()).isEqualTo(1);
+        assertThat(delay.totalTime(TimeUnit.MILLISECONDS)).isEqualTo(1_000.0);
+    }
+
+    @Test
+    @Requirement("SCRUM-100")
+    void slo3AnIgnoredReadingRecordsNoDelay() {
+        when(scooters.findByCode("TR-001")).thenReturn(Optional.of(scooter));
+        when(positions.moveTo(1L, 40.6405, -8.6538, 12.5, RECORDED)).thenReturn(0);
+
+        service.record("TR-001", RECORDED, 40.6405, -8.6538, 12.5);
+
+        assertThat(registry.get("alocar.telemetry.delay").timer().count()).isZero();
+    }
+
+    /** A scooter whose clock runs ahead sends readings "from the future": they count as no delay. */
+    @Test
+    @Requirement("SCRUM-100")
+    void slo3AReadingAheadOfTheServerClockCountsAsNoDelay() {
+        Instant ahead = NOW.plusSeconds(2);
+        when(scooters.findByCode("TR-001")).thenReturn(Optional.of(scooter));
+        when(positions.moveTo(1L, 40.6405, -8.6538, 12.5, ahead)).thenReturn(1);
+
+        service.record("TR-001", ahead, 40.6405, -8.6538, 12.5);
+
+        Timer delay = registry.get("alocar.telemetry.delay").timer();
+        assertThat(delay.count()).isEqualTo(1);
+        assertThat(delay.totalTime(TimeUnit.MILLISECONDS)).isZero();
     }
 
     @Test

@@ -1,6 +1,9 @@
 package pt.ua.tqs.alocar.application;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -22,6 +25,9 @@ import pt.ua.tqs.alocar.domain.TelemetryReadingRepository;
 @Transactional
 public class TelemetryService {
 
+    /** SLO3: the p95 of the telemetry delay stays under 5 s (QA Manual, section 5.4). */
+    static final Duration SLO3_TARGET = Duration.ofSeconds(5);
+
     private static final Logger LOG = LoggerFactory.getLogger(TelemetryService.class);
 
     private final ScooterRepository scooters;
@@ -29,6 +35,7 @@ public class TelemetryService {
     private final TelemetryReadingRepository readings;
     private final MaintenanceService maintenance;
     private final AlertService alerts;
+    private final Timer delay;
     private final Clock clock;
 
     public TelemetryService(
@@ -37,6 +44,7 @@ public class TelemetryService {
             TelemetryReadingRepository readings,
             MaintenanceService maintenance,
             AlertService alerts,
+            MeterRegistry registry,
             Clock clock) {
         this.scooters = scooters;
         this.positions = positions;
@@ -44,13 +52,18 @@ public class TelemetryService {
         this.maintenance = maintenance;
         this.alerts = alerts;
         this.clock = clock;
+        this.delay = Timer.builder("alocar.telemetry.delay")
+                .description("SLO3: time from a reading's own timestamp until the backend kept it")
+                .publishPercentileHistogram()
+                .serviceLevelObjectives(SLO3_TARGET)
+                .register(registry);
     }
 
     /**
      * BR9: keeps a reading of a scooter and moves it to that position. A reading of a scooter the
      * network does not know, or one not newer than the scooter's last reading (repeated delivery or an
-     * old retained message), is ignored. A kept reading may open or close an alert (US12, BR10).
-     * Returns whether the reading was kept.
+     * old retained message), is ignored. A kept reading may open or close an alert (US12, BR10), and its
+     * delay counts for SLO3 (alocar.telemetry.delay). Returns whether the reading was kept.
      */
     public boolean record(String scooterCode, Instant recordedAt, double latitude, double longitude, Double speedKmh) {
         Optional<Scooter> found = scooters.findByCode(scooterCode);
@@ -66,6 +79,9 @@ public class TelemetryService {
             return false;
         }
         readings.save(reading);
+        // SLO3: a scooter whose clock runs ahead would give a negative delay; it counts as none.
+        Duration late = Duration.between(recordedAt, reading.getReceivedAt());
+        delay.record(late.isNegative() ? Duration.ZERO : late);
         alerts.onReading(scooter, new GeoPoint(latitude, longitude), speedKmh, recordedAt);
         return true;
     }

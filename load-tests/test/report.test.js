@@ -18,10 +18,12 @@ test('evaluate: SLO1/2/5 measured and ok from fixture', () => {
   assert.equal(by.SLO5.ok, true);
   assert.match(by.SLO5.measured, /p95 = 240\.9 ms/);
   for (const id of ['SLO3', 'SLO4', 'SLO6']) assert.equal(by[id].ok, null);
-  assert.match(by.SLO3.measured, /SCRUM-362/);
-  assert.match(by.SLO4.measured, /SCRUM-362/);
-  assert.match(by.SLO4.measured, /roubo/);
-  assert.match(by.SLO6.measured, /Prometheus \(SCRUM-360\)/);
+  // SLO3 is measured next to k6 by slo3.sh (nightly, 200 scooters); SLO4 and SLO6 only in Prometheus.
+  assert.match(by.SLO3.measured, /200 trotinetes/);
+  assert.match(by.SLO3.measured, /alocar_telemetry_delay_seconds/);
+  assert.match(by.SLO4.measured, /alocar_alerts_detection_seconds/);
+  assert.match(by.SLO6.measured, /sonda ao health/);
+  for (const id of ['SLO3', 'SLO4']) assert.doesNotMatch(by[id].measured, /precisa do simulador/);
 });
 
 test('markdown: header and OK rows', () => {
