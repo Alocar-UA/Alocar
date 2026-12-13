@@ -498,7 +498,7 @@ describe('MapPage (US12)', () => {
     expect(within(alertRow('TR-005')).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  // --- scooters not returned (decided with Pedro, «proposta») ---
+  // --- scooters not returned (decided by the PO on 13/12/2026) ---
 
   it('lists the scooters not returned for 48 hours and those declared lost', async () => {
     render(<MapPage franchiseId={1} />);

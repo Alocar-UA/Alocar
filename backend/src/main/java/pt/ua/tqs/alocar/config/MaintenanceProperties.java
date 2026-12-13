@@ -6,7 +6,7 @@ import pt.ua.tqs.alocar.domain.MaintenancePolicy;
 
 /**
  * US13: the deadline of every maintenance ticket, counted from its opening. The value in
- * application.properties is «proposta» and must be confirmed by the group.
+ * application.properties was decided by the PO on 13/12/2026.
  */
 @ConfigurationProperties(prefix = "alocar.maintenance")
 public record MaintenanceProperties(Duration ticketDeadline) {
