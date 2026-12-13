@@ -27,6 +27,15 @@ groups:
         annotations:
           summary: "SLO1: p95 de POST /uses acima de 500 ms nos últimos 5 minutos"
 
+      - alert: AlocarSLO3TelemetryDelay
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(alocar_telemetry_delay_seconds_bucket{application="alocar"}[15m]))) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SLO3: p95 do atraso da telemetria (hora da leitura → leitura guardada) acima de 5 s nos últimos 15 minutos"
+
       - alert: AlocarSLO4AlertDetection
         expr: >
           histogram_quantile(0.95, sum by (le) (rate(alocar_alerts_detection_seconds_bucket{application="alocar"}[15m]))) > 10

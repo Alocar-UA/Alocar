@@ -40,7 +40,7 @@ health_probe_ok() {
 
 slo_alerts_loaded() {
   curl -fs "$PROMETHEUS_URL/api/v1/rules" \
-    | jq -e '[.data.groups[].rules[].name] | (index("AlocarSLO6Availability") != null and index("AlocarSLO4AlertDetection") != null)'
+    | jq -e '[.data.groups[].rules[].name] | (index("AlocarSLO6Availability") != null and index("AlocarSLO4AlertDetection") != null and index("AlocarSLO3TelemetryDelay") != null)'
 }
 
 grafana_db_ok() {

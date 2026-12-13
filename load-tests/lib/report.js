@@ -1,9 +1,15 @@
 import { SLOS } from './slos.js';
 
+// SLO3 is measured by slo3.sh next to the nightly k6 run (200 scooters), which then replaces this row;
+// SLO4 and SLO6 are measured in Prometheus only (docs/observability.md).
 const NOT_MEASURED_REASONS = {
-  SLO3: ['Atraso da telemetria', 'p95 < 5 s com 200 trotinetes', 'não medido: precisa do simulador de frota (SCRUM-362)'],
-  SLO4: ['Alerta de roubo', '≤ 15 s', 'não medido: precisa do simulador de frota (SCRUM-362) e da deteção de roubo'],
-  SLO6: ['Disponibilidade do health', '≥ 99 % por semana', 'medido pelo Prometheus (SCRUM-360), não pelo k6'],
+  SLO3: [
+    'Atraso da telemetria',
+    'p95 < 5 s com 200 trotinetes',
+    'não medido neste perfil: medido no teste noturno com 200 trotinetes (slo3.sh) e no Prometheus (alocar_telemetry_delay_seconds)',
+  ],
+  SLO4: ['Alerta de roubo', '≤ 15 s', 'medido no Prometheus (alocar_alerts_detection_seconds), não pelo k6'],
+  SLO6: ['Disponibilidade do health', '≥ 99 % por semana', 'medido no Prometheus (sonda ao health), não pelo k6'],
 };
 
 const ms = (v) => `${v.toFixed(1)} ms`;
