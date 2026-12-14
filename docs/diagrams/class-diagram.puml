@@ -1,0 +1,118 @@
+@startuml class-diagram
+' SCRUM-1018: logical model of Alocar (Product Specs, section 3.1). Render: java -jar plantuml.jar -tpng class-diagram.puml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 150
+skinparam classAttributeIconSize 0
+hide circle
+hide empty methods
+
+class Franqueador {
+  nome: String
+  email: String
+}
+class Franquia {
+  cidade: String
+  tarifaPorMinuto: Dinheiro
+  coimaPorMinutoDeAtraso: Dinheiro
+}
+class Franqueado {
+  nome: String
+  email: String
+}
+class Subfrota {
+  nome: String
+  linkAdesao: String
+  linkAtivo: boolean
+}
+class GestorResidencia {
+  nome: String
+  email: String
+}
+class Residente {
+  nome: String
+  email: String
+}
+class Hub {
+  nome: String
+  bloco: String
+  capacidade: int
+  horario: HorarioFuncionamento
+  localizacao: Coordenadas [0..1]
+}
+class Trotinete {
+  codigo: String
+  estado: EstadoTrotinete
+}
+class Utilizacao {
+  inicio: DateTime
+  duracaoMin: int
+  fimPrevisto: DateTime
+  valorPago: Dinheiro
+  fimReal: DateTime [0..1]
+  coima: Dinheiro [0..1]
+  perdidaEm: DateTime [0..1]
+}
+class Pagamento {
+  tipo: Utilização | Coima | Perda
+  valor: Dinheiro
+  estado: Pago | Recusado | Reembolsado | Perdoado
+  instante: DateTime
+}
+class Transferencia {
+  instante: DateTime
+}
+class LeituraTelemetria {
+  instante: DateTime
+  localizacao: Coordenadas
+  velocidadeKmh: Decimal [0..1]
+}
+class Alerta {
+  tipo: ExcessoVelocidade | PossivelRoubo
+  abertoEm: DateTime
+  localizacao: Coordenadas
+  velocidadeKmh: Decimal [0..1]
+  estado: EstadoAlerta
+  fechadoEm: DateTime [0..1]
+}
+class TicketManutencao {
+  descricao: String
+  abertoEm: DateTime
+  prazo: DateTime
+  fechadoEm: DateTime [0..1]
+}
+enum EstadoTrotinete {
+  disponível
+  em uso
+  em manutenção
+  possível roubo
+  retirada
+}
+enum EstadoAlerta {
+  aberto
+  descartado
+  ticket aberto
+  recuperada
+  perdida
+}
+
+Franqueador "1" -- "*" Franquia : regista >
+Franqueado "1" -- "1" Franquia : titular de >
+Franquia "1" -- "*" Subfrota : divide-se em >
+GestorResidencia "0..1" -- "1" Subfrota : gere >
+Subfrota "1" -- "*" Residente : tem >
+Subfrota "1" -- "*" Hub : tem >
+Hub "1" -- "*" Trotinete : está em <
+Residente "1" -- "*" Utilizacao : faz >
+Utilizacao "*" -- "1" Trotinete : usa >
+Utilizacao "*" -- "1" Hub : levantada em >
+Utilizacao "1" -- "1..*" Pagamento : gera >
+Trotinete "1" -- "*" Transferencia
+Transferencia "*" -- "1" Hub : de >
+Transferencia "*" -- "1" Hub : para >
+Trotinete "1" -- "*" LeituraTelemetria : envia >
+Trotinete "1" -- "*" Alerta
+Trotinete "1" -- "*" TicketManutencao
+Alerta "0..1" -- "0..1" TicketManutencao : abre >
+@enduml
