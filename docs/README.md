@@ -4,7 +4,7 @@
 
 | Document | Files | Status |
 | -------- | ----- | ------ |
-| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | Draft: section 4 (architecture) still in progress; rules marked «proposta» pending group confirmation |
+| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | All sections written and checked against the code; values marked «proposta» waiting for the PO's answers |
 | QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1: stack, tools and SLOs marked «proposta» pending group confirmation |
 
 ## Deployment
@@ -14,13 +14,21 @@
 ## Quality
 
 - [Load tests (k6) against the SLOs](load-tests.md)
+- [PO decisions on the rules marked «proposta»](po-decisions.md) (questions; answers pending)
 
 ## Diagrams
 
 | Diagram | File |
 | ------- | ---- |
-| Domain class diagram | [class-diagram.png](diagrams/class-diagram.png) |
-| Scooter state diagram | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) |
+| Jira timeline: sprints and epics (Product Specs, figure 1; screenshot) | [jira-timeline.png](reports/jira-timeline.png) |
+| Domain class diagram (Product Specs, figure 3) | [class-diagram.png](diagrams/class-diagram.png) · [source](diagrams/class-diagram.puml) |
+| Scooter state diagram (figure 4) | [scooter-state-diagram.png](diagrams/scooter-state-diagram.png) · [source](diagrams/scooter-state-diagram.puml) |
+| Logical architecture (Product Specs, figure 5) | [architecture.png](diagrams/architecture.png) · [source](diagrams/architecture.puml) |
+| Sequence of a use: pick up, telemetry, return (figure 6) | [use-sequence.png](diagrams/use-sequence.png) · [source](diagrams/use-sequence.puml) |
+| Deployment on the VM (figure 7) | [deployment.png](diagrams/deployment.png) · [source](diagrams/deployment.puml) |
+
+The `.puml` files are the sources of the PNGs; after changing one, render it with
+[PlantUML](https://plantuml.com/) (`java -jar plantuml.jar -tpng -charset UTF-8 docs/diagrams/<name>.puml`).
 
 ![Domain class diagram](diagrams/class-diagram.png)
 
