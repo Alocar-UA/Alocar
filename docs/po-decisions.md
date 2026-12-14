@@ -24,8 +24,8 @@ limite dessa regra.
   - com **48 h** de atraso (`alocar.pricing.lost-after`), o franqueado pode dar a trotinete como perdida:
     o residente paga a coima por atraso até esse momento e uma **coima por perda de 300 €**
     (`alocar.pricing.loss-fine-cents`), e a trotinete sai da frota;
-  - se a trotinete voltar inteira até **7 dias** depois (`alocar.pricing.loss-waiver-window`; 14 dias depois
-    da decisão), o franqueado
+  - se a trotinete voltar inteira até **7 dias** depois (`alocar.pricing.loss-waiver-window`; passou a
+    14 dias, resposta 2), o franqueado
     pode perdoar a coima por perda: devolve-a, se foi paga, ou anula a dívida, se ficou por pagar;
   - se entretanto o hub ficou cheio com uma substituta, a coima é perdoada na mesma e a trotinete fica à
     espera de um lugar no hub (SCRUM-1019).
