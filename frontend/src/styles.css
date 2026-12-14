@@ -770,24 +770,24 @@ td button {
     margin: 0.4rem 0 0;
   }
 
+  /*
+   * A table never widens the page: one that cannot fit, even with its text wrapped, scrolls on
+   * its own (Chromium keeps reading it as a table).
+   */
   table {
-    font-size: 0.875rem;
+    display: block;
+    overflow-x: auto;
+    font-size: 0.8125rem;
   }
 
   th,
   td {
-    padding: 0.5rem 0.35rem;
+    padding: 0.5rem 0.3rem;
   }
 
   th:first-child,
   td:first-child {
     padding-left: 0.5rem;
-  }
-
-  /* Wide tables (the back office's) scroll on their own instead of the page. */
-  table:has(th:nth-child(6)) {
-    display: block;
-    overflow-x: auto;
   }
 
   dl {
