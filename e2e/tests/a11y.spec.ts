@@ -132,3 +132,30 @@ test('the franchises page has no axe violations', task('SCRUM-359'), async ({ pa
 
   expect(await violationsOf(page)).toEqual([]);
 });
+
+test('the indicators table has no axe violations', task('SCRUM-1113'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  await new AppShell(page).menu.getByRole('link', { name: 'Indicadores' }).click();
+  await expect(new AppShell(page).heading('Indicadores da franquia')).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the maintenance tickets page has no axe violations', task('SCRUM-1113'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  await new AppShell(page).menu.getByRole('link', { name: 'Manutenção' }).click();
+  await expect(new AppShell(page).heading('Tickets de manutenção')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Tickets de manutenção abertos' })).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the join link page has no axe violations', task('SCRUM-1113'), async ({ page }) => {
+  await signIn(page, DEMO.manager.email);
+  await new AppShell(page).menu.getByRole('link', { name: 'Link de adesão' }).click();
+  await expect(new AppShell(page).heading('Link de adesão')).toBeVisible();
+  await expect(page.getByLabel('Link de adesão')).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
