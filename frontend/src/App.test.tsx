@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -435,6 +435,33 @@ describe('App', () => {
 
     expect(
       screen.getByText('gestor.acacias@alocar.demo · Residência das Acácias'),
+    ).toBeInTheDocument();
+  });
+
+  it('puts the brand, the account and the menu in the page banner, apart from the page content', () => {
+    signInAs('MANAGER', 'gestor.acacias@alocar.demo', 'Residência das Acácias');
+    renderAt('/');
+
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('heading', { level: 1, name: 'Alocar' })).toBeInTheDocument();
+    expect(
+      within(banner).getByText('gestor.acacias@alocar.demo · Residência das Acácias'),
+    ).toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(within(banner).getByRole('navigation', { name: 'Páginas' })).toBeInTheDocument();
+    const content = screen.getByRole('main');
+    expect(within(content).getByRole('heading', { level: 2, name: 'Hubs' })).toBeInTheDocument();
+    expect(within(content).queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('shows only the brand in the banner to a visitor without a session', () => {
+    renderAt('/entrar');
+
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('heading', { level: 1, name: 'Alocar' })).toBeInTheDocument();
+    expect(within(banner).queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).getByRole('heading', { level: 2, name: 'Entrar' }),
     ).toBeInTheDocument();
   });
 
