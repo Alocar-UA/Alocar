@@ -44,7 +44,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 
 ## Testes end-to-end (Playwright, `e2e/`)
 
-Correm no browser contra o `docker compose` (job `e2e` do CI). Cada teste que comprova uma Story tem
+Correm no browser contra o staging da VM (job «e2e on staging» do workflow `staging.yml`). Cada teste que comprova uma Story tem
 `story('SCRUM-n')`, que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o
 ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359) têm `task('SCRUM-n')`:
 só a etiqueta, porque o Xray recusa Tasks como requisito.
