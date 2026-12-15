@@ -7,7 +7,7 @@ import pt.ua.tqs.alocar.domain.TelemetryRetention;
 
 /**
  * SCRUM-362: how long telemetry readings are kept. US12 (BR10): the speed limit and the hub radius of
- * the alerts. The values in application.properties are «proposta» and must be confirmed by the group.
+ * the alerts. The values in application.properties were decided by the PO on 13/12/2026.
  */
 @ConfigurationProperties(prefix = "alocar.telemetry")
 public record TelemetryProperties(Duration retention, double speedingThresholdKmh, double hubRadiusMeters) {

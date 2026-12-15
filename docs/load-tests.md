@@ -8,14 +8,14 @@ da API (SCRUM-358). Desenho completo em
 
 O script `load-tests/peak.js` reproduz o «pico das 8:30»: residentes a levantar e devolver
 trotinetes ao mesmo tempo, enquanto outros consultam o hub. O k6 termina com código 99 se algum
-threshold falhar, e o job de CI falha.
+threshold falhar, e o job falha.
 
 | SLO | Meta (QA Manual v1) | Estado |
 | --- | --- | --- |
 | SLO1 | p95 de `POST /uses` < 500 ms com 50 utilizadores; erros < 1 % | Medido |
 | SLO2 | p95 de `GET /hubs/{id}/scooters` < 300 ms com 100 utilizadores | Medido |
-| SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | No workflow `load-test.yml` (noturno e a pedido), ao lado do k6: `slo3.sh` regista 200 trotinetes, põe o simulador a publicar a telemetria delas durante o teste e lê no backend a métrica `alocar_telemetry_delay_seconds` antes e depois. Passa com ≥ 95 % das leituras guardadas em ≤ 5 s (o mesmo que p95 ≤ 5 s) e ≥ 90 % das leituras esperadas (200 × duração / 5 s). No CI de cada PR não corre (só o k6). Em produção: painel «SLO3: telemetria a tempo» e regra `AlocarSLO3TelemetryDelay` (ver `docs/observability.md`) |
-| SLO4 | Alerta de roubo ≤ 15 s | Não medido pelo k6: medido no Prometheus, `alocar_alerts_detection_seconds` (10 s no backend + 5 s de atualização do ecrã), painel «SLO4: alertas detetados a tempo» e regra `AlocarSLO4AlertDetection` (US12, #60) |
+| SLO3 | p95 do atraso da telemetria < 5 s com 200 trotinetes | No staging da VM (workflow `staging.yml`), ao lado do k6: `slo3.sh` regista 200 trotinetes, põe o simulador a publicar a telemetria delas durante o teste e lê no backend a métrica `alocar_telemetry_delay_seconds` antes e depois. Passa com ≥ 95 % das leituras guardadas em ≤ 5 s (o mesmo que p95 ≤ 5 s) e ≥ 90 % das leituras esperadas (200 × duração / 5 s). Em produção: painel «SLO3: telemetria a tempo» e regra `AlocarSLO3TelemetryDelay` (ver `docs/observability.md`) |
+| SLO4 | Alerta (excesso de velocidade ou possível roubo) ≤ 15 s | Não medido pelo k6: medido no Prometheus, `alocar_alerts_detection_seconds` (10 s no backend + 5 s de atualização do ecrã), painel «SLO4: alertas detetados a tempo» e regra `AlocarSLO4AlertDetection` (US12, #60) |
 | SLO5 | p95 de terminar a utilização e cobrar < 1 s | Medido em `POST /uses/{id}/return` |
 | SLO6 | ≥ 99 % de pedidos de health com sucesso por semana | Não é k6: sonda no Prometheus (SCRUM-360). O k6 só verifica no arranque que `GET /api/v1/hubs` responde 401 (o actuator está na porta de gestão 8081, que o compose não publica) |
 
@@ -27,15 +27,15 @@ Nota: o QA Manual v1 chama `POST /uses/{id}/end` ao endpoint do SLO5; o endpoint
 | Perfil | Uso | Forma |
 | --- | --- | --- |
 | `smoke` | validar o script | 1 VU por cenário, 15 s |
-| `short` | CI em cada push e PR | 50 VUs de utilizações + 100 de consultas, 1 min |
-| `full` | noturno e a pedido | rampa 2 min, 6 min no pico, descida 2 min |
+| `short` | staging da VM, depois de cada merge que mexe no backend, no simulador ou em `load-tests/` | 50 VUs de utilizações + 100 de consultas, 1 min |
+| `full` | a pedido (Actions > Staging > Run workflow), por exemplo antes de uma release | rampa 2 min, 6 min no pico, descida 2 min |
 
 ### Dados criados
 
 Cada execução cria dados fictícios pela API pública: uma subfrota «Residência Carga k6 <run>»,
 ceil(N/50) hubs, N trotinetes e N residentes (`carga-<run>-<n>@alocar.test`), com N = total de VUs
-(2 no `smoke`, 150 no `short` e no `full`). Por isso **não se corre contra a base de dados da VM de
-demonstração**.
+(2 no `smoke`, 150 no `short` e no `full`). Por isso **não se corre contra a base de dados de produção da VM**: corre contra o staging, cuja base de
+dados é apagada em cada deploy.
 
 ## Como correr localmente
 
@@ -69,20 +69,22 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
 ## Onde ver os resultados
 
 - Local: `load-tests/results/summary.md` (tabela SLO · meta · medido · OK/Falhou) e `summary.json`.
-- CI: no resumo do job (separador «Summary» do run) e no artefacto `load-test-results`.
-- Job `load-test` em `ci.yml` (perfil `short`, depois de `backend` e `frontend`) e workflow
-  `load-test.yml`: todas as noites às 03:17 UTC (perfil `full`) e a pedido (`Run workflow`, com
-  escolha do perfil). O `full` só corre depois do merge no `main` (às 03:17 UTC ou em «Run workflow»),
-  porque `schedule` e `workflow_dispatch` precisam do workflow no ramo por omissão. O GitHub desativa os
-  workflows agendados de repositórios públicos após 60 dias sem atividade no repositório.
+- Staging: no resumo do job «load test on staging» (separador «Summary» do run do workflow **Staging**)
+  e no artefacto `load-test-results`.
+- O k6 e o SLO3 correm **na VM**, contra o staging (`.github/workflows/staging.yml`, runner self-hosted,
+  imagem `grafana/k6`), não nos runners do GitHub: depois de cada merge no `main` com o CI verde, quando
+  mudou alguma coisa em `backend/`, `simulator/`, `load-tests/` ou nos ficheiros do compose desde a última
+  execução que passou (`scripts/staging-plan.sh`). Perfil `short` nessas execuções automáticas, para não
+  carregar a VM (onde também corre a produção) mais do que 1 min; o `full` corre a pedido. Já não há
+  execução noturna: sem mudanças, voltaria a medir o mesmo. O CI de cada PR corre só os testes unitários dos
+  módulos auxiliares (job `load-test-code`).
 
 ## Limitações
 
-- O runner `ubuntu-latest` de um repositório público tem 4 CPUs e 16 GB de RAM
-  ([GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)),
-  partilhados pelo k6, pelo backend e pelo PostgreSQL. Os números são indicativos, não os da VM.
-- Não corre contra a VM (`deti-tqs-04`) pelas razões acima.
-- SLO4 e SLO6 não são medidos aqui: medem-se no Prometheus (o SLO4 por uma métrica do backend, o SLO6 por uma sonda, SCRUM-360; ver `docs/observability.md`). O SLO3 só é medido no `load-test.yml`, não no CI de cada PR.
+- No staging, o k6, o backend e o PostgreSQL do staging partilham a VM com a produção. Os números são os
+  da VM, mas dependem do que a produção estiver a fazer nesse momento; o job `plan` do workflow regista
+  CPUs, memória e disco da VM no início de cada execução.
+- SLO4 e SLO6 não são medidos aqui: medem-se no Prometheus (o SLO4 por uma métrica do backend, o SLO6 por uma sonda, SCRUM-360; ver `docs/observability.md`). O SLO3 é medido no staging, ao lado do k6.
 - O SLO3 mede as trotinetes paradas no hub (`tripProbability: 0`): o atraso não depende do movimento, só do número de leituras por segundo (200 / 5 s = 40 por segundo).
 - O `short` (1 min a carga constante, sem rampa) não substitui o `full` (10 min com rampa até 50 e 100
   utilizadores) que o QA Manual pede para validar os SLOs.

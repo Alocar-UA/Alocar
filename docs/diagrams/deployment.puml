@@ -1,0 +1,40 @@
+@startuml deployment
+' SCRUM-1018: deployment view (Product Specs, section 4.4). Render: java -jar plantuml.jar -tpng deployment.puml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 150
+
+node "Browser\n(rede da UA ou VPN)" as browser
+cloud "GitHub" as gh {
+  component "CI (Actions)\nbuild, testes, Sonar, e2e, k6" as ci
+  artifact "GHCR\nalocar-backend\nalocar-frontend\nalocar-simulator" as ghcr
+}
+
+node "VM deti-tqs-04.ua.pt\n(Docker Compose, projeto alocar)" as vm {
+  component "runner self-hosted\n(job deploy do CD)" as runner
+  node "frontend\nnginx\n:80 publicada" as fe
+  node "backend\nSpring Boot\n:8080 publicada\n:8081 gestão (interna)" as be
+  database "db\nPostgreSQL 16\nvolume db-data" as db
+  node "mqtt\nMosquitto 2.0.22\n127.0.0.1:1883" as mqtt
+  node "simulator\ncenário alocar.yml" as sim
+  node "prometheus\n127.0.0.1:9090\n7 dias" as prom
+  node "blackbox\nexporter" as bb
+  node "grafana\n:3000 publicada" as graf
+}
+
+browser --> fe : HTTP :80
+browser --> be : Swagger UI :8080
+browser --> graf : :3000
+fe --> be : /api → backend:8080
+be --> db : JDBC :5432
+sim --> mqtt : MQTT
+be --> mqtt : MQTT (subscreve)
+prom --> be : :8081/actuator/prometheus
+prom --> bb
+bb --> be : :8081/actuator/health
+graf --> prom
+ci --> ghcr : tag vX.Y: publica imagens
+runner --> gh : liga-se ao GitHub (saída)
+runner --> ghcr : docker pull
+@enduml

@@ -11,9 +11,11 @@ import { IndicatorsPage } from './IndicatorsPage';
 import { JoinLinkPage } from './JoinLinkPage';
 import { MaintenancePage } from './MaintenancePage';
 import { MapPage } from './MapPage';
+import { NetworkPage } from './NetworkPage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { PickUpPage } from './PickUpPage';
+import { TariffPage } from './TariffPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
@@ -35,12 +37,14 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/tarifa', label: 'Tarifa' },
     { to: '/franqueado/mapa', label: 'Mapa' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
     { to: '/franqueado/manutencao', label: 'Manutenção' },
   ],
   FRANCHISOR: [
     { to: '/franqueador/franquias', label: 'Franquias' },
+    { to: '/franqueador/rede', label: 'Rede' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
   ],
 };
@@ -52,6 +56,16 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+/** US14: the tariff of the signed-in franchisee's own franchise. */
+function FranchiseTariff() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <TariffPage franchiseId={franchiseId} />;
 }
 
 /** US08: the join link of the signed-in manager's residence. */
@@ -131,7 +145,7 @@ function Header() {
   const { me } = session;
   return (
     <>
-      <p>
+      <p className="account">
         {me.email} · {me.scopeName}{' '}
         <button
           type="button"
@@ -147,15 +161,29 @@ function Header() {
           Sair
         </button>
       </p>
-      <nav aria-label="Páginas">
-        {MENU[me.role].map(({ to, label }, index) => (
-          <span key={to}>
-            {index > 0 && ' | '}
-            <NavLink to={to}>{label}</NavLink>
-          </span>
+      <nav aria-label="Páginas" className="menu">
+        {MENU[me.role].map(({ to, label }) => (
+          <NavLink key={to} to={to}>
+            {label}
+          </NavLink>
         ))}
       </nav>
     </>
+  );
+}
+
+/** SCRUM-1113: the page banner, with the brand and, once signed in, the account and the menu. */
+function Masthead() {
+  return (
+    <header className="masthead">
+      <div className="masthead-inner">
+        <div className="brand">
+          <h1>Alocar</h1>
+          <p>Veículos partilhados do condomínio</p>
+        </div>
+        <Header />
+      </div>
+    </header>
   );
 }
 
@@ -167,10 +195,8 @@ function HomeRedirect() {
 export default function App() {
   return (
     <SessionProvider>
-      <main>
-        <h1>Alocar</h1>
-        <p>Veículos partilhados do condomínio</p>
-        <Header />
+      <Masthead />
+      <main className="page">
         <Routes>
           <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/ativar" element={<ActivatePage />} />
@@ -239,6 +265,15 @@ export default function App() {
             }
           />
           <Route
+            path="/franqueado/tarifa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/tarifa']}>
+                <h2>Tarifa da franquia</h2>
+                <FranchiseTariff />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/franqueado/mapa"
             element={
               <RequireRole roles={ROUTE_ROLES['/franqueado/mapa']}>
@@ -280,6 +315,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/gestor/manutencao']}>
                 <h2>Tickets de manutenção</h2>
                 <Maintenance />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueador/rede"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueador/rede']}>
+                <h2>Indicadores da rede</h2>
+                <NetworkPage />
               </RequireRole>
             }
           />

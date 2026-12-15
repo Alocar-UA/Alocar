@@ -55,9 +55,15 @@ Sem imagens (backend com `java -jar`, Postgres num container, frontend com `npm 
 Relatório: `npx playwright show-report`. Trace de um teste que falhou:
 `npx playwright show-trace test-results/<teste>/trace.zip`.
 
-## CI
+## CI e staging
 
-Job `e2e` em `.github/workflows/ci.yml`: lint, formatação e tipos de `e2e/`, `docker compose up`,
-`npx playwright test` (falha o pipeline se um teste falhar; um teste que só passa à segunda tentativa, «flaky», também falha o job), relatório HTML e traces como artefacto
-`playwright-report` quando há falhas, e importação do `junit.xml` no Xray em pull requests e
-na `main`. O Test Plan vem da variável de repositório `XRAY_TEST_PLAN_KEY` (SCRUM-106).
+Os testes correm **na VM**, contra o ambiente de staging, depois de cada merge no `main` com o CI verde
+(`.github/workflows/staging.yml`, job «e2e on staging», runner self-hosted da VM), e não nos runners do
+GitHub. Só correm quando mudou alguma coisa em `backend/`, `frontend/`, `simulator/`, `e2e/` ou nos
+ficheiros do compose desde a última execução que passou (`scripts/staging-plan.sh`). Correm dentro da
+imagem `mcr.microsoft.com/playwright:v1.65.2-noble` (a mesma versão do `@playwright/test`), por isso a VM
+não precisa de Node.js nem de browsers. Um teste que falhe (ou que só passe à segunda tentativa, «flaky»)
+falha o job; o relatório HTML e os traces ficam no artefacto `playwright-report`; o `junit.xml` é
+importado no Xray (Test Plan da variável `XRAY_TEST_PLAN_KEY`, SCRUM-106).
+
+No CI de cada PR corre só o job `e2e-code`: lint, formatação e tipos de `e2e/`.

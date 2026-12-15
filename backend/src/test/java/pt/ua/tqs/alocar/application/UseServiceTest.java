@@ -65,7 +65,7 @@ class UseServiceTest {
 
     /** Late returns without a reachable cap, so these tests check BR8 as it was (the cap: UseServiceLossTest). */
     static final LateReturnPolicy NO_CAP =
-            new LateReturnPolicy(Long.MAX_VALUE, Duration.ofHours(48), 30_000, Duration.ofDays(7));
+            new LateReturnPolicy(Long.MAX_VALUE, Duration.ofHours(48), 30_000, Duration.ofDays(14));
 
     @Mock
     private UseRepository useRepository;

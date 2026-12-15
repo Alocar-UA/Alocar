@@ -1,0 +1,27 @@
+@startuml scooter-state-diagram
+' SCRUM-1018: scooter lifecycle (Product Specs, section 3.3), as in domain/Scooter.java and ScooterStatus.
+' Render: java -jar plantuml.jar -tpng scooter-state-diagram.puml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 150
+
+state "disponível" as disponivel
+state "em uso" as emuso
+state "em manutenção" as manutencao
+state "possível roubo" as roubo
+state "retirada" as retirada
+
+[*] --> disponivel : registada num hub (UC8)
+disponivel --> emuso : residente levanta (UC2)
+emuso --> disponivel : devolvida no hub de levantamento\n[coima se atraso ≥ 10 min]
+emuso --> manutencao : devolvida com ticket aberto
+disponivel --> manutencao : avaria reportada ou detetada (UC5)
+manutencao --> disponivel : ticket fechado (UC9)
+disponivel --> roubo : leitura a mais de 50 m do hub (BR10)
+roubo --> disponivel : volta ao hub, ou o franqueado\nmarca-a como recuperada
+roubo --> retirada : o franqueado dá-a como perdida
+emuso --> retirada : 48 h de atraso: o franqueado\ndá-a como perdida (BR8)
+retirada --> disponivel : volta até 14 dias depois, coima por\nperda perdoada [há lugar no hub]
+retirada --> [*]
+@enduml
