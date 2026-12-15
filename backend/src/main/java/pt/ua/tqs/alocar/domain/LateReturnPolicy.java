@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * What happens when a resident does not return the scooter on time (decided with Pedro, US12; all
- * values «proposta», alocar.pricing.*). The late fine of BR8 stops growing at a cap. From
+ * What happens when a resident does not return the scooter on time (US12; all values
+ * decided by the PO on 13/12/2026, alocar.pricing.*). The late fine of BR8 stops growing at a cap. From
  * {@code lostAfter} past the expected end the franchisee may declare the scooter lost, which adds the
  * loss fine; if the scooter comes back intact within {@code waiverWindow} of that, the franchisee may
  * waive the loss fine.

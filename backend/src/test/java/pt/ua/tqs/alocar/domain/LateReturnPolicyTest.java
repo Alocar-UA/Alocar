@@ -9,16 +9,16 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 /**
- * BR8 cap and US12 (decided with Pedro, all «proposta»): the late fine stops growing at 50 €; a scooter
+ * BR8 cap and US12 (decided by the PO on 13/12/2026): the late fine stops growing at 50 €; a scooter
  * not returned 48 h after the expected end may be declared lost (300 € loss fine); returned intact
- * within 7 days of that, the franchisee may waive the loss fine.
+ * within 14 days of that, the franchisee may waive the loss fine.
  */
 class LateReturnPolicyTest {
 
     private static final Instant DECLARED = Instant.parse("2026-11-25T12:35:00Z");
 
     private final LateReturnPolicy policy =
-            new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(7));
+            new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(14));
 
     @Test
     @Requirement({"SCRUM-92", "SCRUM-100"})
@@ -38,20 +38,20 @@ class LateReturnPolicyTest {
 
     @Test
     @Requirement("SCRUM-100")
-    void theLossFineIsWaivedUpTo7DaysAfterTheLoss() {
-        assertThat(policy.mayWaiveLossFine(DECLARED, DECLARED.plus(Duration.ofDays(7)))).isTrue();
-        assertThat(policy.mayWaiveLossFine(DECLARED, DECLARED.plus(Duration.ofDays(7)).plusSeconds(1)))
+    void theLossFineIsWaivedUpTo14DaysAfterTheLoss() {
+        assertThat(policy.mayWaiveLossFine(DECLARED, DECLARED.plus(Duration.ofDays(14)))).isTrue();
+        assertThat(policy.mayWaiveLossFine(DECLARED, DECLARED.plus(Duration.ofDays(14)).plusSeconds(1)))
                 .isFalse();
     }
 
     @Test
     @Requirement("SCRUM-100")
     void amountsAndTimesMustMakeSense() {
-        assertThatThrownBy(() -> new LateReturnPolicy(-1, Duration.ofHours(48), 30_000, Duration.ofDays(7)))
+        assertThatThrownBy(() -> new LateReturnPolicy(-1, Duration.ofHours(48), 30_000, Duration.ofDays(14)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new LateReturnPolicy(5_000, Duration.ZERO, 30_000, Duration.ofDays(7)))
+        assertThatThrownBy(() -> new LateReturnPolicy(5_000, Duration.ZERO, 30_000, Duration.ofDays(14)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new LateReturnPolicy(5_000, Duration.ofHours(48), -1, Duration.ofDays(7)))
+        assertThatThrownBy(() -> new LateReturnPolicy(5_000, Duration.ofHours(48), -1, Duration.ofDays(14)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(-1)))
                 .isInstanceOf(IllegalArgumentException.class);

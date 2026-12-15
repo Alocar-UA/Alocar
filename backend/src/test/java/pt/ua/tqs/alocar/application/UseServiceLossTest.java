@@ -48,10 +48,10 @@ import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
- * US12 (decided with Pedro, «proposta»): a resident who does not return the scooter keeps paying the
+ * US12 (decided by the PO on 13/12/2026): a resident who does not return the scooter keeps paying the
  * late fine (BR8, now capped at 50 €). From 48 h late the franchisee may declare the scooter lost: the
  * use ends, the late fine until then and a 300 € loss fine are charged, and the scooter leaves the
- * fleet. Returned intact within 7 days, the franchisee may waive (refund) the loss fine.
+ * fleet. Returned intact within 14 days, the franchisee may waive (refund) the loss fine.
  */
 @ExtendWith(MockitoExtension.class)
 class UseServiceLossTest {
@@ -62,7 +62,7 @@ class UseServiceLossTest {
     private static final Instant LOST_AT = EXPECTED_END.plus(Duration.ofHours(48));
     private static final Tariff TARIFF = new Tariff(5, 20, Duration.ofMinutes(10), 10, 480);
     private static final LateReturnPolicy POLICY =
-            new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(7));
+            new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(14));
 
     @Mock
     private UseRepository uses;
@@ -139,7 +139,7 @@ class UseServiceLossTest {
     @Test
     @Requirement("SCRUM-100")
     void withoutALossFineOnlyTheLateFineIsCharged() {
-        LateReturnPolicy noLossFine = new LateReturnPolicy(5_000, Duration.ofHours(48), 0, Duration.ofDays(7));
+        LateReturnPolicy noLossFine = new LateReturnPolicy(5_000, Duration.ofHours(48), 0, Duration.ofDays(14));
         UseService service = new UseService(
                 uses, scooters, hubs, residents, payments, refusals, tickets, gateway, TARIFF, noLossFine,
                 Clock.fixed(LOST_AT, LISBON));
@@ -169,10 +169,10 @@ class UseServiceLossTest {
 
     @Test
     @Requirement("SCRUM-100")
-    void aLostScooterReturnedIntactWithin7DaysGetsTheLossFineBack() {
+    void aLostScooterReturnedIntactWithin14DaysGetsTheLossFineBack() {
         Payment loss = declaredLostWithLossPayment();
 
-        Use waived = serviceAt(LOST_AT.plus(Duration.ofDays(7))).waiveLossFine(5L);
+        Use waived = serviceAt(LOST_AT.plus(Duration.ofDays(14))).waiveLossFine(5L);
 
         assertThat(waived).isSameAs(use);
         assertThat(loss.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
@@ -182,11 +182,11 @@ class UseServiceLossTest {
 
     @Test
     @Requirement("SCRUM-100")
-    void after7DaysTheLossFineIsKept() {
+    void after14DaysTheLossFineIsKept() {
         Payment loss = declaredLostWithLossPayment();
 
         assertRefused(
-                () -> serviceAt(LOST_AT.plus(Duration.ofDays(7)).plusSeconds(1)).waiveLossFine(5L),
+                () -> serviceAt(LOST_AT.plus(Duration.ofDays(14)).plusSeconds(1)).waiveLossFine(5L),
                 UseService.LOSS_WAIVER_EXPIRED);
         assertThat(loss.getStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
@@ -238,7 +238,7 @@ class UseServiceLossTest {
 
     /**
      * SCRUM-1019: a replacement took the lost scooter's place, so its hub is full. The resident still gets
-     * the loss fine back (the 7 days do not wait for a place); the scooter stays retired until there is one.
+     * the loss fine back (the 14 days do not wait for a place); the scooter stays retired until there is one.
      */
     @Test
     @Requirement("SCRUM-100")
