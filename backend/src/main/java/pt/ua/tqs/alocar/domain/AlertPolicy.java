@@ -3,7 +3,7 @@ package pt.ua.tqs.alocar.domain;
 /**
  * US12 (BR10, revised): when a reading raises an alert. Above the speed limit the scooter is speeding;
  * an available scooter farther from its hub than the radius may have been stolen. Both limits are
- * «proposta» (alocar.telemetry.speeding-threshold-kmh and alocar.telemetry.hub-radius-meters).
+ * decided by the PO on 13/12/2026 (alocar.telemetry.speeding-threshold-kmh and alocar.telemetry.hub-radius-meters).
  */
 public record AlertPolicy(double speedingThresholdKmh, double hubRadiusMeters) {
 

@@ -1,9 +1,14 @@
 # Deployment (release to the group VM)
 
-The group VM **deti-tqs-04.ua.pt** runs the last **release**, not every commit of `main`.
-Merges into `main` during an iteration are built and tested by CI but are not deployed. At the
-end of an iteration (or when the team wants the VM updated) someone pushes a version tag on
-`main`, and [`.github/workflows/cd.yml`](../.github/workflows/cd.yml) deploys it:
+The group VM **deti-tqs-04.ua.pt** runs two environments side by side:
+
+- **production**: the last **release**. At the end of an iteration (or when the team wants it
+  updated) someone pushes a version tag on `main`, and
+  [`.github/workflows/cd.yml`](../.github/workflows/cd.yml) deploys it (steps below).
+- **staging**: every commit of `main` whose CI passed, for the long tests (end-to-end and load
+  test). See [Staging](#staging).
+
+Production deployment from a tag:
 
 1. **check**: the tag looks like `v0.4` / `v1.0` / `v1.0.1`, points to a commit that is on `main`,
    and the checks `backend`, `frontend` and `smoke-test` passed on that commit.
@@ -139,6 +144,70 @@ The organization must allow packages: organization Settings > Packages > allow m
 create packages. After the first push the packages appear under the organization and are linked
 to this repository (label `org.opencontainers.image.source`), so the deploy job can pull them
 with its `GITHUB_TOKEN`.
+
+## Staging
+
+[`.github/workflows/staging.yml`](../.github/workflows/staging.yml) runs when the **CI** workflow ends
+successfully on a push to `main` (event `workflow_run`), or by hand (Actions > **Staging** > *Run
+workflow*, on `main`, which also chooses the k6 profile). Its jobs:
+
+1. **plan** (VM): logs the VM's CPUs, memory and disk, and decides with
+   [`scripts/staging-plan.sh`](../scripts/staging-plan.sh) which of the next steps this commit needs.
+   A step runs when a file it depends on changed since the last commit on which that step succeeded
+   on staging (kept in `~/alocar-staging/state/` on the VM), so a docs-only merge runs nothing on the
+   VM and a failed step is retried by the next merge. A manual run does everything.
+
+   | Step | Runs when this changed (documentation and `src/test/` of backend/simulator never count) |
+   | ---- | ---------------------------------------------------------------------------------------- |
+   | deploy | `backend/`, `frontend/`, `simulator/`, the compose files, the workflow or the plan script; or staging is not running |
+   | e2e | the same, plus `e2e/` |
+   | load test | `backend/`, `simulator/`, `load-tests/`, the compose files, the workflow or the plan script |
+
+2. **publish** (GitHub-hosted): builds the three images of the commit and pushes them to GHCR with
+   tags `<sha>` and `staging` (`latest` and version tags stay for production).
+3. **deploy to staging** (VM, environment `staging`): recreates the Compose project
+   `alocar-staging` with an **empty database** and smoke-tests it (401 on `/api/v1/hubs`).
+4. **e2e on staging** (VM): Playwright in the `mcr.microsoft.com/playwright` image against the staging
+   frontend; results to Xray and, on failure, the `playwright-report` artifact. See
+   [`e2e/README.md`](../e2e/README.md).
+5. **load test on staging** (VM): k6 (`short` profile, or the one chosen by hand) and SLO3 against the
+   staging backend, after the end-to-end tests. Results in the run summary and the `load-test-results`
+   artifact. See [load-tests.md](load-tests.md).
+
+The end-to-end tests and the load test only run here, on the VM; CI on GitHub-hosted runners checks
+their code only (`e2e-code`, `load-test-code`).
+
+### Staging next to production
+
+| | Production | Staging |
+| - | ---------- | ------- |
+| Deployed by | `cd.yml`, version tag | `staging.yml`, each commit of `main` with green CI |
+| Compose project | `alocar` | `alocar-staging` |
+| Files on the VM | runner work folder | `~/alocar-staging/` (copied from the commit; the runner work folder is left to production) |
+| Application | http://deti-tqs-04.ua.pt/ | http://deti-tqs-04.ua.pt:8000/ |
+| API / Swagger UI | :8080 | :8001 |
+| MQTT (VM loopback only) | 127.0.0.1:1883 | 127.0.0.1:1884 |
+| Database | volume `alocar_db-data`, kept | volume `alocar-staging_db-data`, recreated on every deploy |
+| Prometheus, Grafana | yes | no (saves memory for the tests) |
+| Secrets | GitHub secrets (`DB_PASSWORD`, `JWT_SECRET`, ...) | random, made on the VM on the first deploy, in `~/alocar-staging/secrets.env` (mode 600); no GitHub secret needed |
+
+The ports can be changed with the repository variables `STAGING_FRONTEND_PORT`,
+`STAGING_BACKEND_PORT` and `STAGING_MQTT_PORT`. To log in to staging by hand, the demonstration
+accounts use `DEMO_PASSWORD` from `~/alocar-staging/secrets.env`.
+
+Only one job runs at a time on the VM (one runner), so a production deploy waits for a staging run
+in progress (at most about 15 minutes with the `short` profile). The automatic load test is the
+1-minute `short` profile so that production shares the VM with a heavy load for as little time as
+possible; run the `full` profile by hand when production is not being demonstrated.
+
+Operating staging on the VM:
+
+```bash
+cd ~/alocar-staging
+docker compose -p alocar-staging -f docker-compose.yml -f docker-compose.deploy.yml ps
+docker compose -p alocar-staging -f docker-compose.yml -f docker-compose.deploy.yml logs -f backend
+docker compose -p alocar-staging -f docker-compose.yml -f docker-compose.deploy.yml down -v   # stop staging (the next run recreates it)
+```
 
 ## Fleet simulator and MQTT broker
 
