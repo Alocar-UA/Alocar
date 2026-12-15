@@ -145,7 +145,7 @@ function Header() {
   const { me } = session;
   return (
     <>
-      <p>
+      <p className="account">
         {me.email} · {me.scopeName}{' '}
         <button
           type="button"
@@ -161,15 +161,29 @@ function Header() {
           Sair
         </button>
       </p>
-      <nav aria-label="Páginas">
-        {MENU[me.role].map(({ to, label }, index) => (
-          <span key={to}>
-            {index > 0 && ' | '}
-            <NavLink to={to}>{label}</NavLink>
-          </span>
+      <nav aria-label="Páginas" className="menu">
+        {MENU[me.role].map(({ to, label }) => (
+          <NavLink key={to} to={to}>
+            {label}
+          </NavLink>
         ))}
       </nav>
     </>
+  );
+}
+
+/** SCRUM-1113: the page banner, with the brand and, once signed in, the account and the menu. */
+function Masthead() {
+  return (
+    <header className="masthead">
+      <div className="masthead-inner">
+        <div className="brand">
+          <h1>Alocar</h1>
+          <p>Veículos partilhados do condomínio</p>
+        </div>
+        <Header />
+      </div>
+    </header>
   );
 }
 
@@ -181,10 +195,8 @@ function HomeRedirect() {
 export default function App() {
   return (
     <SessionProvider>
-      <main>
-        <h1>Alocar</h1>
-        <p>Veículos partilhados do condomínio</p>
-        <Header />
+      <Masthead />
+      <main className="page">
         <Routes>
           <Route path="/entrar" element={<EnterRoute />} />
           <Route path="/ativar" element={<ActivatePage />} />

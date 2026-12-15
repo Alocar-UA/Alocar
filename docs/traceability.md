@@ -47,7 +47,7 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 
 Correm no browser contra o staging da VM (job «e2e on staging» do workflow `staging.yml`). Cada teste que comprova uma Story tem
 `story('SCRUM-n')`, que dá a etiqueta `@SCRUM-n` e a propriedade `requirements` usada pelo Xray para o
-ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359) têm `task('SCRUM-n')`:
+ligar à Story. Os que só pertencem a uma Task (login SCRUM-361, axe SCRUM-359, aspeto visual SCRUM-1113) têm `task('SCRUM-n')`:
 só a etiqueta, porque o Xray recusa Tasks como requisito.
 
 | História / regra | Jira | Testes E2E |
@@ -62,6 +62,7 @@ só a etiqueta, porque o Xray recusa Tasks como requisito.
 | US12 Mapa e alertas | SCRUM-100 | `live-map.spec.ts` (leituras publicadas no broker MQTT: possível roubo com percurso e «Recuperada»; excesso de velocidade com «Abrir ticket»; o gestor só lê; axe do mapa) |
 | Login, ativação e BR12 (inclui US16 parcial) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
 | Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, utilização em curso, histórico, horário, frota, franquias) |
+| Aspeto visual: folha de estilos, cabeçalho e telemóvel | SCRUM-1113 | `layout.spec.ts` (num telemóvel de 375 px, entrar, hubs, levantar, utilização em curso e histórico não alargam a página), `a11y.spec.ts` (axe, incluindo o contraste das cores novas, também em indicadores, tickets de manutenção e link de adesão); frontend: `App.test.tsx` (marca, conta e menu no cabeçalho da página, fora do conteúdo) |
 | US17 Comparar franquias | SCRUM-105 | `network.spec.ts` (o franqueador regista uma franquia e vê a sua linha a zeros ao lado das franquias de demonstração); axe do ecrã «Rede» em `a11y.spec.ts` |
 
 As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu teste E2E.
