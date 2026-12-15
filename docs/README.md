@@ -34,6 +34,10 @@ The `.puml` files are the sources of the PNGs; after changing one, render it wit
 
 ![Scooter state diagram](diagrams/scooter-state-diagram.png)
 
+## AI
+
+- [Critical analysis of AI's contribution, with data](ai-analysis.md) (AI5; text for the final QA Manual, section 6.6)
+
 ## Course material
 
 - [Group project assignment guidelines](TQS26-%20Group%20project%20assignment%20guidelines.docx)
