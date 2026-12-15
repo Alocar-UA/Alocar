@@ -28,7 +28,7 @@ const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
     role: 'franchisor',
     url: '/franqueador/franquias',
     heading: 'Franquias',
-    menu: ['Franquias', 'Indicadores'],
+    menu: ['Franquias', 'Rede', 'Indicadores'],
   },
 ];
 

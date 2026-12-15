@@ -6,10 +6,11 @@ import java.time.ZoneId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.alocar.domain.FranchiseRepository;
+import pt.ua.tqs.alocar.domain.FranchiseTotals;
 import pt.ua.tqs.alocar.domain.ReportPeriod;
 import pt.ua.tqs.alocar.domain.SubfleetIndicatorsRepository;
 
-/** UC7: the indicators each role sees in its scope. For now, the franchise (US15). */
+/** UC7: the indicators each role sees in its scope: the franchise (US15) and the network (US17). */
 @Service
 @Transactional(readOnly = true)
 public class IndicatorsService {
@@ -41,5 +42,22 @@ public class IndicatorsService {
                 period,
                 indicatorsRepository.findByFranchise(
                         franchiseId, period.start(zone), period.end(zone), clock.instant()));
+    }
+
+    /**
+     * US17: each franchise of the network, by city, with its subfleets added up for the same period as
+     * {@link #ofFranchise}. One query per franchise: the network has a handful of cities.
+     */
+    public NetworkIndicators ofNetwork(LocalDate from, LocalDate to) {
+        ReportPeriod period = ReportPeriod.of(from, to, LocalDate.now(clock));
+        ZoneId zone = clock.getZone();
+        return new NetworkIndicators(
+                period,
+                franchiseRepository.findAllByOrderByCityAsc().stream()
+                        .map(franchise -> FranchiseTotals.of(
+                                franchise,
+                                indicatorsRepository.findByFranchise(
+                                        franchise.getId(), period.start(zone), period.end(zone), clock.instant())))
+                        .toList());
     }
 }

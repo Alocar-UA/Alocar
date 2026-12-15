@@ -51,7 +51,7 @@ import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
- * US15 through HTTP, service and the native query on a real PostgreSQL. Each test saves its own cities
+ * US15 and US17 through HTTP, service and the native query on a real PostgreSQL. Each test saves its own cities
  * (ending in "(teste US15)") with subfleets, hubs, scooters, residents, uses, payments and refusals at
  * chosen Lisbon times, and removes them afterwards. Not transactional, like the other ITs. Each request
  * carries a token (BR12): the indicators are read by the franchisee of their city, the pick-ups are made
@@ -304,6 +304,93 @@ class IndicatorsControllerIT {
     @Requirement("SCRUM-103")
     void malformedDateIsABadRequest() {
         assertThat(indicators(valeDaRia, "?from=2026-13-01")).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * US17: the franchisor sees one row per franchise, by city, adding up its subfleets for the period;
+     * a franchise without subfleets has a row of zeros. Only this test's cities are checked: the network
+     * also has the seed franchises and those of other tests.
+     */
+    @Test
+    @Requirement("SCRUM-105")
+    void franchisorComparesTheFranchisesSideBySide() {
+        Use first = returnedUse(scooter(hubRiaNova, "RN-1"), at(2026, 11, 10, 8, 0), 75, 300);
+        payments.save(new Payment(first, PaymentKind.FINE, 300, PaymentStatus.PAID, first.getEndedAt()));
+        returnedUse(scooter(hubSalinas, "SA-1"), at(2026, 11, 12, 18, 0), 30, 150);
+        refusals.save(new PickUpRefusal(hubRiaNova, at(2026, 11, 15, 12, 0)));
+        Franchise ribeiraClara = franchises.save(new Franchise("Ribeira Clara" + TEST));
+        Subfleet azinhaga = subfleets.save(new Subfleet(ribeiraClara, "Condomínio Azinhaga"));
+        Hub hubAzinhaga = hubs.save(new Hub("Hub Azinhaga" + TEST, "C", 4, azinhaga, null, null));
+        Use third = returnedUse(scooter(hubAzinhaga, "AZ-1"), at(2026, 11, 20, 9, 0), 40, 200);
+        payments.save(new Payment(third, PaymentKind.FINE, 100, PaymentStatus.DECLINED, third.getEndedAt()));
+        returnedUse(scooter(hubAzinhaga, "AZ-2"), at(2026, 10, 31, 9, 0), 60, 300);
+        franchises.save(new Franchise("Vila Ventosa" + TEST));
+
+        MvcTestResult result = network("?from=2026-11-01&to=2026-11-30");
+
+        assertThat(result)
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .hasPathSatisfying("$.from", v -> assertThat(v).asString().isEqualTo("2026-11-01"))
+                .hasPathSatisfying("$.to", v -> assertThat(v).asString().isEqualTo("2026-11-30"));
+        assertThat(franchiseRows(result))
+                .containsExactly(
+                        "Ribeira Clara (teste US15): 1 subfleets, 2 scooters, 1 uses, 40 min, 200 + 0 paid, 100 owed, 0 refused",
+                        "Vale da Ria (teste US15): 3 subfleets, 2 scooters, 2 uses, 105 min, 450 + 300 paid, 0 owed, 1 refused",
+                        "Vila Ventosa (teste US15): 0 subfleets, 0 scooters, 0 uses, 0 min, 0 + 0 paid, 0 owed, 0 refused");
+    }
+
+    @Test
+    @Requirement("SCRUM-105")
+    void withoutDatesTheNetworkCoversTheMonthSoFar() {
+        assertThat(network(""))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .hasPathSatisfying("$.from", v -> assertThat(v).asString().isEqualTo("2026-11-01"))
+                .hasPathSatisfying("$.to", v -> assertThat(v).asString().isEqualTo("2026-11-23"));
+    }
+
+    @Test
+    @Requirement("SCRUM-105")
+    void networkPeriodEndingBeforeItStartsIsABadRequest() {
+        assertThat(network("?from=2026-11-10&to=2026-11-09"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .hasPathSatisfying(
+                        "$.detail",
+                        v -> assertThat(v).asString().isEqualTo("A data de fim não pode ser anterior à data de início"));
+    }
+
+    /** US17: the network is read by the franchisor; who may not is in {@link AccessControlIT}. */
+    private MvcTestResult network(String query) {
+        return mvc.get()
+                .uri("/api/v1/network/indicators" + query)
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisor())
+                .exchange();
+    }
+
+    /** Each franchise of this test in one line, so a failure shows the whole table. */
+    private static List<String> franchiseRows(MvcTestResult result) {
+        List<Map<String, Object>> franchises;
+        try {
+            franchises = JsonPath.read(result.getResponse().getContentAsString(), "$.franchises");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+        return franchises.stream()
+                .filter(row -> ((String) row.get("city")).endsWith(TEST))
+                .map(row -> "%s: %s subfleets, %s scooters, %s uses, %s min, %s + %s paid, %s owed, %s refused"
+                        .formatted(
+                                row.get("city"),
+                                row.get("subfleets"),
+                                row.get("scooters"),
+                                row.get("uses"),
+                                row.get("usedMinutes"),
+                                row.get("revenueCents"),
+                                row.get("finesPaidCents"),
+                                row.get("finesOwedCents"),
+                                row.get("refusedForLackOfScooters")))
+                .toList();
     }
 
     private MvcTestResult indicators(Franchise franchise, String query) {

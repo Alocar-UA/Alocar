@@ -29,3 +29,14 @@ export function formatDateTime(instant: string): string {
   const date = new Date(instant);
   return `${DATE.format(date)} ${TIME.format(date)}`;
 }
+
+/** A day of the API ("yyyy-MM-dd") as dd/MM/yyyy, e.g. "2026-11-01" → "01/11/2026". */
+export function formatDay(day: string): string {
+  const [year, month, date] = day.split('-');
+  return `${date}/${month}/${year}`;
+}
+
+/** Uses per scooter with one decimal, e.g. "1,1"; without scooters there is no such number. */
+export function formatUsesPerScooter(uses: number, scooters: number): string {
+  return scooters === 0 ? '—' : (uses / scooters).toFixed(1).replace('.', ',');
+}
