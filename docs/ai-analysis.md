@@ -13,17 +13,21 @@ Cada PR declara, na secção «AI usage (AI3, AI5)» da descrição, quanto da a
 
 | Declaração no PR | PR | % dos PR |
 | --- | --- | --- |
-| A IA produziu a maior parte («most», ou «a IA gerou os testes e o código, com a minha validação») | 36 | 88 % |
-| Secção deixada por preencher (#24, #25, #49, #50) | 4 | 10 % |
-| Sem secção: #1, o walking skeleton, é anterior ao modelo de PR | 1 | 2 % |
+| A IA produziu a maior parte («most», ou «a IA gerou os testes e o código, com a minha validação»), declarado ao abrir o PR | 36 | 88 % |
+| A IA produziu a maior parte, declarado só depois do merge (#1, #24, #25, #49, #50) | 5 | 12 % |
 | «partial» ou «none» | 0 | 0 % |
+
+Os 5 PR da segunda linha são do Pedro. Quatro tinham a secção por preencher e o #1, o walking skeleton, é
+anterior ao modelo de PR. O Pedro declarou-os a 15/12/2026, e a descrição de cada um diz que a declaração
+foi feita depois do merge. No #50, a declaração vale para as alterações da equipa (Docker Compose, CI e
+documentação): o simulador é código do professor, importado como git subtree.
 
 Por pessoa:
 
 | Autor | PR fundidos | A IA produziu a maior parte |
 | --- | --- | --- |
 | Bernardo | 21 | 21 |
-| Pedro | 11 | 6 (os outros 5 não declaram) |
+| Pedro | 11 | 11 (5 declarados depois do merge) |
 | Duarte | 6 | 6 |
 | Diogo | 3 | 3 |
 
@@ -148,7 +152,7 @@ Foram apanhadas na revisão.
 ## 4. Quality gate
 
 O QA Manual (§6.6 v1) previa comparar as falhas do quality gate nos PR de IA com as dos outros PR. A
-comparação não tem sentido: só 4 dos 41 PR fundidos (#24, #25, #49 e #50) não declaram IA, e nenhum declara
+comparação não tem sentido: os 41 PR fundidos declaram que a IA produziu a maior parte, e nenhum declara
 «none».
 
 O SonarCloud analisou 120 commits em 39 dos 41 PR fundidos (o #1 e o #8 são anteriores à análise). O gate
@@ -159,8 +163,6 @@ antes do merge:
 | --- | --- | --- |
 | #11 (US02–US04) | 2a1be22 | 23 % de linhas duplicadas no código novo (máximo 3 %) e reliability E |
 | #46 (observabilidade) | 0b93a2c | reliability C (mínimo A) |
-
-Nos 17 commits analisados dos 4 PR que não declaram IA, o gate nunca falhou.
 
 O gate quase nunca falhou, mas isso não quer dizer que o código de IA estivesse livre de defeitos. Os
 problemas de concorrência e de segurança das secções 2 e 3 não são do tipo que o SonarCloud deteta, e foram
@@ -189,8 +191,8 @@ as revisões que os encontraram.
   - Fez listas de 8 pontos mais notas de processo para PR de 2300 linhas (#25) ou de 13 000 (#42), que já
     são difíceis de rever por uma pessoa.
 - **Não guardámos os registos que o QA Manual previa.**
-  - A etiqueta `ai-generated` está em 11 dos 36 PR de IA; `ai-review` e `ai-origin` nunca foram usadas.
-  - Quatro secções «AI usage» ficaram vazias.
+  - A etiqueta `ai-generated` está em 11 dos 41 PR de IA; `ai-review` e `ai-origin` nunca foram usadas.
+  - Cinco PR entraram sem a parte da IA declarada; só foi declarada depois do merge, para esta análise.
   - A revisão por IA foi manual e cobriu 11 dos 41 PR fundidos, em vez de correr em todos (§3.2). Os agentes no CI
     (§6.5, AI7) não chegaram a ser feitos.
   - Os 20 achados adiados não têm issue no Jira.
