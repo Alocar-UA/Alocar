@@ -25,6 +25,29 @@ same hub; fine from 10 minutes late, growing with the delay; no deposit and no q
 
 All names of people, companies, places and condominiums must be fictional. Use only synthetic data.
 
+## Check the spec before you start
+
+The rules live in two places that can drift apart: the documents in git and the stories in Jira
+(project `SCRUM`, `ua-tqs-project.atlassian.net`).
+
+- In git: the Product Specs (`docs/reports/Alocar-Product-Specs.pdf`, source `.docx`), the PO decisions on
+  the rules marked «proposta» (`docs/po-decisions.md`) and `docs/traceability.md`.
+- In Jira: each story's description and acceptance criteria.
+
+Before writing any code for a story:
+
+1. Read the Product Specs sections and BRs it touches, and any PO decision on those rules.
+2. If you can reach Jira, read the story (`SCRUM-<n>`) and its acceptance criteria. If you cannot, say so
+   in the PR.
+3. Check that the request, the Product Specs, the PO decisions and the Jira story agree.
+
+If they disagree, or the request contradicts a BR, stop and ask a human which one is right. Do not pick
+one yourself and do not invent a rule to fill a gap. Say in the PR what you checked.
+
+A PR that changes the Product Specs, `docs/po-decisions.md` or a BR must say so in its description and list
+the Jira stories whose description or acceptance criteria must change. If you can edit Jira, update them
+and link the PR; otherwise leave the list for a human to do before merge.
+
 ## Stack and commands
 
 - Backend: Spring Boot 4, Java 21, Maven, PostgreSQL, Flyway. Code in `backend/`.
