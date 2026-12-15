@@ -7,7 +7,9 @@ import { HistoryPage } from '../pages/HistoryPage';
 import { HubsPage } from '../pages/HubsPage';
 import { JoinPage } from '../pages/JoinPage';
 import { LoginPage } from '../pages/LoginPage';
+import { NetworkPage } from '../pages/NetworkPage';
 import { PickUpPage } from '../pages/PickUpPage';
+import { TariffPage } from '../pages/TariffPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
 import { newResidentWithScooter } from '../support/resident';
@@ -125,10 +127,58 @@ test('the fleet page has no axe violations', task('SCRUM-359'), async ({ page })
   expect(await violationsOf(page)).toEqual([]);
 });
 
+// Only opens the page and saves nothing: the demo franchise keeps the tariff the pick-up tests expect.
+test('the tariff form has no axe violations', task('SCRUM-359'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  const tariff = new TariffPage(page);
+  await tariff.open();
+  await expect(new AppShell(page).heading('Tarifa da franquia')).toBeVisible();
+  await expect(tariff.rate).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
 test('the franchises page has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.franchisor.email);
   await expect(new AppShell(page).heading('Franquias')).toBeVisible();
   await expect(new FranchisesPage(page).list).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the indicators table has no axe violations', task('SCRUM-1113'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  await new AppShell(page).menu.getByRole('link', { name: 'Indicadores' }).click();
+  await expect(new AppShell(page).heading('Indicadores da franquia')).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the maintenance tickets page has no axe violations', task('SCRUM-1113'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  await new AppShell(page).menu.getByRole('link', { name: 'Manutenção' }).click();
+  await expect(new AppShell(page).heading('Tickets de manutenção')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Tickets de manutenção abertos' })).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the join link page has no axe violations', task('SCRUM-1113'), async ({ page }) => {
+  await signIn(page, DEMO.manager.email);
+  await new AppShell(page).menu.getByRole('link', { name: 'Link de adesão' }).click();
+  await expect(new AppShell(page).heading('Link de adesão')).toBeVisible();
+  await expect(page.getByLabel('Link de adesão')).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+test('the network page has no axe violations', story('SCRUM-105'), async ({ page }) => {
+  await signIn(page, DEMO.franchisor.email);
+  const network = new NetworkPage(page);
+  await network.open();
+  await expect(new AppShell(page).heading('Indicadores da rede')).toBeVisible();
+  await expect(network.table).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });

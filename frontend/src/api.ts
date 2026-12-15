@@ -123,6 +123,29 @@ export function fetchHubTariff(hubId: number): Promise<HubTariff> {
   return request<HubTariff>(`/api/v1/hubs/${hubId}/tariff`);
 }
 
+/** US14: the rate per minute and the late fine per minute of a franchise, in euro cents (BR4, BR8). */
+export interface FranchiseTariff {
+  franchiseId: number;
+  ratePerMinuteCents: number;
+  finePerLateMinuteCents: number;
+}
+
+export function fetchFranchiseTariff(franchiseId: number): Promise<FranchiseTariff> {
+  return request<FranchiseTariff>(`/api/v1/franchises/${franchiseId}/tariff`);
+}
+
+/** US14: sets both rates; the uses already started keep theirs. */
+export function defineFranchiseTariff(
+  franchiseId: number,
+  rates: { ratePerMinuteCents: number; finePerLateMinuteCents: number },
+): Promise<FranchiseTariff> {
+  return request<FranchiseTariff>(`/api/v1/franchises/${franchiseId}/tariff`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(rates),
+  });
+}
+
 /** A use of a scooter (UC2–UC4), as the server returns it; instants in ISO 8601. */
 export interface Use {
   id: number;
@@ -406,6 +429,13 @@ export function fetchIndicators(
   franchiseId: number,
   period: { from?: string; to?: string } = {},
 ): Promise<FranchiseIndicators> {
+  return request<FranchiseIndicators>(
+    `/api/v1/franchises/${franchiseId}/indicators${periodQuery(period)}`,
+  );
+}
+
+/** The days of a period as "?from=…&to=…", leaving out those not given; "" without any. */
+function periodQuery(period: { from?: string; to?: string }): string {
   const params = new URLSearchParams();
   if (period.from) {
     params.set('from', period.from);
@@ -414,9 +444,35 @@ export function fetchIndicators(
     params.set('to', period.to);
   }
   const query = params.toString();
-  return request<FranchiseIndicators>(
-    `/api/v1/franchises/${franchiseId}/indicators${query === '' ? '' : `?${query}`}`,
-  );
+  return query === '' ? '' : `?${query}`;
+}
+
+/** US17: one franchise of the network, its subfleets added up (the US15 columns, in cents). */
+export interface FranchiseTotals {
+  franchiseId: number;
+  city: string;
+  subfleets: number;
+  scooters: number;
+  uses: number;
+  usedMinutes: number;
+  revenueCents: number;
+  finesPaidCents: number;
+  finesOwedCents: number;
+  refusedForLackOfScooters: number;
+}
+
+/** US17: every franchise of the network, by city, for the days `from` to `to` ("yyyy-MM-dd"). */
+export interface NetworkIndicators {
+  from: string;
+  to: string;
+  franchises: FranchiseTotals[];
+}
+
+/** US17 (franchisor only): a day left empty is chosen by the server, by default the month so far. */
+export function fetchNetworkIndicators(
+  period: { from?: string; to?: string } = {},
+): Promise<NetworkIndicators> {
+  return request<NetworkIndicators>(`/api/v1/network/indicators${periodQuery(period)}`);
 }
 
 /** US13: a maintenance ticket opened by a fault report; closedAt is null while it is open. */
@@ -516,7 +572,7 @@ export function openAlertTicket(alertId: number): Promise<MaintenanceTicket> {
 }
 
 /**
- * US12 (decided with Pedro, «proposta»): a scooter a resident did not return. lostAt is null while it
+ * US12 (decided by the PO on 13/12/2026): a scooter a resident did not return. lostAt is null while it
  * is only late; once declared lost, the loss fine may be waived until lossFineWaivableUntil.
  * lossFineWaived (SCRUM-1019): the fine was waived but the hub had no place, so the scooter waits.
  */

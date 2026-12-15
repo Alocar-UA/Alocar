@@ -22,6 +22,6 @@ disponivel --> roubo : leitura a mais de 50 m do hub (BR10)
 roubo --> disponivel : volta ao hub, ou o franqueado\nmarca-a como recuperada
 roubo --> retirada : o franqueado dá-a como perdida
 emuso --> retirada : 48 h de atraso: o franqueado\ndá-a como perdida (BR8)
-retirada --> disponivel : volta até 7 dias depois, coima por\nperda perdoada [há lugar no hub]
+retirada --> disponivel : volta até 14 dias depois, coima por\nperda perdoada [há lugar no hub]
 retirada --> [*]
 @enduml

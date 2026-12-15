@@ -1,16 +1,15 @@
 # Decisões do PO sobre as regras «proposta» (SCRUM-1018)
 
-Estas regras já estão implementadas com o valor proposto pela equipa e estão marcadas como «proposta» no
-Product Specs (secções 1.2, 3.2 e 4.2) e no `docs/traceability.md`. A BR13 (pergunta 5) é a exceção: ainda
-não está implementada. Para cada uma pedimos ao PO: **aceita o valor
-proposto, ou qual é o valor certo?**
+Estas regras foram implementadas com o valor proposto pela equipa e estavam marcadas como «proposta» no
+Product Specs (secções 1.2, 3.2 e 4.2) e no `docs/traceability.md`. A BR13 (pergunta 5) era a exceção: não
+estava implementada. Para cada uma perguntámos ao PO: **aceita o valor proposto, ou qual é o valor certo?**
 
-O grupo reviu e aceitou estas perguntas a 13/12/2026, com uma alteração: na pergunta 2 propõe 14 dias para
-perdoar a coima por perda, em vez dos 7 que estão implementados.
+O PO é um papel da equipa. O grupo reviu estas perguntas e decidiu a 13/12/2026; as respostas estão no fim
+desta página. A única mudança foi na pergunta 2: 14 dias para perdoar a coima por perda, em vez de 7. O
+Product Specs e o traceability passaram a dizer «decidido pelo PO (13/12/2026)».
 
 Mudar um valor é mudar uma linha em `backend/src/main/resources/application.properties` e os testes de
-limite dessa regra. Depois das respostas, o Product Specs e o traceability passam a dizer «decidido pelo PO»
-com a data desta página.
+limite dessa regra.
 
 ## 1. BR8: teto da coima por atraso
 
@@ -25,7 +24,8 @@ com a data desta página.
   - com **48 h** de atraso (`alocar.pricing.lost-after`), o franqueado pode dar a trotinete como perdida:
     o residente paga a coima por atraso até esse momento e uma **coima por perda de 300 €**
     (`alocar.pricing.loss-fine-cents`), e a trotinete sai da frota;
-  - se a trotinete voltar inteira até **7 dias** depois (`alocar.pricing.loss-waiver-window`), o franqueado
+  - se a trotinete voltar inteira até **7 dias** depois (`alocar.pricing.loss-waiver-window`; passou a
+    14 dias, resposta 2), o franqueado
     pode perdoar a coima por perda: devolve-a, se foi paga, ou anula a dívida, se ficou por pagar;
   - se entretanto o hub ficou cheio com uma substituta, a coima é perdoada na mesma e a trotinete fica à
     espera de um lugar no hub (SCRUM-1019).
@@ -60,7 +60,7 @@ com a data desta página.
   - ao fechar o ticket, o técnico diz se havia avaria. Se havia, o residente é reembolsado e não paga coima
     por atraso; se não havia, paga a utilização e uma multa fixa por report falso.
 - **Pergunta:** a do cartão SCRUM-95. Se o PO aceitar, implementamos; se não, o Product Specs diz que fica
-  fora do produto.
+  fora do produto (resposta 5).
 
 ## 6. SLOs (QA Manual, secção 5.4)
 
@@ -78,7 +78,8 @@ com a data desta página.
 ## 7. Prazo do ticket de manutenção (US13)
 
 - **Hoje:** um ticket de manutenção tem um prazo de **48 h** depois de ser aberto
-  (`alocar.maintenance.ticket-deadline`). O prazo só aparece no ecrã; não há aviso quando passa.
+  (`alocar.maintenance.ticket-deadline`). O prazo só aparece no ecrã («(prazo ultrapassado)» quando passa);
+  ninguém é notificado.
 - **Pergunta:** aceita as 48 h?
 
 ## 8. Retenção da telemetria (BR9)
@@ -90,13 +91,15 @@ com a data desta página.
 
 ## Respostas do PO
 
-Data: ____
+Data: 13/12/2026 (decisão do grupo, que tem o papel de PO).
 
-1. BR8:
-2. Trotinete não devolvida:
-3. BR10:
-4. US05:
-5. BR13:
-6. SLOs:
-7. Prazo do ticket:
-8. Retenção da telemetria:
+1. BR8: aceita o teto de 50 €, para todas as devoluções em atraso.
+2. Trotinete não devolvida: aceita as 48 h e os 300 €; o perdão passa a **14 dias** (mudado no código,
+   SCRUM-1018). Dar a trotinete como perdida continua a ser decisão do franqueado, não é automático.
+3. BR10: aceita os 35 km/h e os 50 m, iguais em toda a rede.
+4. US05: aceita o aviso 10 minutos antes do fim.
+5. BR13: não se implementa. Fica documentada como ideia para o futuro (Product Specs, secção 1.2); uma
+   trotinete em uso continua a não poder ser reportada (secção 3.3).
+6. SLOs: aceita as metas.
+7. Prazo do ticket: aceita as 48 h.
+8. Retenção da telemetria: aceita os 7 dias.

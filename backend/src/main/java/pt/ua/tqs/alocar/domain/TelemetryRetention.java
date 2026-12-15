@@ -6,7 +6,8 @@ import java.util.Objects;
 
 /**
  * SCRUM-362: how long telemetry readings are kept. They say where residents rode, so they are deleted
- * once they are no longer needed for the route of a stolen scooter (US12); the value is «proposta».
+ * once they are no longer needed for the route of a stolen scooter (US12); the value was decided by
+ * the PO on 13/12/2026.
  */
 public record TelemetryRetention(Duration keepFor) {
 

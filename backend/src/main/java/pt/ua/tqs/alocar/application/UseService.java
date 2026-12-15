@@ -152,17 +152,17 @@ public class UseService {
         if (!Objects.equals(use.getHub().getId(), hubId)) {
             throw new BusinessRuleException("BR7", "A trotinete tem de ser devolvida no hub onde foi levantada");
         }
-        // TODO(US04, SCRUM-92): decided with Pedro (US13), waiting for the PO: BR13 «proposta». When a
-        // fault was reported during this use (open ticket on the scooter), the late fine is not charged
-        // now and the use's payment is kept pending until the technician closes the ticket
-        // (MaintenanceService.close): refund and no fine if the fault is real; charge kept plus a fixed
-        // fine if there was no fault. Needs a refund in PaymentGateway and a pending payment state. Not
-        // built yet; only the scooter going to MAINTENANCE below is (SCRUM-362).
+        // BR13 is not built: the PO decided on 13/12/2026 to keep it only as an idea (Product Specs §1.2,
+        // docs/po-decisions.md, answer 5). If it is ever built: when a fault was reported during this use
+        // (open ticket on the scooter), the late fine is not charged now and the use's payment is kept
+        // pending until the technician closes the ticket (MaintenanceService.close): refund and no fine if
+        // the fault is real; charge kept plus a fixed fine if there was no fault. It needs a pending
+        // payment state. Only the scooter going to MAINTENANCE below is built (SCRUM-362).
         Instant now = clock.instant();
         Duration delay = use.delayAt(now);
-        // TODO(US04, SCRUM-92): added by Pedro for US12 (decided with him, «proposta»): the late fine of
-        // BR8 stops growing at alocar.pricing.max-late-fine-cents (50 €), because a scooter not returned
-        // for 48 h would otherwise owe 576 €. To confirm with the group and the PO (BR8 in Product Specs).
+        // Added by Pedro for US12 (BR8, decided by the PO on 13/12/2026, for every late return): the late fine stops
+        // growing at alocar.pricing.max-late-fine-cents (50 €), because a scooter not returned for 48 h
+        // would otherwise owe 576 €.
         long fine = lateFine(use, delay);
         // TODO(US04, SCRUM-92): added by Pedro for SCRUM-362. A scooter can now get a maintenance ticket
         // during a use, when it detects a fault itself (telemetry FAULT_RAISED). With an open ticket it

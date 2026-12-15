@@ -4,7 +4,7 @@
 
 | Document | Files | Status |
 | -------- | ----- | ------ |
-| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | All sections written and checked against the code; values marked «proposta» waiting for the PO's answers |
+| Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | All sections written and checked against the code; the values marked «proposta» were decided by the PO on 13/12/2026 |
 | QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1: stack, tools and SLOs marked «proposta» pending group confirmation |
 
 ## Deployment
@@ -14,7 +14,7 @@
 ## Quality
 
 - [Load tests (k6) against the SLOs](load-tests.md)
-- [PO decisions on the rules marked «proposta»](po-decisions.md) (questions; answers pending)
+- [PO decisions on the rules marked «proposta»](po-decisions.md) (questions and the answers of 13/12/2026)
 
 ## Diagrams
 
@@ -33,6 +33,10 @@ The `.puml` files are the sources of the PNGs; after changing one, render it wit
 ![Domain class diagram](diagrams/class-diagram.png)
 
 ![Scooter state diagram](diagrams/scooter-state-diagram.png)
+
+## AI
+
+- [Critical analysis of AI's contribution, with data](ai-analysis.md) (AI5; text for the final QA Manual, section 6.6)
 
 ## Course material
 

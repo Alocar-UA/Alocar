@@ -51,10 +51,10 @@ public class FaultService {
         if (!Objects.equals(scooter.getHub().getSubfleet().getId(), resident.getSubfleet().getId())) {
             throw new BusinessRuleException("BR2", "A trotinete não pertence à subfrota do residente");
         }
-        // TODO(US07, SCRUM-95): for now a scooter in use cannot be reported (Product Specs §3.3), so the
-        // resident returns it first. Pedro (US13) proposes a new rule, BR13 «proposta», waiting for the
-        // PO (see docs/traceability.md, "Ainda em aberto"): the resident can report a fault during their
-        // own use and is charged nothing if the fault is real. To build it: accept the report while the
+        // US07 (SCRUM-95): a scooter in use cannot be reported (Product Specs §3.3), so the resident
+        // returns it first. BR13 (report a fault during one's own use, charged nothing if the fault is
+        // real) is not built: the PO decided on 13/12/2026 to keep it only as an idea (Product Specs §1.2,
+        // docs/po-decisions.md, answer 5). If it is ever built: accept the report while the
         // scooter is IN_USE by this resident, open the ticket now and leave the scooter IN_USE; on the
         // return (UseService.returnScooter) a scooter with an open ticket goes to MAINTENANCE and the
         // use's payment stays pending. The technician's verdict when closing the ticket settles it.
