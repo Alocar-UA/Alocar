@@ -197,6 +197,7 @@ describe('App', () => {
       'Hubs',
       'Horário do hub',
       'Frota',
+      'Tarifa',
       'Mapa',
       'Indicadores',
       'Manutenção',
@@ -313,6 +314,44 @@ describe('App', () => {
   it('says Sem permissão to a manager without a residence on the maintenance page', () => {
     signInAs('MANAGER');
     renderAt('/gestor/manutencao');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Tarifa opens the tariff of the own franchise (US14)', async () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve(
+            url === '/api/v1/franchises/1/tariff'
+              ? { franchiseId: 1, ratePerMinuteCents: 5, finePerLateMinuteCents: 20 }
+              : [],
+          ),
+      }),
+    );
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Tarifa' }));
+    expect(screen.getByRole('heading', { name: 'Tarifa da franquia' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Tarifa por minuto (cêntimos)')).toHaveValue(5);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/tariff');
+  });
+
+  it('says Sem permissão to a franchisee without a franchise on the tariff (US14)', () => {
+    signInAs('FRANCHISEE');
+    renderAt('/franqueado/tarifa');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('the tariff page is only for franchisees (US14, BR12)', () => {
+    signInAs('MANAGER', 'gestor@alocar.demo', 'Quinta das Acácias', 1, null, 10);
+    renderAt('/franqueado/tarifa');
 
     expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
     expect(fetchMock).not.toHaveBeenCalled();

@@ -74,6 +74,7 @@ export const ROUTE_ROLES: Record<string, Role[]> = {
   '/gestor/mapa': ['MANAGER'],
   '/franqueado/mapa': ['FRANCHISEE'],
   '/franqueado/frota': ['FRANCHISEE'],
+  '/franqueado/tarifa': ['FRANCHISEE'],
   '/franqueado/indicadores': ['FRANCHISEE', 'FRANCHISOR'],
   '/franqueado/manutencao': ['FRANCHISEE'],
   '/franqueador/franquias': ['FRANCHISOR'],
