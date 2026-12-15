@@ -325,7 +325,7 @@ class LiveMapControllerIT {
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$.lossFineWaivableUntil")
-                .isEqualTo("2026-12-02T09:05:00Z");
+                .isEqualTo("2026-12-09T09:05:00Z");
         assertThat(scooterStatus(tr001)).isEqualTo("RETIRED");
         assertThat(payment(use, "FINE")).isEqualTo("PAID 5000");
         assertThat(payment(use, "LOSS")).isEqualTo("PAID 30000");
@@ -357,7 +357,7 @@ class LiveMapControllerIT {
 
     /**
      * SCRUM-1019: a replacement took the lost scooter's place, so its hub is full. The loss fine is still
-     * refunded (the 7 days do not wait for a place) and the scooter stays retired until there is one.
+     * refunded (the 14 days do not wait for a place) and the scooter stays retired until there is one.
      */
     @Test
     @Requirement("SCRUM-100")
@@ -375,7 +375,7 @@ class LiveMapControllerIT {
                 .isEqualTo("RETIRED");
         assertThat(payment(use, "LOSS")).isEqualTo("REFUNDED 30000");
         assertThat(scooterStatus(tr001)).isEqualTo("RETIRED");
-        // It stays in the list, waiting to be put back, also after the 7 days of the waiver.
+        // It stays in the list, waiting to be put back, also after the 14 days of the waiver.
         clock.setLocal(2026, 12, 10, 10, 0);
         assertThat(overdue(franchise))
                 .bodyJson()

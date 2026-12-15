@@ -9,7 +9,8 @@ name: CD
 #      only from the UA network, so GitHub-hosted runners cannot reach it), pull those images and
 #      restart the stack with Docker Compose, then smoke-test it;
 #   4. release: create the GitHub release of the tag, with notes listing the merged pull requests.
-# Merges into main between releases are tested by CI but not deployed.
+# Merges into main between releases go to the staging environment on the same VM instead
+# (staging.yml, Compose project alocar-staging), where the long tests run; production is not touched.
 # A manual run (Actions tab > CD > Run workflow, field "tag") deploys an existing tag again,
 # for example an older one to roll back. Setup and the release steps: docs/deployment.md.
 

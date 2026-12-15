@@ -1,0 +1,359 @@
+name: Staging
+
+# Staging environment on the group VM (deti-tqs-04.ua.pt), next to production, for the long tests.
+# Every commit of main whose CI passed is deployed to staging, and the end-to-end tests (Playwright)
+# and the load test (k6, SLO1/2/3/5) run against it ON THE VM, through the self-hosted runner;
+# GitHub-hosted runners only build the images. Production is still deployed by cd.yml, from a
+# version tag only.
+#
+# Only what makes sense runs (scripts/staging-plan.sh): each step (deploy, e2e, k6) runs when a
+# file it depends on changed since the last commit on which that step succeeded on staging. A merge
+# of documentation only runs nothing on the VM; a frontend-only merge deploys and runs the
+# end-to-end tests but not the load test. CI no longer runs these two suites, so each change runs
+# each suite once, here.
+#
+# Staging is the Compose project "alocar-staging", isolated from production (project "alocar"):
+# its own containers, network, database volume and ports, files in ~/alocar-staging on the VM (never
+# in the runner's work folder, which the production deploy checks out). Prometheus and Grafana run
+# only in production. The staging database is thrown away on every deploy (synthetic test data).
+# See docs/deployment.md, section "Staging".
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Load test profile (full = 10 min ramp, the one the QA Manual asks for)
+        type: choice
+        options: [short, full, smoke]
+        default: short
+
+# One staging run at a time, never cancelled half way (a half-done deploy or test run). GitHub keeps
+# only the newest waiting run; that is fine, because the plan compares with the last success.
+concurrency:
+  group: staging-deti-vm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_PREFIX: ghcr.io/alocar-ua/alocar
+  # workflow_run: the commit CI tested (github.sha would be the latest commit of main).
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  COMPOSE_PROJECT_NAME: alocar-staging
+  PROFILE: ${{ inputs.profile || 'short' }}
+
+jobs:
+  plan:
+    name: plan
+    # A push to main of this repository whose CI passed, or a manual run on main. Never a fork's
+    # branch called main: the self-hosted runner must only run this repository's code.
+    if: >-
+      github.repository == 'Alocar-UA/Alocar'
+      && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+          || (github.event.workflow_run.conclusion == 'success'
+              && github.event.workflow_run.event == 'push'
+              && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: self-hosted
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+      k6: ${{ steps.plan.outputs.k6 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          path: staging-checkout
+          fetch-depth: 0
+      - name: Resources of the VM (shared by production and staging)
+        run: |
+          nproc; free -h; df -h / "$HOME"
+          docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'
+      - name: What this commit needs
+        id: plan
+        working-directory: staging-checkout
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ -n "$(docker ps -q --filter status=running \
+            --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+            --filter label=com.docker.compose.service=backend)" ]; then
+            export STAGING_RUNNING=true
+          else
+            export STAGING_RUNNING=false
+          fi
+          scripts/staging-plan.sh "$SHA" "$HOME/alocar-staging/state" | tee -a "$GITHUB_OUTPUT"
+
+  publish:
+    name: publish images
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        component: [backend, frontend, simulator]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image labels (source repository, revision)
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-${{ matrix.component }}
+          # The commit SHA only: "latest" and version tags belong to production (cd.yml).
+          tags: |
+            type=raw,value=${{ env.SHA }}
+            type=raw,value=staging
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.component }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+  deploy:
+    name: deploy to staging
+    needs: [plan, publish]
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: staging
+      url: http://deti-tqs-04.ua.pt:${{ vars.STAGING_FRONTEND_PORT || '8000' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          path: staging-checkout
+      # Compose reads ~/alocar-staging/.env for every staging command (here and in the test jobs).
+      # The passwords are random, made on the VM the first time and never leave it; the database
+      # is recreated on every deploy, so they can change at any time (delete .env to rotate them).
+      - name: Staging files and settings in ~/alocar-staging
+        env:
+          FRONTEND_PORT: ${{ vars.STAGING_FRONTEND_PORT || '8000' }}
+          BACKEND_PORT: ${{ vars.STAGING_BACKEND_PORT || '8001' }}
+          MQTT_PORT: ${{ vars.STAGING_MQTT_PORT || '1884' }}
+        run: |
+          dir="$HOME/alocar-staging"
+          mkdir -p "$dir/state"
+          cp staging-checkout/docker-compose.yml staging-checkout/docker-compose.deploy.yml "$dir/"
+          rm -rf "$dir/observability" && cp -r staging-checkout/observability "$dir/"
+          umask 077
+          if [ ! -f "$dir/secrets.env" ]; then
+            {
+              echo "DB_PASSWORD=$(openssl rand -hex 24)"
+              echo "JWT_SECRET=$(openssl rand -hex 48)"
+              echo "DEMO_PASSWORD=$(openssl rand -hex 16)"
+            } > "$dir/secrets.env"
+          fi
+          {
+            cat "$dir/secrets.env"
+            # Required by docker-compose.yml, but Grafana does not run in staging.
+            echo "GRAFANA_ADMIN_PASSWORD=unused-grafana-runs-only-in-production"
+            echo "IMAGE_TAG=$SHA"
+            echo "FRONTEND_PORT=$FRONTEND_PORT"
+            echo "BACKEND_PORT=$BACKEND_PORT"
+            echo "MQTT_PORT=$MQTT_PORT"
+          } > "$dir/.env"
+          echo "COMPOSE_FILE=$dir/docker-compose.yml:$dir/docker-compose.deploy.yml" >> "$GITHUB_ENV"
+          echo "FRONTEND_PORT=$FRONTEND_PORT" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The application without the monitoring services (prometheus, blackbox, grafana): they run
+      # once, in production, and staging leaves the VM's memory to the tests.
+      - name: Pull the images of this commit
+        run: docker compose pull db mqtt backend frontend simulator
+      - name: Recreate the staging stack with an empty database
+        run: |
+          docker compose down -v --remove-orphans
+          docker compose up -d --no-build --wait --wait-timeout 300 db mqtt backend frontend simulator
+      # 401 proves the backend answers through the proxy and that the API needs a token (BR12).
+      - name: Smoke test through the frontend proxy
+        run: |
+          for _ in $(seq 1 30); do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${FRONTEND_PORT}/api/v1/hubs")" = 401 \
+              && echo "Staging runs ${SHA}" && echo "$SHA" > "$HOME/alocar-staging/state/deploy-sha" && exit 0
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs --tail 100 backend
+          exit 1
+      # Same clean-up as cd.yml: images of this repository that no container uses, and dangling
+      # layers. Images in use (production's and staging's) are kept.
+      - name: Remove old images
+        if: always()
+        run: |
+          docker image prune -af --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          docker image prune -f
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  # SCRUM-359: Playwright in Microsoft's Playwright image (same version as e2e/package.json), so the
+  # VM needs no Node.js or browser installed. Lint, formatting and types of e2e/ stay in CI.
+  e2e:
+    name: e2e on staging
+    needs: [plan, deploy]
+    # Runs on a fresh deploy, or on the running staging when this commit did not need one.
+    if: >-
+      !cancelled() && needs.plan.outputs.e2e == 'true'
+      && (needs.deploy.result == 'success' || (needs.deploy.result == 'skipped' && needs.plan.outputs.deploy == 'false'))
+    runs-on: self-hosted
+    timeout-minutes: 30
+    env:
+      XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          path: staging-checkout
+      - name: Staging settings
+        run: |
+          dir="$HOME/alocar-staging"
+          set -a; . "$dir/.env"; set +a
+          echo "::add-mask::$DEMO_PASSWORD"
+          {
+            echo "COMPOSE_FILE=$dir/docker-compose.yml:$dir/docker-compose.deploy.yml"
+            echo "E2E_DEMO_PASSWORD=$DEMO_PASSWORD"
+            echo "E2E_BASE_URL=http://localhost:$FRONTEND_PORT"
+            echo "E2E_MQTT_URL=mqtt://localhost:$MQTT_PORT"
+          } >> "$GITHUB_ENV"
+      - name: Run the end-to-end tests against staging
+        run: >
+          docker run --rm --init --ipc=host --network host
+          --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true
+          -e E2E_DEMO_PASSWORD -e E2E_BASE_URL -e E2E_MQTT_URL
+          -v "$PWD/staging-checkout/e2e:/e2e" -w /e2e
+          mcr.microsoft.com/playwright:v1.65.2-noble
+          sh -c 'npm ci --no-audit --no-fund && npx playwright test'
+      - name: Remember the last commit that passed
+        run: echo "$SHA" > "$HOME/alocar-staging/state/e2e-sha"
+      - name: Show the staging logs
+        if: failure()
+        run: docker compose logs --tail 200 backend frontend
+      - name: Upload the Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            staging-checkout/e2e/playwright-report/
+            staging-checkout/e2e/test-results/
+          retention-days: 14
+      # One Test Execution per run on staging, linked to the Test Plan; never fails the job.
+      # The requirements property of each test (story('SCRUM-n')) links it to the story.
+      - name: Import end-to-end results into Xray
+        continue-on-error: true
+        if: >-
+          !cancelled()
+          && env.XRAY_CLIENT_ID != ''
+          && hashFiles('staging-checkout/e2e/test-results/junit.xml') != ''
+        uses: mikepenz/xray-action@v4
+        with:
+          username: ${{ secrets.XRAY_CLIENT_ID }}
+          password: ${{ secrets.XRAY_CLIENT_SECRET }}
+          xrayCloud: 'true'
+          testFormat: junit
+          testPaths: staging-checkout/e2e/test-results/junit.xml
+          projectKey: SCRUM
+          testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
+          combineInSingleTestExec: 'true'
+          failOnImportError: 'true'
+
+  # SCRUM-358: k6 (grafana/k6 image, load-tests/run.sh) against the staging backend, plus SLO3
+  # (200 scooters of the simulator publishing telemetry). After the end-to-end tests, never at the
+  # same time. Automatic runs use the short profile (1 min) so production is not loaded for long;
+  # the full profile (10 min) runs on request (Actions > Staging > Run workflow).
+  load-test:
+    name: load test on staging
+    needs: [plan, deploy, e2e]
+    if: >-
+      !cancelled() && needs.plan.outputs.k6 == 'true'
+      && (needs.deploy.result == 'success' || (needs.deploy.result == 'skipped' && needs.plan.outputs.deploy == 'false'))
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          path: staging-checkout
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Staging settings
+        run: |
+          dir="$HOME/alocar-staging"
+          set -a; . "$dir/.env"; set +a
+          echo "::add-mask::$DEMO_PASSWORD"
+          {
+            echo "DEMO_PASSWORD=$DEMO_PASSWORD"
+            echo "BASE_URL=http://localhost:$BACKEND_PORT"
+            echo "COMPOSE_FILE=$dir/docker-compose.yml:$dir/docker-compose.deploy.yml"
+          } >> "$GITHUB_ENV"
+          # slo3.sh needs jq; without it on the VM, use the official jq image.
+          if ! command -v jq > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            printf '#!/bin/sh\nexec docker run --rm -i ghcr.io/jqlang/jq:1.8.2 "$@"\n' > "$RUNNER_TEMP/bin/jq"
+            chmod +x "$RUNNER_TEMP/bin/jq"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Demo franchisee can log in
+        run: |
+          body="$(jq -n --arg e franqueado.valedaria@alocar.demo --arg p "$DEMO_PASSWORD" '{email: $e, password: $p}')"
+          for _ in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$body" "$BASE_URL/api/v1/auth/login")"
+            test "$code" = 200 && exit 0
+            sleep 2
+          done
+          echo "::error::The demo franchisee cannot log in on staging ($code)."
+          exit 1
+      - name: "SLO3: 200 scooters publish telemetry during the run"
+        id: slo3
+        run: staging-checkout/load-tests/slo3.sh start "$BASE_URL"
+      - name: Run k6 (${{ env.PROFILE }} profile)
+        run: staging-checkout/load-tests/run.sh "$PROFILE" "$BASE_URL"
+      - name: "SLO3: telemetry delay of the 200 scooters"
+        if: always() && steps.slo3.outcome == 'success'
+        run: staging-checkout/load-tests/slo3.sh finish
+      - name: Remember the last commit that passed
+        # A smoke run proves too little to skip the next automatic run.
+        if: env.PROFILE != 'smoke'
+        run: echo "$SHA" > "$HOME/alocar-staging/state/k6-sha"
+      - name: Publish the results in the job summary
+        if: always()
+        run: |
+          f=staging-checkout/load-tests/results/summary.md
+          test -f "$f" && { echo "Staging on the VM, commit $SHA"; echo; cat "$f"; } >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-test-results
+          path: staging-checkout/load-tests/results/
+          if-no-files-found: ignore
+      - name: Backend logs
+        if: failure()
+        run: docker compose logs --tail 200 backend
+      - name: Stop the SLO3 simulator if it is still running
+        if: always()
+        run: docker rm -f alocar-slo3-simulator > /dev/null 2>&1 || true

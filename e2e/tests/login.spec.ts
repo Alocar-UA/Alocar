@@ -22,7 +22,7 @@ const ROLES: { role: Role; url: string; heading: string; menu: string[] }[] = [
     role: 'franchisee',
     url: '/franqueado/frota',
     heading: 'Frota da franquia',
-    menu: ['Hubs', 'Horário do hub', 'Frota', 'Mapa', 'Indicadores', 'Manutenção'],
+    menu: ['Hubs', 'Horário do hub', 'Frota', 'Tarifa', 'Mapa', 'Indicadores', 'Manutenção'],
   },
   {
     role: 'franchisor',

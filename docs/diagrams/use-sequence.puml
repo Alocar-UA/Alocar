@@ -1,0 +1,52 @@
+@startuml use-sequence
+' SCRUM-1018: core flow of a use (Product Specs, section 4.3). Render: java -jar plantuml.jar -tpng use-sequence.puml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam dpi 150
+skinparam sequenceMessageAlign left
+autonumber
+hide footbox
+actor Residente as res
+actor Franqueado as fra
+participant "Frontend" as fe
+participant "Backend\nAPI REST" as use
+participant "Pagamentos\n(sandbox)" as pay
+database "Base de\ndados" as db
+participant "Backend\ntelemetria" as tel
+participant "Simulador\n+ broker MQTT" as sim
+
+== Levantar (US03) ==
+res -> fe : trotinete e duração
+fe -> use : POST /uses
+use -> use : regras BR2–BR6
+use -> pay : cobra a duração
+pay --> use : aceite
+use -> db : utilização e pagamento;\ntrotinete «em uso»
+use --> fe : 201
+note right of use : a mesma trotinete ao\nmesmo tempo: 409
+
+== Telemetria (BR9, BR10) ==
+loop de 5 em 5 s
+  sim -> tel : leitura (QoS 1)
+  tel -> db : guarda se for\nmais nova
+  opt > 35 km/h, ou longe do hub
+    tel -> db : abre alerta
+  end
+end
+fra -> fe : abre o mapa
+loop de 5 em 5 s
+  fe -> use : GET posições\ne alertas
+end
+
+== Devolver e cobrar (US04) ==
+res -> fe : devolve no hub
+fe -> use : POST /uses/{id}/return
+use -> db : tranca a utilização
+use -> use : mesmo hub (BR7);\natraso ≥ 10 min? (BR8)
+opt com coima
+  use -> pay : cobra a coima
+end
+use -> db : termina; trotinete\n«disponível»
+use --> fe : 200, com a coima
+@enduml

@@ -9,6 +9,7 @@ import { JoinPage } from '../pages/JoinPage';
 import { LoginPage } from '../pages/LoginPage';
 import { NetworkPage } from '../pages/NetworkPage';
 import { PickUpPage } from '../pages/PickUpPage';
+import { TariffPage } from '../pages/TariffPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
 import { newResidentWithScooter } from '../support/resident';
@@ -122,6 +123,17 @@ test('the fleet page has no axe violations', task('SCRUM-359'), async ({ page })
   await expect(page).toHaveURL(/\/franqueado\/frota$/);
   await expect(new AppShell(page).heading('Frota da franquia')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Registar hub' })).toBeVisible();
+
+  expect(await violationsOf(page)).toEqual([]);
+});
+
+// Only opens the page and saves nothing: the demo franchise keeps the tariff the pick-up tests expect.
+test('the tariff form has no axe violations', task('SCRUM-359'), async ({ page }) => {
+  await signIn(page, DEMO.franchisee.email);
+  const tariff = new TariffPage(page);
+  await tariff.open();
+  await expect(new AppShell(page).heading('Tarifa da franquia')).toBeVisible();
+  await expect(tariff.rate).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });

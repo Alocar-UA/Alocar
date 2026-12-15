@@ -115,11 +115,11 @@ public class MaintenanceService {
      * UC9: the technician repaired the scooter, so the ticket is closed and the scooter is available
      * again. A closed ticket is not closed again, and a scooter still in use is not repaired.
      *
-     * <p>TODO(US13, SCRUM-101): if the PO accepts BR13 «proposta» (fault reported during a use), the
-     * technician says here whether the fault was real. Real: refund the use and waive its late fine
-     * (BR8). No fault found: keep the use's charge and charge a fixed fine for the false report
-     * (alocar.maintenance.false-report-fine-cents, «proposta»). Tickets with no use behind them
-     * (reported at the hub or by telemetry) charge nothing.
+     * <p>BR13 (fault reported during a use) is not built: the PO decided on 13/12/2026 to keep it only as
+     * an idea (Product Specs §1.2, docs/po-decisions.md, answer 5). If it is ever built, the technician
+     * says here whether the fault was real. Real: refund the use and waive its late fine (BR8). No fault
+     * found: keep the use's charge and charge a fixed fine for the false report. Tickets with no use
+     * behind them (reported at the hub or by telemetry) charge nothing.
      */
     public MaintenanceTicket close(Long ticketId) {
         MaintenanceTicket ticket = ticket(ticketId);
