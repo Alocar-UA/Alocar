@@ -11,9 +11,11 @@ import { IndicatorsPage } from './IndicatorsPage';
 import { JoinLinkPage } from './JoinLinkPage';
 import { MaintenancePage } from './MaintenancePage';
 import { MapPage } from './MapPage';
+import { NetworkPage } from './NetworkPage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { PickUpPage } from './PickUpPage';
+import { TariffPage } from './TariffPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
 
@@ -35,12 +37,14 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/', label: 'Hubs' },
     { to: '/gestor/horario', label: 'Horário do hub' },
     { to: '/franqueado/frota', label: 'Frota' },
+    { to: '/franqueado/tarifa', label: 'Tarifa' },
     { to: '/franqueado/mapa', label: 'Mapa' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
     { to: '/franqueado/manutencao', label: 'Manutenção' },
   ],
   FRANCHISOR: [
     { to: '/franqueador/franquias', label: 'Franquias' },
+    { to: '/franqueador/rede', label: 'Rede' },
     { to: '/franqueado/indicadores', label: 'Indicadores' },
   ],
 };
@@ -52,6 +56,16 @@ function FranchiseFleet() {
     return <p role="alert">Sem permissão</p>;
   }
   return <FleetPage franchiseId={franchiseId} />;
+}
+
+/** US14: the tariff of the signed-in franchisee's own franchise. */
+function FranchiseTariff() {
+  const { session } = useSession();
+  const franchiseId = session?.me.franchiseId ?? null;
+  if (franchiseId === null) {
+    return <p role="alert">Sem permissão</p>;
+  }
+  return <TariffPage franchiseId={franchiseId} />;
 }
 
 /** US08: the join link of the signed-in manager's residence. */
@@ -251,6 +265,15 @@ export default function App() {
             }
           />
           <Route
+            path="/franqueado/tarifa"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueado/tarifa']}>
+                <h2>Tarifa da franquia</h2>
+                <FranchiseTariff />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/franqueado/mapa"
             element={
               <RequireRole roles={ROUTE_ROLES['/franqueado/mapa']}>
@@ -292,6 +315,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/gestor/manutencao']}>
                 <h2>Tickets de manutenção</h2>
                 <Maintenance />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/franqueador/rede"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/franqueador/rede']}>
+                <h2>Indicadores da rede</h2>
+                <NetworkPage />
               </RequireRole>
             }
           />

@@ -111,10 +111,10 @@ Funcionalidade: Mapa das trotinetes em tempo real e alertas (US12, UC10)
     E o residente "Tiago" pagou a coima por atraso de 50,00 € e a coima por perda de 300,00 €
 
   @SCRUM-100 @BR8
-  Cenário: A trotinete devolvida inteira dentro de 7 dias não paga a coima por perda
+  Cenário: A trotinete devolvida inteira dentro de 14 dias não paga a coima por perda
     Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
     E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
-    Quando passam 7 dias
+    Quando passam 14 dias
     E o franqueado perdoa a coima por perda da trotinete "RN-01" do residente "Tiago"
     Então o pedido é aceite
     E a coima por perda do residente "Tiago" foi devolvida
@@ -137,10 +137,10 @@ Funcionalidade: Mapa das trotinetes em tempo real e alertas (US12, UC10)
     E a trotinete "RN-01" fica disponível
 
   @SCRUM-100 @BR8
-  Cenário: Depois de 7 dias a coima por perda já não é perdoada
+  Cenário: Depois de 14 dias a coima por perda já não é perdoada
     Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
     E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
-    Quando passam 7 dias e 1 minuto
+    Quando passam 14 dias e 1 minuto
     E o franqueado perdoa a coima por perda da trotinete "RN-01" do residente "Tiago"
     Então o pedido é recusado pela LOSS_WAIVER_EXPIRED
 

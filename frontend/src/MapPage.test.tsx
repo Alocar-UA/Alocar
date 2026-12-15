@@ -498,7 +498,7 @@ describe('MapPage (US12)', () => {
     expect(within(alertRow('TR-005')).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  // --- scooters not returned (decided with Pedro, «proposta») ---
+  // --- scooters not returned (decided by the PO on 13/12/2026) ---
 
   it('lists the scooters not returned for 48 hours and those declared lost', async () => {
     render(<MapPage franchiseId={1} />);
@@ -510,6 +510,13 @@ describe('MapPage (US12)', () => {
     const lost = overdueRow('TR-002');
     expect(lost).toHaveTextContent('Perdida');
     expect(lost).toHaveTextContent(new Date('2026-12-02T09:10:00Z').toLocaleString('pt-PT'));
+  });
+
+  it('tells the franchisee that a lost scooter back within 14 days gets its loss fine waived', async () => {
+    render(<MapPage franchiseId={1} />);
+
+    await findOverdueRow('TR-001');
+    expect(screen.getByText(/Se a trotinete voltar inteira dentro de 14 dias/)).toBeInTheDocument();
   });
 
   it('the franchisee declares a scooter lost after confirming', async () => {

@@ -7,7 +7,8 @@ import pt.ua.tqs.alocar.domain.Tariff;
 
 /**
  * Network tariff: the rates of the franchises that have not set their own (US14), and the limits of
- * all of them. Values in application.properties are «proposta» and must be confirmed by the group.
+ * all of them. The BR8 cap and the US12 values were decided by the PO on 13/12/2026; the rates and
+ * their limits were not asked and stay «proposta».
  */
 @ConfigurationProperties(prefix = "alocar.pricing")
 public record PricingProperties(

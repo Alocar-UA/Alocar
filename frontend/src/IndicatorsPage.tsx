@@ -6,6 +6,7 @@ import {
   type FranchiseIndicators,
   type SubfleetIndicators,
 } from './api';
+import { formatDay, formatUsesPerScooter } from './format';
 
 type Load =
   | { status: 'loading' }
@@ -17,20 +18,9 @@ interface Period {
   to?: string;
 }
 
-/** "2026-11-01" as 01/11/2026. */
-function formatDay(day: string): string {
-  const [year, month, date] = day.split('-');
-  return `${date}/${month}/${year}`;
-}
-
 /** 280 cents as 2,80 €. */
 function formatEuros(cents: number): string {
   return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')} €`;
-}
-
-/** With one decimal; a subfleet without scooters has no such number. */
-function usesPerScooter(uses: number, scooters: number): string {
-  return scooters === 0 ? '—' : (uses / scooters).toFixed(1).replace('.', ',');
 }
 
 function total(subfleets: SubfleetIndicators[]): SubfleetIndicators {
@@ -65,7 +55,7 @@ function IndicatorCells({ indicators }: { indicators: SubfleetIndicators }) {
       <th scope="row">{indicators.subfleetName}</th>
       <td>{indicators.scooters}</td>
       <td>{indicators.uses}</td>
-      <td>{usesPerScooter(indicators.uses, indicators.scooters)}</td>
+      <td>{formatUsesPerScooter(indicators.uses, indicators.scooters)}</td>
       <td>{indicators.usedMinutes}</td>
       <td>{formatEuros(indicators.revenueCents)}</td>
       <td>{formatEuros(indicators.finesPaidCents)}</td>
