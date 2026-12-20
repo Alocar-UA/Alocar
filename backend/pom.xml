@@ -15,7 +15,7 @@
     <description>Alocar: shared electric scooters for residents of residences and condominiums</description>
     <properties>
         <java.version>21</java.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <jacoco.version>0.8.16</jacoco.version>
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
         <cucumber.version>7.34.9</cucumber.version>
