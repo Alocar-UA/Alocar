@@ -79,8 +79,8 @@ class UseServiceTariffTest {
         Hub hub = withId(new Hub("Hub Bloco A", "A", 8, acacias, null, null), 10L);
         tiago = withId(new Resident("Tiago Mendes", "tiago.mendes@exemplo.pt", acacias), 100L);
         scooter = withId(new Scooter("TR-001", hub, ScooterStatus.AVAILABLE), 1000L);
-        lenient().when(residentRepository.findById(100L)).thenReturn(Optional.of(tiago));
-        lenient().when(scooterRepository.findById(1000L)).thenReturn(Optional.of(scooter));
+        lenient().when(residentRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(tiago));
+        lenient().when(scooterRepository.findByIdForUpdate(1000L)).thenReturn(Optional.of(scooter));
         lenient().when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(useRepository.save(any(Use.class))).thenAnswer(call -> call.getArgument(0));
     }

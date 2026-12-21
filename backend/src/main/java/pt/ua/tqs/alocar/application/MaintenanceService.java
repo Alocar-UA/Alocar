@@ -64,7 +64,8 @@ public class MaintenanceService {
      * later than the scooter's last repair (a delayed or repeated event). Returns the ticket opened.
      */
     public Optional<MaintenanceTicket> openDetectedFault(String scooterCode, String description, Instant detectedAt) {
-        Optional<Scooter> found = scooters.findByCode(scooterCode);
+        // Locked: a pick-up being paid ends first, and then the ticket opens on a scooter in use.
+        Optional<Scooter> found = scooters.findByCodeForUpdate(scooterCode);
         if (found.isEmpty()) {
             LOG.debug("Fault of unknown scooter {} ignored", scooterCode);
             return Optional.empty();

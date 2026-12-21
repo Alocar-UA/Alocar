@@ -105,8 +105,8 @@ class UseServiceTest {
         hubA = withId(new Hub("Hub Bloco A", "A", 8, acacias, LocalTime.of(7, 0), LocalTime.of(23, 0)), 10L);
         tiago = withId(new Resident("Tiago Mendes", "tiago.mendes@exemplo.pt", acacias), 100L);
         scooter = withId(new Scooter("TR-001", hubA, ScooterStatus.AVAILABLE), 1000L);
-        lenient().when(residentRepository.findById(100L)).thenReturn(Optional.of(tiago));
-        lenient().when(scooterRepository.findById(1000L)).thenReturn(Optional.of(scooter));
+        lenient().when(residentRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(tiago));
+        lenient().when(scooterRepository.findByIdForUpdate(1000L)).thenReturn(Optional.of(scooter));
         lenient().when(paymentGateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(useRepository.save(any(Use.class))).thenAnswer(call -> call.getArgument(0));
         logAppender.start();
@@ -199,7 +199,7 @@ class UseServiceTest {
         Subfleet salinas = withId(new Subfleet(valeDaRia, "Residência Salinas"), 2L);
         Hub otherHub = withId(new Hub("Hub Salinas", "S", 4, salinas, null, null), 20L);
         Scooter other = withId(new Scooter("TR-100", otherHub, ScooterStatus.AVAILABLE), 2000L);
-        when(scooterRepository.findById(2000L)).thenReturn(Optional.of(other));
+        when(scooterRepository.findByIdForUpdate(2000L)).thenReturn(Optional.of(other));
 
         assertRefused(() -> serviceAt(10, 0).start(100L, 2000L, 60), "BR2");
     }
@@ -241,6 +241,17 @@ class UseServiceTest {
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
     }
 
+    /** US15: the resident may be asking again for the scooter they already have: no lack of scooters. */
+    @Test
+    @Requirement("SCRUM-91")
+    void br6IsCheckedBeforeTheScooterIsFoundUnavailable() {
+        scooter.pickUp();
+        when(useRepository.existsByResidentIdAndEndedAtIsNull(100L)).thenReturn(true);
+
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
+        verify(refusalRepository, never()).save(any());
+    }
+
     /** US15: a scooter that is no longer available counts as a pick-up refused for lack of scooters. */
     @Test
     @Requirement("SCRUM-103")
@@ -273,7 +284,7 @@ class UseServiceTest {
         Subfleet salinas = withId(new Subfleet(valeDaRia, "Residência Salinas"), 2L);
         Hub otherHub = withId(new Hub("Hub Salinas", "S", 4, salinas, null, null), 20L);
         Scooter otherInUse = withId(new Scooter("TR-100", otherHub, ScooterStatus.IN_USE), 2000L);
-        when(scooterRepository.findById(2000L)).thenReturn(Optional.of(otherInUse));
+        when(scooterRepository.findByIdForUpdate(2000L)).thenReturn(Optional.of(otherInUse));
 
         assertRefused(() -> serviceAt(10, 0).start(100L, 2000L, 60), "BR2");
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 9), "BR4");
@@ -307,8 +318,8 @@ class UseServiceTest {
     @Test
     @Requirement("SCRUM-91")
     void unknownResidentOrScooterIsNotFound() {
-        when(residentRepository.findById(9L)).thenReturn(Optional.empty());
-        when(scooterRepository.findById(9L)).thenReturn(Optional.empty());
+        when(residentRepository.findByIdForUpdate(9L)).thenReturn(Optional.empty());
+        when(scooterRepository.findByIdForUpdate(9L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> serviceAt(10, 0).start(9L, 1000L, 60)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> serviceAt(10, 0).start(100L, 9L, 60)).isInstanceOf(NotFoundException.class);
