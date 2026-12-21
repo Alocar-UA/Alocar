@@ -3,6 +3,7 @@ package pt.ua.tqs.alocar.adapters.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +36,7 @@ import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
 import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
+import pt.ua.tqs.alocar.application.TelemetryService;
 import pt.ua.tqs.alocar.application.port.PaymentGateway;
 
 /**
@@ -57,6 +60,9 @@ class ConcurrentPickUpIT {
 
     @Autowired
     private TestTokens tokens;
+
+    @Autowired
+    private TelemetryService telemetry;
 
     @MockitoBean
     private PaymentGateway paymentGateway;
@@ -84,6 +90,7 @@ class ConcurrentPickUpIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id = ?", tr001);
         jdbc.update("DELETE FROM payments");
         jdbc.update("DELETE FROM uses");
         jdbc.update("DELETE FROM pick_up_refusals");
@@ -117,6 +124,32 @@ class ConcurrentPickUpIT {
 
         assertOneUseAndOneRefusal(answers, "BR6");
         assertThat(number("SELECT count(*) FROM pick_up_refusals")).isZero();
+    }
+
+    /**
+     * BR11: the scooter detects a fault while its pick-up is being paid. The use starts and the fault is
+     * not lost: its ticket is open, so the scooter goes to maintenance when it is returned.
+     */
+    @Test
+    @Requirement("SCRUM-101")
+    void br11AFaultDetectedWhileThePickUpIsBeingPaidOpensItsTicket() {
+        AtomicReference<CompletableFuture<Boolean>> fault = new AtomicReference<>();
+        doAnswer(call -> {
+                    fault.set(CompletableFuture.supplyAsync(() ->
+                            telemetry.faultRaised("TR-001", "BRAKE_WEAR", "WARNING", null, clock.instant())));
+                    giveTimeTo(fault.get());
+                    return true;
+                })
+                .when(paymentGateway)
+                .charge(anyLong(), anyLong(), anyString());
+
+        assertThat(statusOf(startUse(tiago, tr001))).isEqualTo(HttpStatus.CREATED.value());
+
+        assertThat(fault.get().orTimeout(30, TimeUnit.SECONDS).join()).isTrue();
+        assertThat(number("SELECT count(*) FROM maintenance_tickets WHERE closed_at IS NULL AND scooter_id = " + tr001))
+                .isEqualTo(1);
+        assertThat(number("SELECT count(*) FROM scooters WHERE status = 'IN_USE' AND id = " + tr001))
+                .isEqualTo(1);
     }
 
     private void assertOneUseAndOneRefusal(List<MvcTestResult> answers, String rule) {
@@ -157,6 +190,15 @@ class ConcurrentPickUpIT {
             bothPaying.await(1, TimeUnit.SECONDS);
         } catch (TimeoutException | BrokenBarrierException e) {
             // The other request never got to pay: go on alone.
+        }
+    }
+
+    /** The fault reads the scooter now; it cannot end before the pick-up does, so do not wait for it. */
+    private static void giveTimeTo(CompletableFuture<Boolean> fault) throws Exception {
+        try {
+            fault.get(1, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            // It is waiting for the pick-up: go on.
         }
     }
 
