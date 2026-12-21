@@ -86,14 +86,18 @@ public class UseService {
      * <p>US15: a scooter that is no longer available is recorded as a pick-up refused for lack of
      * scooters, and that refusal must stay although the request fails, so that exception does not roll
      * back. Everything before the availability check only reads.
+     *
+     * <p>SCRUM-1150: the resident and the scooter are locked first, always in this order. Of two pick-ups
+     * at once, the second waits and then sees the use the first one started, so it is refused (BR3 or BR6)
+     * before it pays, instead of failing on the unique indexes of the active uses.
      */
     @Transactional(noRollbackFor = ScooterNotAvailableException.class)
     public Use start(Long residentId, Long scooterId, int durationMinutes) {
         Resident resident = residentRepository
-                .findById(residentId)
+                .findByIdForUpdate(residentId)
                 .orElseThrow(() -> new NotFoundException("Resident " + residentId + " not found"));
         Scooter scooter = scooterRepository
-                .findById(scooterId)
+                .findByIdForUpdate(scooterId)
                 .orElseThrow(() -> new NotFoundException("Scooter " + scooterId + " not found"));
         Hub hub = scooter.getHub();
         Tariff tariff = hub.getSubfleet().getFranchise().tariff(networkTariff);

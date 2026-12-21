@@ -1,13 +1,20 @@
 package pt.ua.tqs.alocar.domain;
 
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ScooterRepository extends JpaRepository<Scooter, Long> {
+
+    /** US03: locks the scooter, so of two residents picking it up at once the second sees it in use (BR3). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Scooter s where s.id = :id")
+    Optional<Scooter> findByIdForUpdate(Long id);
 
     /** US12: the scooters of a franchise, for its live map. */
     @EntityGraph(attributePaths = "hub")
