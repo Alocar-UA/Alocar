@@ -41,7 +41,6 @@ export function InviteForm({
     }
     setBusy(true);
     setError(null);
-    setInvitation(null);
     const target = Number(targetId);
     try {
       setInvitation(await invite(target, email));
@@ -91,7 +90,9 @@ export function InviteForm({
       </form>
       {error && <p role="alert">{error}</p>}
       {invitation && (
+        // Refused invitations keep the last link; a new link starts again, not copied yet.
         <ActivationLink
+          key={invitation.activationToken}
           email={invitation.email}
           token={invitation.activationToken}
           expiresAt={invitation.activationExpiresAt}

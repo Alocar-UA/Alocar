@@ -42,7 +42,6 @@ export function FranchisesPage() {
     }
     setBusy(true);
     setError(null);
-    setRegistered(null);
     try {
       setRegistered(await registerFranchise(city, holderEmail));
       setCity('');
@@ -92,6 +91,7 @@ export function FranchisesPage() {
         {error && <p role="alert">{error}</p>}
         {registered && (
           <ActivationLink
+            key={registered.activationToken}
             email={registered.holderEmail}
             token={registered.activationToken}
             expiresAt={registered.activationExpiresAt}
