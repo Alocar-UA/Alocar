@@ -66,13 +66,16 @@ public class TelemetryMessageReader {
 
     private TelemetryMessage reading(String vehicleId, Instant recordedAt, JsonNode data) {
         JsonNode position = data.get("position");
-        if (position == null || position.isNull()) {
-            return new Ignored("No position");
-        }
-        double latitude = number(position, "lat");
-        double longitude = number(position, "lon");
-        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-            throw invalid("Position outside the Earth: " + latitude + ", " + longitude);
+        Double latitude = null;
+        Double longitude = null;
+        if (position != null && !position.isNull()) {
+            latitude = number(position, "lat");
+            longitude = number(position, "lon");
+            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                throw invalid("Position outside the Earth: " + latitude + ", " + longitude);
+            }
+        } else if (hubId(data) == null) {
+            return new Ignored("Neither position nor hub");
         }
         Double speedKmh = null;
         JsonNode speed = data.get("speedKmh");
@@ -88,9 +91,13 @@ public class TelemetryMessageReader {
     /** US04: the hub where the vehicle is locked, by the id the fleet gives to it; null if it is not in one. */
     private static String dockedAt(JsonNode data) {
         JsonNode lockState = data.get("lockState");
-        JsonNode hubId = data.get("hubId");
         boolean locked = lockState != null && lockState.isString() && lockState.stringValue().equals("locked");
-        return locked && hubId != null && hubId.isString() ? hubId.stringValue() : null;
+        return locked ? hubId(data) : null;
+    }
+
+    private static String hubId(JsonNode data) {
+        JsonNode hubId = data.get("hubId");
+        return hubId != null && hubId.isString() ? hubId.stringValue() : null;
     }
 
     private TelemetryMessage event(String vehicleId, Instant detectedAt, JsonNode data) {

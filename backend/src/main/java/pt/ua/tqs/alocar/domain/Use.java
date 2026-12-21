@@ -19,12 +19,6 @@ import java.time.ZoneId;
 @Table(name = "uses")
 public class Use {
 
-    /**
-     * US04: a scooter sends a reading every 5 s (BR9); after this long without one, its lock can no longer
-     * confirm the return and the resident returns it in the app.
-     */
-    private static final Duration SIGNAL_LOST_AFTER = Duration.ofMinutes(1);
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -73,11 +67,27 @@ public class Use {
     private boolean hubClosesBeforeExpectedEnd;
 
     /**
-     * US04 (BR7): when the server last got a reading of the scooter away from the pick-up hub; null while it
-     * has not left. The server's clock, not the scooter's, so a wrong clock does not look like a lost signal.
+     * US04 (BR7): the hub where the scooter was locked at the pick-up, by the id the fleet gives to it; it must
+     * be locked there again. Null if the scooter had not said it yet.
      */
-    @Column(name = "last_away_at")
-    private Instant lastAwayAt;
+    @Column(name = "pick_up_dock")
+    private String pickUpDock;
+
+    /** US04: the scooter was unlocked (or locked elsewhere) since the pick-up. */
+    @Column(name = "left_hub", nullable = false)
+    private boolean leftHub;
+
+    /**
+     * US04: when the server last got a reading of the scooter, or the pick-up while there was none. The
+     * server's clock, not the scooter's, so a wrong clock does not look like a lost signal. Null only on uses
+     * that ended before V21.
+     */
+    @Column(name = "last_signal_at")
+    private Instant lastSignalAt;
+
+    /** US04: the use ended because the scooter stopped sending its signal. */
+    @Column(name = "signal_lost", nullable = false)
+    private boolean signalLost;
 
     protected Use() {
         // required by JPA
@@ -90,7 +100,9 @@ public class Use {
         this.resident = resident;
         this.scooter = scooter;
         this.hub = scooter.getHub();
+        this.pickUpDock = scooter.getDockedAt();
         this.startedAt = startedAt;
+        this.lastSignalAt = startedAt;
         this.durationMinutes = durationMinutes;
         this.expectedEndAt = startedAt.plus(Duration.ofMinutes(durationMinutes));
         this.amountPaidCents = amountPaidCents;
@@ -134,21 +146,40 @@ public class Use {
         return now.isBefore(expectedEndAt) ? ReturnWarning.ENDS_SOON : ReturnWarning.LATE;
     }
 
-    /** US04: a reading received at that moment says the scooter left and is not locked at the pick-up hub. */
-    public void seenAwayFromHub(Instant receivedAt) {
-        lastAwayAt = receivedAt;
+    /**
+     * US04 (BR7): a reading of the scooter during the use. {@code dockedAt} is the hub where it is locked, by
+     * the id the fleet gives to it, or null if it is not locked at one: unlocking it is what tells that it left.
+     * Returns whether the scooter is back, locked at the hub where it was picked up.
+     */
+    public boolean readingReceived(String dockedAt, Instant receivedAt) {
+        lastSignalAt = receivedAt;
+        if (!leftHub) {
+            if (dockedAt != null && pickUpDock == null) {
+                pickUpDock = dockedAt;
+            }
+            leftHub = dockedAt == null || !dockedAt.equals(pickUpDock);
+            return false;
+        }
+        // A scooter that never said where it was picked up: the first hub where it is locked, or the use
+        // would never end.
+        return dockedAt != null && (pickUpDock == null || pickUpDock.equals(dockedAt));
     }
 
     public boolean hasLeftHub() {
-        return lastAwayAt != null;
+        return leftHub;
     }
 
-    /**
-     * US04 (BR7): the scooter sends its signal and is not locked at the pick-up hub, so only locking it
-     * there ends the use.
-     */
-    public boolean awaitsLockAt(Instant now) {
-        return isActive() && lastAwayAt != null && !now.isAfter(lastAwayAt.plus(SIGNAL_LOST_AFTER));
+    public Instant getLastSignalAt() {
+        return lastSignalAt;
+    }
+
+    /** US04: the use ends because the scooter stopped sending its signal. */
+    public void signalWasLost() {
+        signalLost = true;
+    }
+
+    public boolean isSignalLost() {
+        return signalLost;
     }
 
     public void end(Instant endedAt, long fineCents) {

@@ -94,6 +94,10 @@ public interface UseRepository extends JpaRepository<Use, Long> {
     @Query("select u from Use u join fetch u.scooter s where s.code = :code and u.endedAt is null")
     Optional<Use> findActiveByScooterCodeForUpdate(String code);
 
+    /** US04: the uses in progress whose scooter has sent nothing since that instant. */
+    @Query("select u.id from Use u where u.endedAt is null and u.lastSignalAt <= :since order by u.id")
+    List<Long> findActiveIdsSilentSince(Instant since);
+
     /** Locks the row so two returns of the same use run one after the other (one fine, one charge). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Use u join fetch u.scooter where u.id = :id")

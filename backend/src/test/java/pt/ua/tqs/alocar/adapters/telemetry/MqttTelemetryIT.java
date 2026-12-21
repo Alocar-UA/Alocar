@@ -98,13 +98,12 @@ class MqttTelemetryIT {
         publisher.close();
         jdbc.update("DELETE FROM payments");
         jdbc.update("DELETE FROM uses");
-        jdbc.update("UPDATE hubs SET fleet_hub_id = NULL");
         jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM scooter_positions WHERE scooter_id IN (?, ?)", tr001, tr002);
         // US12: TR-001 is read away from Hub Bloco A, so a possible theft alert opens.
         jdbc.update("DELETE FROM scooter_alerts WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id IN (?, ?)", tr001, tr002);
-        jdbc.update("UPDATE scooters SET status = 'AVAILABLE' WHERE id IN (?, ?)", tr001, tr002);
+        jdbc.update("UPDATE scooters SET status = 'AVAILABLE', docked_at = NULL WHERE id IN (?, ?)", tr001, tr002);
     }
 
     @Test
@@ -170,8 +169,8 @@ class MqttTelemetryIT {
     }
 
     /**
-     * US04: the resident takes TR-001 out of Hub Bloco A and locks it there again, without the app. The last
-     * position is 111 m off, as in a garage; the id of the hub, learned while TR-001 was parked, confirms it.
+     * US04: the resident takes TR-001 out of Hub Bloco A and locks it there again, without the app. In the
+     * garage it has no GPS: the reading that ends the use has no position, only the hub where it is locked.
      */
     @Test
     @Requirement("SCRUM-92")
@@ -183,9 +182,7 @@ class MqttTelemetryIT {
                  "data": {"batteryPercent": 80, "lockState": "locked", "position": {"lat": 40.6310, "lon": -8.6590},
                           "hubId": "hub-bloco-a", "faultCode": null, "speedKmh": 0}}""");
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
-                        "SELECT fleet_hub_id FROM hubs WHERE id = (SELECT hub_id FROM scooters WHERE id = ?)",
-                        String.class,
-                        tr001))
+                        "SELECT docked_at FROM scooters WHERE id = ?", String.class, tr001))
                 .isEqualTo("hub-bloco-a"));
         String tiago = tokens.resident(
                 jdbc.queryForObject("SELECT email FROM residents WHERE name = 'Tiago Mendes'", String.class));
@@ -196,7 +193,7 @@ class MqttTelemetryIT {
                 .content("{\"scooterId\": %d, \"durationMinutes\": 60}".formatted(tr001))
                 .exchange();
         assertThat(started).hasStatus(201);
-        assertThat(started).bodyJson().extractingPath("$.awaitingLock").isEqualTo(false);
+        assertThat(started).bodyJson().extractingPath("$.signalLost").isEqualTo(false);
         assertThat(started).bodyJson().extractingPath("$.lost").isEqualTo(false);
         Number use = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
         clock.setLocal(2026, 11, 23, 9, 0);
@@ -206,16 +203,15 @@ class MqttTelemetryIT {
                  "type": "telemetry", "timestamp": "2026-11-23T09:00:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
                  "data": {"batteryPercent": 78, "lockState": "unlocked", "position": {"lat": 40.6405, "lon": -8.6538},
                           "hubId": null, "faultCode": null, "speedKmh": 14.0}}""");
-        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(readUse(use, tiago))
-                .bodyJson()
-                .extractingPath("$.awaitingLock")
-                .isEqualTo(true));
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                        "SELECT left_hub FROM uses WHERE id = ?", Boolean.class, use.longValue()))
+                .isTrue());
 
         clock.setLocal(2026, 11, 23, 9, 20);
         publish("fleet/alocar/vehicles/TR-001/telemetry", """
                 {"schemaVersion": "1.0.0", "messageId": "c1f0a6de-2b9d-4a43-8f5e-7d1b2c3e4f06",
                  "type": "telemetry", "timestamp": "2026-11-23T09:20:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
-                 "data": {"batteryPercent": 74, "lockState": "locked", "position": {"lat": 40.6320, "lon": -8.6590},
+                 "data": {"batteryPercent": 74, "lockState": "locked", "position": null,
                           "hubId": "hub-bloco-a", "faultCode": null, "speedKmh": 0}}""");
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(readUse(use, tiago))
                 .bodyJson()
@@ -223,6 +219,13 @@ class MqttTelemetryIT {
                 .isEqualTo("2026-11-23T09:20:00Z"));
         assertThat(jdbc.queryForObject("SELECT status FROM scooters WHERE id = ?", String.class, tr001))
                 .isEqualTo("AVAILABLE");
+    }
+
+    /** US04: how long the backend has been listening, so a use never ends because of its own silence. */
+    @Test
+    @Requirement("SCRUM-92")
+    void theBackendKnowsSinceWhenItReceivesTheTelemetry() {
+        assertThat(listener.connectedSince()).hasValueSatisfying(since -> assertThat(since).isNotNull());
     }
 
     private MvcTestResult readUse(Number use, String authorization) {

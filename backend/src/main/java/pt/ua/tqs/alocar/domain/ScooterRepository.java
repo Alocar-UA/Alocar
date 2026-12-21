@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ScooterRepository extends JpaRepository<Scooter, Long> {
@@ -23,6 +24,14 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Scooter s where s.code = :code")
     Optional<Scooter> findByCodeForUpdate(String code);
+
+    /**
+     * US04: keeps the hub where the scooter says it is locked, by the id the fleet gives to it. It writes only
+     * when that changes, so the readings of a parked scooter (one every 5 s, BR9) lock nothing.
+     */
+    @Modifying
+    @Query("update Scooter s set s.dockedAt = :hub where s.code = :code and (s.dockedAt is null or s.dockedAt <> :hub)")
+    int lockedAt(String code, String hub);
 
     /** US12: the scooters of a franchise, for its live map. */
     @EntityGraph(attributePaths = "hub")

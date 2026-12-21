@@ -38,10 +38,12 @@ class TelemetryContractTest {
                 .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:07:30Z"), 40.6412, -8.6501, 17.2, null));
     }
 
+    /** US04: it has no position to record, but its lock may end a use. */
     @Test
-    @Requirement("SCRUM-100")
-    void aReadingWithoutPositionHasNothingToRecord() {
-        assertThat(read("valid/telemetry-hub-only-with-fault.json")).isInstanceOf(Ignored.class);
+    @Requirement("SCRUM-92")
+    void aReadingWithoutPositionStillGivesTheHubWhereTheScooterIsLocked() {
+        assertThat(read("valid/telemetry-hub-only-with-fault.json"))
+                .isEqualTo(new Reading("scooter-0007", Instant.parse("2026-11-10T10:12:00Z"), null, null, null, "hub-01"));
     }
 
     @Test

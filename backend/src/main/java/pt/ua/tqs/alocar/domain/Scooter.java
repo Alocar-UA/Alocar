@@ -33,6 +33,13 @@ public class Scooter {
     @Column(nullable = false)
     private ScooterStatus status;
 
+    /**
+     * US04: the hub where the scooter last said it was locked, by the id the fleet gives to it
+     * ({@link ScooterRepository#lockedAt}); null until it says so.
+     */
+    @Column(name = "docked_at", insertable = false, updatable = false)
+    private String dockedAt;
+
     /** Optimistic lock, so two residents cannot pick up the same scooter at once. */
     @Version
     private long version;
@@ -171,6 +178,10 @@ public class Scooter {
 
     public Hub getHub() {
         return hub;
+    }
+
+    public String getDockedAt() {
+        return dockedAt;
     }
 
     public ScooterStatus getStatus() {

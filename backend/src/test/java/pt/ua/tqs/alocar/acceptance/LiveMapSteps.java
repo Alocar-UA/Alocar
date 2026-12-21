@@ -14,17 +14,22 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.application.DockingService;
+import pt.ua.tqs.alocar.application.LostSignalJob;
 import pt.ua.tqs.alocar.application.TelemetryService;
+import pt.ua.tqs.alocar.application.port.FleetLink;
 import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
+import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
  * US12 (BR9, BR10 revised, BR12): the live map, its alerts and the scooters not returned, through the
@@ -47,6 +52,12 @@ public class LiveMapSteps {
 
     @Autowired
     private DockingService docking;
+
+    @Autowired
+    private UseRepository useRepository;
+
+    @Value("${alocar.uses.signal-lost-after}")
+    private Duration signalLostAfter;
 
     @Autowired
     private HubRepository hubs;
@@ -91,34 +102,34 @@ public class LiveMapSteps {
         clock.advanceSeconds(seconds);
     }
 
-    // --- the lock (US04) ---
+    // --- the lock and the signal (US04) ---
 
-    @Dado("que a trotinete {string} saiu do hub às {hora}")
-    public void scooterLeftTheHub(String code, LocalTime time) {
+    @Dado("que a trotinete {string} foi destrancada às {hora}")
+    public void scooterWasUnlocked(String code, LocalTime time) {
+        lockReading(code, time, null);
+    }
+
+    @Dado("que a última leitura da trotinete {string} foi às {hora}")
+    public void scooterSentItsLastReading(String code, LocalTime time) {
+        lockReading(code, time, null);
+    }
+
+    @Quando("a trotinete {string} continua trancada no hub {string} às {hora}")
+    public void scooterIsStillLocked(String code, String hub, LocalTime time) {
+        lockReading(code, time, hub);
+    }
+
+    /** The job of the real application, with the app connected to the fleet all along. */
+    @Quando("passam {int} minutos sem sinal das trotinetes")
+    public void minutesWithoutSignal(int minutes) {
+        clock.advanceMinutes(minutes);
+        FleetLink connected = () -> Optional.of(Instant.EPOCH);
+        new LostSignalJob(useRepository, docking, Optional.of(connected), signalLostAfter, clock).endUsesWithoutSignal();
+    }
+
+    private void lockReading(String code, LocalTime time, String dockedAt) {
         uses.timeIs(time);
-        lockReading(code, 300, null);
-    }
-
-    /** Before it is picked up, the scooter reports the hub it is parked at, by the id the fleet gives to it. */
-    @Dado("que a trotinete {string} esteve trancada no hub {string}")
-    public void scooterWasParkedAt(String code, String hub) {
-        lockReading(code, 0, uses.hubOf(hub).getName());
-    }
-
-    @Quando("a trotinete {string} é trancada no hub {string} às {hora}, com a posição a {int} metros")
-    public void scooterIsLocked(String code, String hub, LocalTime time, int meters) {
-        uses.timeIs(time);
-        lockReading(code, meters, uses.hubOf(hub).getName());
-    }
-
-    /** As the MQTT adapter does: the reading is kept and then tells at which hub, if any, it is locked. */
-    private void lockReading(String code, int meters, String dockedAt) {
-        assertThat(record(code, meters, 0)).isTrue();
-        docking.onReading(
-                uses.scooterOf(code).getCode(),
-                clock.instant(),
-                new GeoPoint(HUB.latitude() + meters / METERS_PER_DEGREE, HUB.longitude()),
-                dockedAt);
+        docking.onReading(uses.scooterOf(code).getCode(), clock.instant(), dockedAt);
     }
 
     // --- the map ---

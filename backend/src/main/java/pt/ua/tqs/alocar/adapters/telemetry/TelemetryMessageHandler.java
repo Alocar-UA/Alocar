@@ -7,7 +7,6 @@ import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.Ignored;
 import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.Reading;
 import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.TelemetryService;
-import pt.ua.tqs.alocar.domain.GeoPoint;
 
 /**
  * SCRUM-362: hands each message from the broker to the telemetry service. Nothing is thrown back to
@@ -45,13 +44,14 @@ public class TelemetryMessageHandler {
     }
 
     /**
-     * US04: the reading is kept first, in its own transaction. If ending the use then fails, the next
+     * US04: the reading is kept first, in its own transaction; without a position there is nothing to keep. If ending the use then fails, the next
      * reading (5 s later, BR9) tries again.
      */
     private void reading(Reading r) {
-        if (telemetry.record(r.vehicleId(), r.recordedAt(), r.latitude(), r.longitude(), r.speedKmh())) {
-            docking.onReading(
-                    r.vehicleId(), r.recordedAt(), new GeoPoint(r.latitude(), r.longitude()), r.dockedAt());
+        boolean kept = r.latitude() == null
+                || telemetry.record(r.vehicleId(), r.recordedAt(), r.latitude(), r.longitude(), r.speedKmh());
+        if (kept) {
+            docking.onReading(r.vehicleId(), r.recordedAt(), r.dockedAt());
         }
     }
 }

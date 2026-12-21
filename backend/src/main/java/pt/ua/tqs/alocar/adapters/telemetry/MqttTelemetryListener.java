@@ -1,5 +1,8 @@
 package pt.ua.tqs.alocar.adapters.telemetry;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -17,6 +20,7 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
+import pt.ua.tqs.alocar.application.port.FleetLink;
 
 /**
  * SCRUM-362: subscribes to the telemetry and events of the fleet on the MQTT broker and hands every
@@ -35,13 +39,14 @@ import org.springframework.context.SmartLifecycle;
  * the subscriptions are made again on every connection. Messages arrive with QoS 1, so a message may
  * come twice; the telemetry service ignores a reading that is not newer than the last one.
  */
-public class MqttTelemetryListener implements SmartLifecycle, MqttCallback {
+public class MqttTelemetryListener implements SmartLifecycle, MqttCallback, FleetLink {
 
     private static final Logger LOG = LoggerFactory.getLogger(MqttTelemetryListener.class);
     private static final int QOS_AT_LEAST_ONCE = 1;
 
     private final pt.ua.tqs.alocar.adapters.telemetry.MqttProperties mqtt;
     private final TelemetryMessageHandler handler;
+    private final Clock clock;
     private final ScheduledExecutorService retries = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "mqtt-telemetry-connect");
         thread.setDaemon(true);
@@ -49,11 +54,14 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback {
     });
     private volatile MqttAsyncClient client;
     private volatile boolean running;
-    private volatile boolean subscribed;
+    /** Null while the backend is not subscribed. */
+    private volatile Instant subscribedSince;
 
-    public MqttTelemetryListener(pt.ua.tqs.alocar.adapters.telemetry.MqttProperties mqtt, TelemetryMessageHandler handler) {
+    public MqttTelemetryListener(
+            pt.ua.tqs.alocar.adapters.telemetry.MqttProperties mqtt, TelemetryMessageHandler handler, Clock clock) {
         this.mqtt = mqtt;
         this.handler = handler;
+        this.clock = clock;
     }
 
     @Override
@@ -71,7 +79,7 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback {
     @Override
     public void stop() {
         running = false;
-        subscribed = false;
+        subscribedSince = null;
         retries.shutdownNow();
         try {
             if (client.isConnected()) {
@@ -90,7 +98,13 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback {
 
     /** Whether the backend is connected and subscribed to the fleet's topics. */
     public boolean isSubscribed() {
-        return subscribed;
+        return subscribedSince != null;
+    }
+
+    /** US04: how long the backend has been listening, so its own silence is not taken for the scooters'. */
+    @Override
+    public Optional<Instant> connectedSince() {
+        return Optional.ofNullable(subscribedSince);
     }
 
     private void connect() {
@@ -137,7 +151,7 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback {
             client.subscribe(topics, null, new MqttActionListener() {
                 @Override
                 public void onSuccess(IMqttToken token) {
-                    subscribed = true;
+                    subscribedSince = clock.instant();
                     LOG.info("Receiving the telemetry of fleet {} from {}", mqtt.fleetId(), serverUri);
                 }
 
@@ -158,7 +172,7 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback {
 
     @Override
     public void disconnected(MqttDisconnectResponse response) {
-        subscribed = false;
+        subscribedSince = null;
         LOG.warn("Disconnected from the MQTT broker: {}", response.getReasonString());
     }
 
