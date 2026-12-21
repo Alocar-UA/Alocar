@@ -6,11 +6,11 @@ import java.time.Instant;
 public sealed interface TelemetryMessage {
 
     /**
-     * A telemetry message with a position: where the vehicle was, how fast, and when; {@code docked} when it
-     * was locked at a hub (US04).
+     * A telemetry message with a position: where the vehicle was, how fast, and when; {@code dockedAt} is
+     * the hub where it was locked, by the id the fleet gives to it, or null (US04).
      */
     record Reading(
-            String vehicleId, Instant recordedAt, double latitude, double longitude, Double speedKmh, boolean docked)
+            String vehicleId, Instant recordedAt, double latitude, double longitude, Double speedKmh, String dockedAt)
             implements TelemetryMessage {}
 
     /** An event FAULT_RAISED: the vehicle detected a fault. */

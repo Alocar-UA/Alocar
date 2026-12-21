@@ -72,7 +72,10 @@ public class Use {
     @Column(name = "hub_closes_before_expected_end", nullable = false)
     private boolean hubClosesBeforeExpectedEnd;
 
-    /** US04 (BR7): when the scooter last reported it was not locked at the pick-up hub; null if it never did. */
+    /**
+     * US04 (BR7): when the server last got a reading of the scooter away from the pick-up hub; null while it
+     * has not left. The server's clock, not the scooter's, so a wrong clock does not look like a lost signal.
+     */
     @Column(name = "last_away_at")
     private Instant lastAwayAt;
 
@@ -131,9 +134,9 @@ public class Use {
         return now.isBefore(expectedEndAt) ? ReturnWarning.ENDS_SOON : ReturnWarning.LATE;
     }
 
-    /** US04: a reading of that moment says the scooter is not locked at the pick-up hub. */
-    public void seenAwayFromHub(Instant at) {
-        lastAwayAt = at;
+    /** US04: a reading received at that moment says the scooter left and is not locked at the pick-up hub. */
+    public void seenAwayFromHub(Instant receivedAt) {
+        lastAwayAt = receivedAt;
     }
 
     public boolean hasLeftHub() {

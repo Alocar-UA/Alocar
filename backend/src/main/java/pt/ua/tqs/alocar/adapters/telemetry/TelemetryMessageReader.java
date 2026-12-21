@@ -82,18 +82,15 @@ public class TelemetryMessageReader {
             }
             speedKmh = speed.doubleValue();
         }
-        return new Reading(vehicleId, recordedAt, latitude, longitude, speedKmh, isDocked(data));
+        return new Reading(vehicleId, recordedAt, latitude, longitude, speedKmh, dockedAt(data));
     }
 
-    /** US04: locked and parked at a hub. The hub's own id is the fleet's, not Alocar's, so the position names it. */
-    private static boolean isDocked(JsonNode data) {
+    /** US04: the hub where the vehicle is locked, by the id the fleet gives to it; null if it is not in one. */
+    private static String dockedAt(JsonNode data) {
         JsonNode lockState = data.get("lockState");
         JsonNode hubId = data.get("hubId");
-        return lockState != null
-                && lockState.isString()
-                && lockState.stringValue().equals("locked")
-                && hubId != null
-                && hubId.isString();
+        boolean locked = lockState != null && lockState.isString() && lockState.stringValue().equals("locked");
+        return locked && hubId != null && hubId.isString() ? hubId.stringValue() : null;
     }
 
     private TelemetryMessage event(String vehicleId, Instant detectedAt, JsonNode data) {

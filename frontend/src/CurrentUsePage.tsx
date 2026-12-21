@@ -8,10 +8,14 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'loaded'; use: Use | null; hubs: Hub[] };
 
-/** What the resident is told after giving the scooter back: the delay and the fine, if any (BR8). */
+/** What the resident is told once the use ended: the delay and the fine, if any (BR8). */
 function describeReturn(use: Use): string {
   const late = use.lateMinutes ?? 0;
   const fine = use.fineCents ?? 0;
+  if (use.lost) {
+    // US12: the use ended because the franchisee declared the scooter lost, not because it is back.
+    return `O franqueado deu a trotinete como perdida. Coima por atraso: ${formatEuros(fine)}. Veja a coima por perda no Histórico.`;
+  }
   if (fine > 0) {
     return `Trotinete devolvida com ${late} min de atraso. Coima: ${formatEuros(fine)}.`;
   }
@@ -103,7 +107,7 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
             }
             const use = uses.find((u) => u.active) ?? null;
             if (use === null) {
-              // US04: the scooter was locked at the hub meanwhile, which ended the use on screen.
+              // The use on screen ended meanwhile: locked at the hub (US04) or declared lost (US12).
               setReturned(uses.find((u) => u.id === useId) ?? null);
             }
             setLoad((current) =>

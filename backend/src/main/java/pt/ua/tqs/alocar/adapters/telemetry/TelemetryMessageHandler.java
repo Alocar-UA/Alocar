@@ -51,7 +51,7 @@ public class TelemetryMessageHandler {
     private void reading(Reading r) {
         if (telemetry.record(r.vehicleId(), r.recordedAt(), r.latitude(), r.longitude(), r.speedKmh())) {
             docking.onReading(
-                    r.vehicleId(), r.recordedAt(), new GeoPoint(r.latitude(), r.longitude()), r.docked());
+                    r.vehicleId(), r.recordedAt(), new GeoPoint(r.latitude(), r.longitude()), r.dockedAt());
         }
     }
 }
