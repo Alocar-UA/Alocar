@@ -88,8 +88,8 @@ Houve dois tipos de revisão por IA.
 ### 3.1 Revisões por IA publicadas nos PR
 
 São revisões que um membro fez com o Claude Code (`/code-review` ou uma sessão separada), contra o QA
-Manual, e publicou como comentário no PR. As do Duarte têm a marca «Generated with Claude Code»; o Pedro
-confirmou que as dele de 21/12 também foram feitas com o Claude Code, embora não tenham a marca. Não contam
+Manual, e publicou como comentário no PR. As do Duarte têm a marca «Generated with Claude Code» (a aprovação do Diogo no #67,
+de 21/12, também); o Pedro confirmou que as dele de 21/12 também foram feitas com o Claude Code, embora não tenham a marca. Não contam
 como aprovação. Quem decide cada achado é o autor do PR, que responde a cada ponto com «aceite» ou
 «rejeitado: motivo» (QA Manual §3.2): o Bernardo no #15 a #18, #29 e #53, o Pedro no #24, #25, #28, #63,
 #74 e #75, o Diogo no #20 e no #86 a #90, e o Duarte no #67 e #87. Contamos só os pontos numerados, sem as
@@ -176,7 +176,8 @@ Em 9 PR produzidos por IA, os colegas encontraram 42 pontos, todos aceites e cor
 - **#43:** depois do login, o utilizador não voltava à página que tinha pedido.
 - **#67:** depois de uma atualização, o ecrã mostrava o hub da utilização anterior.
 
-Não sabemos que parte destas revisões foi feita com IA: só as do Duarte têm a marca do Claude Code. A
+Não sabemos que parte destas revisões foi feita com IA: só as do Duarte e a aprovação do Diogo no #67, de
+21/12, têm a marca do Claude Code. A
 fronteira entre a revisão por IA (secção 3.1) e a dos colegas não é nítida: em ambas, uma pessoa decide o
 que publica e o autor decide cada ponto.
 
@@ -202,8 +203,8 @@ Foram apanhadas na revisão.
 | Uma avaria detetada durante a devolução deixava a trotinete disponível com um ticket aberto (SCRUM-1170, BR11) | #56 (avaria detetada pela trotinete), produzido por IA | procurado a 21/12, depois de a revisão do #86 encontrar o mesmo problema no levantamento | #90, com o `ConcurrentReturnIT` |
 | Uma trotinete perdida ou roubada que voltava com um ticket aberto ficava disponível (SCRUM-1174, BR11) | a avaria detetada (#56) com os caminhos de perda e roubo da US12, produzidos por IA | o mesmo | #91, com testes para os quatro caminhos |
 
-Os três últimos ficaram semanas no `main`: os testes unitários e de integração não forçavam corridas nem
-combinavam estados de histórias diferentes. O #92 (ainda aberto) corrige mais um da mesma família: o ticket
+Os três últimos ficaram semanas no `main`: os testes que tínhamos não forçavam corridas nem combinavam
+estados de histórias diferentes. O #92 (ainda aberto) corrige mais um da mesma família: o ticket
 de uma trotinete perdida de vez não se consegue fechar (SCRUM-1187).
 
 ### 4.3 Abordagens que falharam antes de causar dano
@@ -255,8 +256,9 @@ as revisões que os encontraram.
 - **A IA escreve defeitos que ela própria não vê.** Os problemas de segurança do #42 vinham de código que já
   tinha passado por um revisor IA, e só os colegas os encontraram. Nos 9 PR da secção 4.1, a revisão dos
   colegas encontrou 42 pontos.
-- **Os defeitos de concorrência passaram pelos testes.** Os três da secção 4.2 corrigidos a 21/12 vinham do
-  #11 e do #56 e ficaram semanas no `main`. Só os apanharam testes escritos para forçar a corrida.
+- **Os testes que tínhamos não apanharam três defeitos:** duas corridas (SCRUM-1150 e SCRUM-1170) e uma
+  combinação de estados de histórias diferentes (SCRUM-1174). Vinham do #11 e do #56 e ficaram semanas no
+  `main`. Os testes novos reproduzem-nos (secção 4.2).
 - **Uma regra de negócio entrou sem o PO.** «Só uma franquia por cidade» foi deduzida pelo agente a partir
   do conceito e continua «a confirmar» no Jira (secção 2).
 - **A 15/12, a revisão dos colegas encurtou.** Nesse dia, 5 PR foram aprovados sem comentários, um deles
