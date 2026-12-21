@@ -94,8 +94,10 @@ limite dessa regra. A exceção é o 1 minuto da pergunta 9, que é uma constant
 ## 9. BR7: devolução pela tranca (US04, SCRUM-92; por responder)
 
 - **Hoje:**
-  - depois de sair, trancar a trotinete a **50 m** ou menos do hub onde foi levantada termina a utilização. É o
-    raio da BR10 (`alocar.telemetry.hub-radius-meters`): mudar um muda o outro;
+  - depois de sair, trancar a trotinete no hub onde foi levantada termina a utilização. Conta o hub que a
+    trotinete indica, e não a posição, que pode falhar numa garagem;
+  - os **50 m** servem para saber se ela saiu do hub e, enquanto não se souber que id a frota dá a esse hub,
+    para confirmar que voltou. É o raio da BR10 (`alocar.telemetry.hub-radius-meters`): mudar um muda o outro;
   - enquanto a trotinete disser que não está trancada nesse hub, a devolução na aplicação é recusada;
   - sem sinal há mais de **1 minuto**, ou num hub sem coordenadas, o residente devolve-a na aplicação e a
     posição não é verificada.
