@@ -6,7 +6,7 @@ import { MapPage } from '../pages/MapPage';
 import { DEMO } from '../support/accounts';
 import { addScooter, apiAs, createSubfleet, myFranchiseId, registerHub } from '../support/api';
 import { demoPassword } from '../support/env';
-import { story } from '../support/story';
+import { links, story } from '../support/story';
 import { north, telemetry, untilTheBackendReadsTelemetry, type Place } from '../support/telemetry';
 import { unique } from '../support/unique';
 
@@ -70,6 +70,40 @@ test(
       await expect(map.status).toHaveText(`${code} recuperada: está disponível outra vez`);
       await expect(map.alertOf(code)).toHaveCount(0);
       await expect(map.scooter(code)).toContainText('disponível', { timeout: 10_000 });
+    } finally {
+      await readings.close();
+    }
+  },
+);
+
+test(
+  'a possibly stolen scooter with a fault goes to maintenance when it is recovered',
+  links({ stories: ['SCRUM-100'], tasks: ['SCRUM-1174'] }),
+  async ({ page, request }) => {
+    const code = await scooterOnTheMap(request);
+    const readings = await telemetry();
+    try {
+      await readings.reading(code, north(HUB, 300), 15);
+      const map = await openMapAs(page, DEMO.franchisee.email);
+      await expect(map.scooter(code)).toContainText('possível roubo');
+
+      await readings.fault(code, 'BRAKE_WEAR');
+      const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
+      const franchiseId = await myFranchiseId(franchisee);
+      await expect
+        .poll(async () => {
+          const tickets = (await franchisee.get(
+            `/api/v1/franchises/${franchiseId}/maintenance-tickets`,
+          )) as { scooterCode: string }[];
+          return tickets.map((ticket) => ticket.scooterCode);
+        })
+        .toContain(code);
+
+      await map.act(code, 'Recuperada');
+      await expect(map.status).toHaveText(
+        `${code} recuperada: está em manutenção, com um ticket aberto`,
+      );
+      await expect(map.scooter(code)).toContainText('em manutenção', { timeout: 10_000 });
     } finally {
       await readings.close();
     }

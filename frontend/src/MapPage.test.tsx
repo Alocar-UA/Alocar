@@ -116,12 +116,16 @@ function fakeBackend() {
       waiting(72, 'TR-003'),
     ],
     hubFull: false,
+    /** Scooters with an open maintenance ticket: when they come back they go to maintenance (BR11). */
+    withTicket: [] as string[],
     failNext: null as { status: number; detail: string } | null,
     route: [
       { latitude: 40.632, longitude: -8.658, speedKmh: 12, recordedAt: '2026-11-23T09:00:05Z' },
       { latitude: 40.64, longitude: -8.65, speedKmh: 15, recordedAt: '2026-11-23T09:00:10Z' },
     ],
   };
+  const statusWhenBack = (code: string) =>
+    state.withTicket.includes(code) ? 'MAINTENANCE' : 'AVAILABLE';
   const hubs = [fleetHub(100, 'Hub Bloco A', [40.631, -8.659]), fleetHub(101, 'Hub Novo', null)];
   const urls: string[] = [];
   const posts: string[] = [];
@@ -146,7 +150,9 @@ function fakeBackend() {
           return json(201, { id: 900, scooterCode: closed.scooterCode });
         }
         const status = { recovery: 'RECOVERED', loss: 'LOST', dismissal: 'DISMISSED' }[action[2]];
-        return json(200, { ...closed, status });
+        const scooterStatus =
+          action[2] === 'recovery' ? statusWhenBack(closed.scooterCode) : closed.scooterStatus;
+        return json(200, { ...closed, status, scooterStatus });
       }
       const use = url.match(/^\/api\/v1\/uses\/(\d+)\/(loss|loss-waiver|lost-scooter-return)$/);
       if (use) {
@@ -158,7 +164,7 @@ function fakeBackend() {
         }
         if (use[2] === 'loss-waiver' || use[2] === 'lost-scooter-return') {
           state.overdue = state.overdue.filter((u) => u !== found);
-          return json(200, { ...found, scooterStatus: 'AVAILABLE' });
+          return json(200, { ...found, scooterStatus: statusWhenBack(found.scooterCode) });
         }
         const lost = {
           ...found,
@@ -411,6 +417,18 @@ describe('MapPage (US12)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('a recovered scooter with an open ticket is in maintenance (BR11)', async () => {
+    backend.state.withTicket = ['TR-004'];
+    render(<MapPage franchiseId={1} />);
+    const row = await findAlertRow('TR-004');
+
+    await user().click(within(row).getByRole('button', { name: 'Recuperada' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'TR-004 recuperada: está em manutenção, com um ticket aberto',
+    );
+  });
+
   it('the franchisee gives a stolen scooter up as lost after confirming', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<MapPage franchiseId={1} />);
@@ -578,6 +596,32 @@ describe('MapPage (US12)', () => {
     expect(overdueRow('TR-002')).toHaveTextContent('Coima perdoada; à espera de lugar no hub');
     expect(
       within(overdueRow('TR-002')).getByRole('button', { name: 'Pôr de volta no hub' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a lost scooter that comes back with an open ticket is in maintenance (BR11)', async () => {
+    backend.state.withTicket = ['TR-002', 'TR-003'];
+    render(<MapPage franchiseId={1} />);
+
+    await user().click(
+      within(await findOverdueRow('TR-002')).getByRole('button', { name: 'Perdoar coima' }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Coima por perda da TR-002 perdoada a Tiago Mendes: a trotinete está em manutenção, com um ticket aberto',
+    );
+    expect(
+      within(screen.getByRole('table', { name: 'Trotinetes não devolvidas' })).queryByRole('row', {
+        name: /TR-002/,
+      }),
+    ).not.toBeInTheDocument();
+
+    await user().click(
+      within(overdueRow('TR-003')).getByRole('button', { name: 'Pôr de volta no hub' }),
+    );
+    expect(
+      await screen.findByText(
+        'TR-003 voltou ao Hub Bloco A: está em manutenção, com um ticket aberto',
+      ),
     ).toBeInTheDocument();
   });
 

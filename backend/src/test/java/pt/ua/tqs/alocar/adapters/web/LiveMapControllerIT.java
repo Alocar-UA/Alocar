@@ -338,6 +338,26 @@ class LiveMapControllerIT {
         assertThat(this.<List<Integer>>json(overdue(franchise), "$[*].useId")).doesNotContain((int) use);
     }
 
+    /** BR11: the answer says the scooter is in maintenance, and its ticket can then be closed (US13). */
+    @Test
+    @Requirement("SCRUM-101")
+    void aLostScooterThatComesBackWithAnOpenTicketIsRepairedFirst() {
+        long use = pickUp(tr001, 30); // expected back at 09:05
+        telemetry.faultRaised("TR-001", "BRAKE_WEAR", "WARNING", null, clock.instant());
+        long ticket = id("SELECT id FROM maintenance_tickets WHERE closed_at IS NULL AND scooter_id = " + tr001);
+        clock.setLocal(2026, 11, 25, 9, 5);
+        assertThat(post("/api/v1/uses/{id}/loss", use, tokens.franchisee())).hasStatus(HttpStatus.OK);
+
+        assertThat(post("/api/v1/uses/{id}/loss-waiver", use, tokens.franchisee()))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.scooterStatus")
+                .isEqualTo("MAINTENANCE");
+        assertThat(post("/api/v1/maintenance-tickets/{id}/close", ticket, tokens.franchisee()))
+                .hasStatus(HttpStatus.OK);
+        assertThat(scooterStatus(tr001)).isEqualTo("AVAILABLE");
+    }
+
     /** A loss fine the resident could not pay stays owed; if the scooter comes back, the debt is waived. */
     @Test
     @Requirement("SCRUM-100")
