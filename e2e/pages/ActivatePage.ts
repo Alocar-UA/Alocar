@@ -1,7 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 export class ActivatePage {
-  constructor(private readonly page: Page) {}
+  readonly error: Locator;
+
+  constructor(private readonly page: Page) {
+    this.error = page.getByRole('alert');
+  }
 
   async activate(password: string) {
     await this.page.getByLabel('Password', { exact: true }).fill(password);
