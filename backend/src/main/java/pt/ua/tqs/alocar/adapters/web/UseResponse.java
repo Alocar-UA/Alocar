@@ -20,9 +20,10 @@ public record UseResponse(
         Long fineCents,
         boolean active,
         boolean hubClosesBeforeExpectedEnd,
-        ReturnWarning returnWarning) {
+        ReturnWarning returnWarning,
+        boolean awaitingLock) {
 
-    /** US05: {@code now} and {@code warningBefore} give the return warning at the time of the answer. */
+    /** US04: {@code awaitingLock} when only locking the scooter at its hub ends the use now. US05: {@code now} and {@code warningBefore} give the return warning at the time of the answer. */
     static UseResponse from(Use use, Instant now, Duration warningBefore) {
         Long lateMinutes = use.isActive() ? null : use.delayAt(use.getEndedAt()).toMinutes();
         return new UseResponse(
@@ -40,6 +41,7 @@ public record UseResponse(
                 use.getFineCents(),
                 use.isActive(),
                 use.hubClosesBeforeExpectedEnd(),
-                use.returnWarningAt(now, warningBefore));
+                use.returnWarningAt(now, warningBefore),
+                use.awaitsLockAt(now));
     }
 }

@@ -20,6 +20,7 @@ const ACTIVE: Use = {
   active: true,
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
+  awaitingLock: false,
 };
 
 function returned(

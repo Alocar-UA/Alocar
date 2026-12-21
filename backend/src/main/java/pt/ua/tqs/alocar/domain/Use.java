@@ -19,6 +19,12 @@ import java.time.ZoneId;
 @Table(name = "uses")
 public class Use {
 
+    /**
+     * US04: a scooter sends a reading every 5 s (BR9); after this long without one, its lock can no longer
+     * confirm the return and the resident returns it in the app.
+     */
+    private static final Duration SIGNAL_LOST_AFTER = Duration.ofMinutes(1);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -65,6 +71,10 @@ public class Use {
     /** UC6: the hub's hours changed during the use and it now closes before the expected end. */
     @Column(name = "hub_closes_before_expected_end", nullable = false)
     private boolean hubClosesBeforeExpectedEnd;
+
+    /** US04 (BR7): when the scooter last reported it was not locked at the pick-up hub; null if it never did. */
+    @Column(name = "last_away_at")
+    private Instant lastAwayAt;
 
     protected Use() {
         // required by JPA
@@ -119,6 +129,23 @@ public class Use {
             return null;
         }
         return now.isBefore(expectedEndAt) ? ReturnWarning.ENDS_SOON : ReturnWarning.LATE;
+    }
+
+    /** US04: a reading of that moment says the scooter is not locked at the pick-up hub. */
+    public void seenAwayFromHub(Instant at) {
+        lastAwayAt = at;
+    }
+
+    public boolean hasLeftHub() {
+        return lastAwayAt != null;
+    }
+
+    /**
+     * US04 (BR7): the scooter sends its signal and is not locked at the pick-up hub, so only locking it
+     * there ends the use.
+     */
+    public boolean awaitsLockAt(Instant now) {
+        return isActive() && lastAwayAt != null && !now.isAfter(lastAwayAt.plus(SIGNAL_LOST_AFTER));
     }
 
     public void end(Instant endedAt, long fineCents) {

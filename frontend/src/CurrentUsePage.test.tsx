@@ -45,6 +45,7 @@ const ACTIVE: Use = {
   active: true,
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
+  awaitingLock: false,
 };
 
 const PREVIOUS: Use = {
@@ -288,6 +289,52 @@ describe('CurrentUsePage', () => {
     await screen.findByRole('region', { name: 'Avisos' });
     expect(container.querySelector('[aria-live="polite"]')).toBe(live);
     expect(live).toHaveTextContent('O tempo escolhido está a acabar');
+  });
+
+  // --- US04: the scooter's lock ends the use ---
+
+  it('while the scooter is away, asks to lock it at the hub and has no button (US04)', async () => {
+    useActiveUse({ awaitingLock: true });
+    renderPage();
+
+    expect(
+      await screen.findByText(/^Tranque a trotinete no Hub Bloco A para terminar a utilização\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Devolver/ })).not.toBeInTheDocument();
+  });
+
+  it('says the scooter was returned, and the fine, within 5 s of locking it (US04, BR8)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let uses: Use[] = [{ ...ACTIVE, awaitingLock: true }, PREVIOUS];
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, uses) });
+    renderPage();
+    await screen.findByText(/^Tranque a trotinete/);
+
+    uses = [returned(14, 280), PREVIOUS];
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Trotinete devolvida com 14 min de atraso. Coima: 2,80 €.',
+    );
+    expect(screen.getByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+  });
+
+  it('shows the button again when the scooter stops sending its signal (US04)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let awaitingLock = true;
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, awaitingLock }]),
+    });
+    renderPage();
+    await screen.findByText(/^Tranque a trotinete/);
+
+    awaitingLock = false;
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(
+      await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Tranque a trotinete/)).not.toBeInTheDocument();
   });
 
   it('stops asking once the scooter is returned', async () => {

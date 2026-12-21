@@ -187,6 +187,8 @@ export interface Use {
    * over and the scooter is not back; null otherwise and once the use ended.
    */
   returnWarning: 'ENDS_SOON' | 'LATE' | null;
+  /** US04: the scooter reports it is not locked at its hub, so only locking it there ends the use. */
+  awaitingLock: boolean;
 }
 
 /** US03: picks up the scooter and pays the chosen duration up front; the resident comes from the token. */

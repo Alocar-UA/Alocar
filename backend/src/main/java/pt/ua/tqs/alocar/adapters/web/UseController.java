@@ -54,7 +54,11 @@ public class UseController {
         return toResponse(useService.get(useId));
     }
 
-    /** US04: return the scooter at the pick-up hub and see the fine, if any. */
+    /**
+     * US04: return the scooter at the pick-up hub and see the fine, if any. Locking the scooter at the hub
+     * already ends the use; this is for a scooter that cannot say so (no signal, or a hub without location).
+     * Refused with BR7 while the scooter reports it is not locked there.
+     */
     @PostMapping("/api/v1/uses/{useId}/return")
     @PreAuthorize("@scope.ownUse(authentication, #useId)")
     public UseResponse returnScooter(@PathVariable Long useId, @Valid @RequestBody ReturnScooterRequest request) {
