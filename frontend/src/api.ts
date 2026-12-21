@@ -271,6 +271,27 @@ export function fetchSubfleet(subfleetId: number): Promise<SubfleetDetail> {
   return request<SubfleetDetail>(`/api/v1/subfleets/${subfleetId}`);
 }
 
+/** US10: the subfleet of a client residence; it starts with an active join link. */
+export function createSubfleet(franchiseId: number, name: string): Promise<SubfleetDetail> {
+  return request<SubfleetDetail>(`/api/v1/franchises/${franchiseId}/subfleets`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** US10: replaces the join link with a new, active one; the previous link stops working. */
+export function generateJoinLink(subfleetId: number): Promise<{ token: string }> {
+  return request<{ token: string }>(`/api/v1/subfleets/${subfleetId}/join-link`, {
+    method: 'POST',
+  });
+}
+
+/** US10: refuses new accounts through the join link; residents who already joined keep theirs. */
+export function disableJoinLink(subfleetId: number): Promise<void> {
+  return request<void>(`/api/v1/subfleets/${subfleetId}/join-link`, { method: 'DELETE' });
+}
+
 export function fetchFranchises(): Promise<Franchise[]> {
   return request<Franchise[]>('/api/v1/franchises');
 }

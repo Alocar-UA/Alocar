@@ -580,7 +580,7 @@ describe('FleetPage: subfleets and their join links (US10)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Link de adesão de Residência Ria Nova desativado. Quem já aderiu mantém a conta.',
     );
-    expect(backend.calls.at(-1)).toMatchObject({
+    expect(backend.calls[backend.calls.length - 1]).toMatchObject({
       method: 'DELETE',
       url: '/api/v1/subfleets/10/join-link',
     });
