@@ -7,9 +7,14 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import org.eclipse.paho.mqttv5.client.IMqttMessageListener;
 import org.eclipse.paho.mqttv5.client.MqttClient;
 import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
 import org.eclipse.paho.mqttv5.common.MqttException;
+import org.eclipse.paho.mqttv5.common.MqttSubscription;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -219,6 +224,23 @@ class MqttTelemetryIT {
                 .isEqualTo("2026-11-23T09:20:00Z"));
         assertThat(jdbc.queryForObject("SELECT status FROM scooters WHERE id = ?", String.class, tr001))
                 .isEqualTo("AVAILABLE");
+    }
+
+    /** US11: the simulator learns on the broker, whenever it starts, which scooters the app has and where. */
+    @Test
+    @Requirement("SCRUM-99")
+    void theFleetIsAnnouncedOnTheBrokerForTheSimulator() throws MqttException {
+        BlockingQueue<String> announced = new LinkedBlockingQueue<>();
+        publisher.subscribe(
+                new MqttSubscription[] {new MqttSubscription("fleet/alocar/vehicles/TR-001/assignment", 1)},
+                new IMqttMessageListener[] {(topic, message) -> announced.add(new String(message.getPayload(), StandardCharsets.UTF_8))});
+
+        String message = await().atMost(Duration.ofSeconds(15)).until(announced::poll, Objects::nonNull);
+
+        long hub = jdbc.queryForObject("SELECT hub_id FROM scooters WHERE id = ?", Long.class, tr001);
+        assertThat(JsonPath.<String>read(message, "$.data.hubId")).isEqualTo("hub-" + hub);
+        assertThat(JsonPath.<Double>read(message, "$.data.position.lat")).isEqualTo(40.6310);
+        assertThat(JsonPath.<Boolean>read(message, "$.data.inUse")).isFalse();
     }
 
     /** US04: how long the backend has been listening, so a use never ends because of its own silence. */

@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.ua.tqs.alocar.application.DockingService;
+import pt.ua.tqs.alocar.application.FleetService;
 import pt.ua.tqs.alocar.application.TelemetryService;
 
 /** SCRUM-362: the telemetry adapter, only when alocar.telemetry.mqtt.enabled is true. */
@@ -23,5 +24,10 @@ public class MqttTelemetryConfiguration {
     @Bean
     MqttTelemetryListener mqttTelemetryListener(MqttProperties mqtt, TelemetryMessageHandler handler, Clock clock) {
         return new MqttTelemetryListener(mqtt, handler, clock);
+    }
+
+    @Bean
+    FleetAnnouncer fleetAnnouncer(FleetService fleet, MqttTelemetryListener broker, MqttProperties mqtt, Clock clock) {
+        return new FleetAnnouncer(fleet, broker, mqtt.fleetId(), clock);
     }
 }

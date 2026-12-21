@@ -20,12 +20,11 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
-import pt.ua.tqs.alocar.application.port.FleetLink;
 
 /**
  * SCRUM-362: subscribes to the telemetry and events of the fleet on the MQTT broker and hands every
- * message to {@link TelemetryMessageHandler}. It is the only class that knows MQTT, so another broker
- * client or transport replaces only this adapter.
+ * message to {@link TelemetryMessageHandler}; it also publishes what {@link FleetAnnouncer} says. It is the only
+ * class that knows MQTT, so another broker client or transport replaces only this adapter.
  *
  * <p>Why Eclipse Paho (MQTT 5) used directly, and not Spring Integration MQTT: the backend needs one
  * subscription to two topics, and Spring Integration's MQTT adapters are built on this same Paho
@@ -39,7 +38,7 @@ import pt.ua.tqs.alocar.application.port.FleetLink;
  * the subscriptions are made again on every connection. Messages arrive with QoS 1, so a message may
  * come twice; the telemetry service ignores a reading that is not newer than the last one.
  */
-public class MqttTelemetryListener implements SmartLifecycle, MqttCallback, FleetLink {
+public class MqttTelemetryListener implements SmartLifecycle, MqttCallback, FleetAnnouncer.Broker {
 
     private static final Logger LOG = LoggerFactory.getLogger(MqttTelemetryListener.class);
     private static final int QOS_AT_LEAST_ONCE = 1;
@@ -166,6 +165,17 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback, Flee
     }
 
     @Override
+    public boolean publishRetained(String topic, byte[] payload) {
+        try {
+            client.publish(topic, payload, QOS_AT_LEAST_ONCE, true);
+            return true;
+        } catch (MqttException e) {
+            LOG.warn("Could not publish on {}: {}", topic, e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
     public void messageArrived(String topic, MqttMessage message) {
         handler.handle(topic, message.getPayload());
     }
@@ -183,7 +193,7 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback, Flee
 
     @Override
     public void deliveryComplete(IMqttToken token) {
-        // The backend only subscribes; it publishes nothing.
+        // The assignments are retained and announced again on every connection (FleetAnnouncer).
     }
 
     @Override

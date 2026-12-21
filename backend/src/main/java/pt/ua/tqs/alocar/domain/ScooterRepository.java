@@ -44,6 +44,10 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
     /** SCRUM-362: the telemetry names a scooter by its code (TR-001). */
     Optional<Scooter> findByCode(String code);
 
+    /** SCRUM-362: every scooter, with its hub loaded: the fleet simulator is told where each one is. */
+    @EntityGraph(attributePaths = "hub")
+    List<Scooter> findAllByOrderByIdAsc();
+
     List<Scooter> findByHubIdOrderByCodeAsc(Long hubId);
 
     List<Scooter> findByHubIdInOrderByCodeAsc(Collection<Long> hubIds);

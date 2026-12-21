@@ -159,6 +159,12 @@ public class FleetService {
         return hubIds.isEmpty() ? List.of() : scooterRepository.findByHubIdInOrderByCodeAsc(hubIds);
     }
 
+    /** SCRUM-362: every scooter of the network with its hub, for the fleet simulator; the retired ones too. */
+    @Transactional(readOnly = true)
+    public List<Scooter> wholeFleet() {
+        return scooterRepository.findAllByOrderByIdAsc();
+    }
+
     /** The scooter's transfers, most recent first. */
     @Transactional(readOnly = true)
     public List<ScooterTransfer> transfers(Long scooterId) {
