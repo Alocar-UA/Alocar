@@ -94,10 +94,12 @@ export function JoinLinkPanel({ subfleet, onFeedback }: Props) {
                 Envie este link aos residentes para criarem a sua conta. Gerar um link novo faz com
                 que este deixe de funcionar.
               </p>
-              <JoinLink key={load.token} token={load.token} />
+              <div className="join-link">
+                <JoinLink key={load.token} token={load.token} />
+              </div>
             </>
           )}
-          <p>
+          <p className="join-link-actions">
             <button type="button" disabled={busy} onClick={generate}>
               Gerar link novo
             </button>{' '}
