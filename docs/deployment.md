@@ -219,19 +219,18 @@ job's environment if that port is ever taken). Its packages need no extra setup:
 `alocar-simulator` package is created on the first publish, like the other two (see the GHCR note
 above if it is denied).
 
-The speeding and theft demo (`simulator-speeding`, profile `demo`) does not run on the VM by
-default, because it keeps raising alerts. To show it, start it by hand and stop it afterwards:
+The simulator leaves TR-006 without signal (`SIMULATOR_FLEET_EXCEPT`), for the demonstrations in the
+[README](../README.md#showing-the-return-by-the-lock-us04). The speeding and theft one does not run on the VM by
+default, because it keeps raising alerts. Compose commands on the VM need the secrets that only the deploy job
+has, so start and stop it with Docker itself:
 
 ```bash
-# the other simulator leaves TR-006 to the demo one
-SIMULATOR_FLEET_EXCEPT=TR-006 docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo up -d simulator simulator-speeding
-# afterwards: stop the demo and give TR-006 back
-docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo stop simulator-speeding
-docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml up -d simulator
+docker run -d --rm --name alocar-demo-theft --network alocar_default \
+  -e SIMULATOR_MQTT_HOST=mqtt -e SIMULATOR_MQTT_CLIENT_ID=alocar-simulator-speeding \
+  -e SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-speeding.yml \
+  "$(docker inspect -f '{{.Config.Image}}' alocar-simulator-1)"
+docker stop alocar-demo-theft        # ends it
 ```
-
-A deploy runs `up --remove-orphans` without the profile, which leaves a stopped demo container
-alone; remove it with `rm` if it is no longer wanted.
 
 ## Operating the stack on the VM
 
@@ -244,5 +243,5 @@ docker system df                      # disk space is limited: keep an eye on it
 
 Rollback: Actions > **CD** > *Run workflow* with an older tag (e.g. `v0.3`). Its images are still
 in GHCR. The database is not rolled back: the older backend runs on the newer schema (Flyway
-ignores migrations it does not know), which breaks if a new column is required. When the bad
+ignores migrations it does not know), which breaks if a new column is required or an old one is dropped. When the bad
 release added a migration, prefer a fix release (`v0.4.1`).

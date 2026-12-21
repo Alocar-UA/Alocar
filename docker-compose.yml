@@ -62,14 +62,15 @@ services:
       SIMULATOR_SCENARIO_FILE: ${SIMULATOR_SCENARIO_FILE:-classpath:scenarios/alocar.yml}
       SIMULATOR_FLEET_FOLLOW: ${SIMULATOR_FLEET_FOLLOW:-true}
       SIMULATOR_FLEET_RIDE: ${SIMULATOR_FLEET_RIDE:-60s}
-      SIMULATOR_FLEET_EXCEPT: ${SIMULATOR_FLEET_EXCEPT:-}
+      # TR-006 sends no signal, for the demos: the theft one below, or a use that ends for lack of signal.
+      SIMULATOR_FLEET_EXCEPT: ${SIMULATOR_FLEET_EXCEPT-TR-006}
     depends_on:
       - mqtt
     restart: unless-stopped
 
   # Speeding and theft demo (profile "demo"): TR-006 leaves its hub without being picked up and
-  # rides at 60 km/h. The other simulator must leave TR-006 to this one, so start both with:
-  # SIMULATOR_FLEET_EXCEPT=TR-006 docker compose --profile demo up -d
+  # rides at 60 km/h. The other simulator leaves TR-006 to this one (SIMULATOR_FLEET_EXCEPT).
+  # Start it with: docker compose --profile demo up -d
   simulator-speeding:
     build: ./simulator
     profiles: [demo]

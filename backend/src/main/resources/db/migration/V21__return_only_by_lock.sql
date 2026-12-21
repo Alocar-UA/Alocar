@@ -14,9 +14,8 @@ ALTER TABLE uses ADD COLUMN signal_lost BOOLEAN NOT NULL DEFAULT FALSE;
 -- progress keeps whether the scooter left, and counts its signal from now, so the update ends none.
 UPDATE uses SET left_hub = last_away_at IS NOT NULL, last_signal_at = now() WHERE ended_at IS NULL;
 
--- A use has its own hub now, and a reading is no longer compared with the hub's position.
-ALTER TABLE uses DROP COLUMN last_away_at;
-ALTER TABLE hubs DROP COLUMN fleet_hub_id;
+-- uses.last_away_at and hubs.fleet_hub_id (V20) are not used any more. They stay for now, so the version before
+-- this one still starts on this database if the VM has to go back to it; a later migration can drop them.
 
 -- Only the uses in progress are looked up by their last signal.
 CREATE INDEX uses_active_last_signal ON uses (last_signal_at) WHERE ended_at IS NULL;

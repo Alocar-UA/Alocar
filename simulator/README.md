@@ -56,7 +56,7 @@ rides out and back, and is locked at the same hub again, which ends the use (US0
 | --- | --- | --- |
 | `SIMULATOR_FLEET_FOLLOW` | `true` | `false` simulates the scenario's scooters instead |
 | `SIMULATOR_FLEET_RIDE` | `60s` | How long a scooter is out after a pick-up |
-| `SIMULATOR_FLEET_EXCEPT` | empty | Scooters left to another simulator, separated by commas |
+| `SIMULATOR_FLEET_EXCEPT` | `TR-006` | Scooters it does not report, separated by commas: TR-006 is for the demos (see the scenarios below and the repository's README) |
 
 The scenario still gives the interval between readings, the ride speed and the battery drain and charge.
 
@@ -69,7 +69,7 @@ service.
 | --- | --- |
 | `alocar.yml` (default; its parameters also apply when following the app) | The three hubs of the seeded condominium in Aveiro and scooters TR-001 to TR-005, parked, one reading every 5 s (BR9). No automatic trips and no random faults |
 | `alocar-faults.yml` | The same, with a `BRAKE_WEAR` fault on TR-004 60 s after the start (a `FAULT_RAISED` event). Needs `SIMULATOR_FLEET_FOLLOW=false` |
-| `alocar-speeding.yml` | Only TR-006, riding at 60 km/h between its hub and a point about 2 km away. Runs as the `simulator-speeding` service of the `demo` profile, and the other simulator leaves TR-006 to it: `SIMULATOR_FLEET_EXCEPT=TR-006 docker compose --profile demo up -d` |
+| `alocar-speeding.yml` | Only TR-006, riding at 60 km/h between its hub and a point about 2 km away. Runs as the `simulator-speeding` service of the `demo` profile: `docker compose --profile demo up -d` |
 | `alocar-load.yml` | 200 generated scooters, `LOAD-0001` to `LOAD-0200`, one reading every 5 s (about 40 readings/s), for SLO3 |
 
 Rules the Alocar scenarios follow:

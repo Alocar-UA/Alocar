@@ -50,7 +50,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 | `load-tests/` | k6 load test against the SLOs, see [docs/load-tests.md](docs/load-tests.md) |
 | `docs/`     | Our reports (`reports/`), diagrams (`diagrams/`), course material |
 | `observability/` | Prometheus scrape config and Grafana provisioning + dashboard |
-| `scripts/`  | Setup check, CI and staging helpers, demo of the return by the lock |
+| `scripts/`  | Setup check, CI and staging helpers |
 | `.github/`  | CI workflow, Dependabot, pull request template              |
 
 ## Running locally
@@ -82,11 +82,18 @@ cd frontend && npm ci && npm run lint && npm test && npm run dev
 Locking a scooter back at its pick-up hub ends the use; there is no button for it. The simulator plays the
 resident's ride: with the whole stack running, log in as `tiago.mendes.1@exemplo.pt`, pick up TR-001 at Hub
 Bloco A and open «Utilização em curso». The scooter rides out and back for a minute, is locked at its hub, and
-the page says that the use ended. Any scooter of the app rides, also one just added. To change the minute, set
-`SIMULATOR_FLEET_RIDE` in `.env` (for example `20s`).
+the page says that the use ended. Any scooter of the app rides, also one just added in «Frota». To change the
+minute, set `SIMULATOR_FLEET_RIDE` in `.env` (for example `20s`). Hub Bloco A and Hub Bloco B open from 7:00 to
+23:00; Hub Garagem Central has no hours.
 
-To show a scooter that loses its signal during a use, stop the simulator (`docker compose stop simulator`)
-right after the pick-up: 5 minutes later the use ends and the franchisee has a maintenance ticket for it.
+TR-006, at Hub Garagem Central, sends no signal on purpose, for two other demonstrations. Do one of them:
+
+- **A scooter without signal:** pick up TR-006. 5 minutes later the use ends by itself, «Utilização em curso»
+  says so, and the franchisee has a maintenance ticket for it in «Manutenção». TR-006 stays in maintenance until
+  the franchisee closes the ticket.
+- **A theft:** with TR-006 available, `docker compose --profile demo up -d simulator-speeding`. It leaves its hub
+  at 60 km/h and opens a speeding and a theft alert on the franchisee's map. `docker compose --profile demo stop
+  simulator-speeding` ends it. On the VM: [docs/deployment.md](docs/deployment.md).
 
 ### Logging in locally
 
