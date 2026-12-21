@@ -31,15 +31,15 @@ SCRUM-745: o Xray recusa atualizar como Cucumber os Tests Generic que já existe
 | US04 Devolver no hub e ver a coima | SCRUM-92 | Feito (API + UI, ecrã `/utilizacao`) | `us04_devolver_trotinete.feature` (5 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`; frontend: `CurrentUsePage.test.tsx` (sem utilização ativa, detalhes, devolução sem atraso, atraso abaixo de 10 min, coima, recusa do servidor), `api.test.ts` (`fetchUses`, `returnScooter`), `PickUpPage.test.tsx` (link «Ver utilização em curso»), `App.test.tsx` (menu e rota `/utilizacao`); E2E: `return.spec.ts` |
 | US05 Ser avisado antes de acabar o tempo escolhido | SCRUM-93 | Feito (API) | `us05_aviso_fim.feature` (4 cenários) | `UseControllerIT.us05ResidentIsWarnedTenMinutesBeforeTheEndAndWhenLate` |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | Feito (API + UI, ecrã `/historico`) | `us06_historico.feature` (3 cenários) | `UseControllerIT.residentPicksUpReturnsLateAndSeesTheFineInTheHistory`, `UseControllerIT.residentSeesTheDurationAndTheFineInThePayments`; frontend: `HistoryPage.test.tsx` (coima por perda da US12 «Reembolsado» / «Perdoado», tabelas «Utilizações» e «Pagamentos» com cabeçalhos, estados «Em curso» / «Devolvida» com atraso e coima, «Utilização» / «Coima», «Pago» / «Recusado», vazios, pedidos em paralelo com o token, erros), `format.test.ts` (`formatDateTime`), `api.test.ts` (`fetchPayments`), `App.test.tsx` (menu e rota `/historico`); E2E: `history.spec.ts` |
-| US07 Reportar uma avaria | SCRUM-95 | Feito (API) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT` |
+| US07 Reportar uma avaria | SCRUM-95 | Feito (API + UI, ecrã `/avaria`, SCRUM-1149) | `us07_reportar_avaria.feature` (4 cenários) | `FaultControllerIT`; frontend: `ReportFaultPage.test.tsx` (só trotinetes disponíveis, confirmação, descrição em branco, recusa do servidor), `App.test.tsx` (menu e BR12) |
 | US08 Ter o link de adesão da minha residência | SCRUM-96 | Feito (API + UI) | `us08_link_adesao.feature` (4 cenários, um `@BR12`); UI: `JoinLinkPage.test.tsx`, `App.test.tsx` | `FranchiseeAccessIT.managerReadsTheirSubfleetWithTheJoinLink`, `SubfleetControllerIT` (o token só ao gestor e ao franqueado; API da SCRUM-361) |
 | US09 Gestor define os dias e horas de funcionamento do hub | SCRUM-97 | Feito (API + UI) | `us09_horario_hub.feature` (8 cenários) | `HubControllerIT` (PUT `/api/v1/hubs/{id}/opening-hours`) |
-| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12) |
+| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | Feito (API + UI, ecrã `/franqueado/frota`, SCRUM-1148) | `us10_criar_subfrota.feature` (7 cenários) | `SubfleetControllerIT`, `FranchiseeAccessIT` (BR12); frontend: `FleetPage.test.tsx` (primeira subfrota de uma franquia nova, nome recusado, ver, gerar e desativar o link), `App.test.tsx` |
 | US11 Registar hubs e trotinetes e transferir trotinetes entre subfrotas | SCRUM-99 | Feito (API + UI) | `us11_gerir_frota.feature` (8 cenários) | `FleetControllerIT`, `FranchiseeAccessIT` (BR12) |
 | US12 Mapa das trotinetes em tempo real e alertas | SCRUM-100 | Feito (API + UI, ecrãs `/franqueado/mapa` e `/gestor/mapa`) | `us12_mapa_alertas.feature` (18 cenários) | `LiveMapControllerIT` (mapa, alertas, ações, percurso, trotinete não devolvida; BR12: gestor, franqueador, franqueado de outra cidade e residente), `AlertPersistenceIT`, `LostUsePersistenceIT`, `FleetControllerIT.aHubIsRegisteredWithItsPlaceOnTheMap`, `FleetControllerIT.theHubListShowsWhereEachHubIs`, `FleetControllerIT.aRetiredScooterNoLongerTakesAPlaceAtItsHub`, `MqttTelemetryIT.slo4APossibleTheftIsInTheFranchiseesAlertsWithin10SecondsOfTheMessage` (SLO4), `PrometheusEndpointIT.alertDetectionHasTheSlo4Bucket`, `AccessControlIT` (BR12); frontend: `MapPage.test.tsx`, `FleetPage.test.tsx` (coordenadas do hub, estados novos), `App.test.tsx`; E2E: `live-map.spec.ts` |
 | US13 Abrir ticket de manutenção a partir das avarias | SCRUM-101 | Feito (API + UI) | `us13_ticket_manutencao.feature` (7 cenários) | `MaintenanceControllerIT` (incl. BR12: gestor, franqueador, franqueado de outra cidade e residente), `FaultControllerIT.residentReportsAFaultAndTheScooterGoesToMaintenance` (`Location` e prazo), `AccessControlIT` (BR12); frontend: `MaintenancePage.test.tsx`, `App.test.tsx` |
 | US14 Definir a tarifa por minuto e a coima por atraso | SCRUM-102 | Feito (API + UI, ecrã `/franqueado/tarifa`) | `us14_definir_tarifa.feature` (5 cenários) | `TariffControllerIT`, `FranchiseeAccessIT` (BR12); frontend: `TariffPage.test.tsx`, `App.test.tsx` (menu e BR12); E2E: `tariff.spec.ts`, `a11y.spec.ts` (axe no ecrã) |
-| US16 Registar uma franquia para uma cidade e o seu titular (API e convites da SCRUM-361) | SCRUM-104 | Feito (API + UI) | `us16_registar_franquia.feature` (6 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx`, `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
+| US16 Registar uma franquia para uma cidade e o seu titular (API e convites da SCRUM-361) | SCRUM-104 | Feito (API + UI) | `us16_registar_franquia.feature` (6 cenários) | `AccountInvitationControllerIT` (incl. `registeringAnExistingCityInAnotherCaseIsAConflict`, `reInvitingTheDemoManagerWithARealEmailMakesItAnOrdinaryAccount`), `AccountsMigrationIT.franchiseCityIsUniqueIgnoringCase`, `AccessControlIT`; frontend: `FranchisesPage.test.tsx` (incl. voltar a convidar o titular, SCRUM-1157), `InviteManager.test.tsx`, `ActivationLink.test.tsx` |
 | US15 Ver a utilização e a receita por subfrota | SCRUM-103 | Feito (API + UI) | `us15_indicadores.feature` (6 cenários) | `IndicatorsControllerIT`, `AccessControlIT` (BR12, incl. `franchiseeOfTheFranchiseAndFranchisorReadTheIndicators`); frontend: `IndicatorsPage.test.tsx` |
 | US17 Comparar a utilização entre franquias | SCRUM-105 | Feito (API + UI, ecrã `/franqueador/rede`) | `us17_comparar_franquias.feature` (2 cenários, um `@BR12`) | `IndicatorsControllerIT` (rede: uma linha por franquia, com e sem subfrotas, dentro e fora do período; mês corrente sem datas; período ao contrário 400), `AccessControlIT` (BR12: só o franqueador, incl. `franchisorReadsTheIndicatorsOfTheNetwork`), `IndicatorsServiceTest`, `FranchiseTotalsTest`; frontend: `NetworkPage.test.tsx`, `format.test.ts`, `App.test.tsx` (menu «Rede» e BR12); E2E: `network.spec.ts` |
 
@@ -57,15 +57,18 @@ só a etiqueta, porque o Xray recusa Tasks como requisito.
 | US03 Levantar trotinete e pagar a duração | SCRUM-91 | `pick-up.spec.ts` (residente novo escolhe o hub e a trotinete, vê o total e a coima antes de pagar, paga e vê a confirmação; a trotinete deixa de estar livre) |
 | US04 Devolver no hub e ver a coima | SCRUM-92 | `return.spec.ts` (residente novo levanta pela UI, segue «Ver utilização em curso», vê a utilização, devolve no hub e vê «Sem coima»; a página passa a não ter utilização em curso e a trotinete volta a estar livre). O caminho da coima só é testado no Vitest (`CurrentUsePage.test.tsx`) e no backend (`UseServiceTest.br8*`, `UseControllerIT`): o E2E não consegue adiantar o relógio do servidor |
 | US06 Histórico de utilizações e pagamentos | SCRUM-94 | `history.spec.ts` (residente novo vê «Ainda não fez nenhuma utilização.» e «Ainda não tem pagamentos.»; levanta e devolve pela UI; vê a utilização «Devolvida» e o pagamento «Utilização» «Pago» de 1,50 €). Coimas e pagamentos recusados só no Vitest (`HistoryPage.test.tsx`) e no backend: o E2E não consegue adiantar o relógio do servidor nem recusar pagamentos na sandbox |
+| US07 Reportar uma avaria | SCRUM-95 | `report-fault.spec.ts` (residente novo reporta a avaria da trotinete do seu hub, vê a confirmação e deixa de a poder levantar); axe do ecrã em `a11y.spec.ts` |
 | US09 Horário do hub | SCRUM-97 | `hub-hours.spec.ts` (guardar dias e horas; pedir as horas sem «Aberto 24 horas») |
+| US10 Criar subfrota e gerar o link de adesão | SCRUM-98 | `subfleet.spec.ts` (o titular de uma franquia nova cria a primeira subfrota e regista um hub; o link substituído é recusado, um residente adere com o novo, e o link desativado é recusado) |
 | US11 Registar hubs e trotinetes e transferir | SCRUM-99 | `fleet.spec.ts` (registar hub, adicionar trotinete, transferir e ver o histórico) |
 | US12 Mapa e alertas | SCRUM-100 | `live-map.spec.ts` (leituras publicadas no broker MQTT: possível roubo com percurso e «Recuperada»; excesso de velocidade com «Abrir ticket»; o gestor só lê; axe do mapa) |
+| US16 Voltar a convidar o titular de uma franquia (SCRUM-1157) | SCRUM-104 | `franchises.spec.ts` (o franqueador corrige o email do titular; o primeiro link deixa de funcionar, o titular ativa a conta com o novo e entra; com a conta ativa, novo convite é recusado); axe do ecrã em `a11y.spec.ts` |
 | Login, ativação e BR12 (inclui US16) | SCRUM-361 | `login.spec.ts` (cada papel e o seu menu, password errada, rota protegida, «Sem permissão», Sair), `franchises.spec.ts` (registar franquia e ativar o titular), `manager.spec.ts` (convidar gestor e ativar) |
-| Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, utilização em curso, histórico, horário, frota, franquias) |
-| Aspeto visual: folha de estilos, cabeçalho e telemóvel | SCRUM-1113 | `layout.spec.ts` (num telemóvel de 375 px, entrar, hubs, levantar, utilização em curso e histórico não alargam a página), `a11y.spec.ts` (axe, incluindo o contraste das cores novas, também em indicadores, tickets de manutenção e link de adesão); frontend: `App.test.tsx` (marca, conta e menu no cabeçalho da página, fora do conteúdo) |
+| Acessibilidade (WCAG 2 A/AA, axe) | SCRUM-359 | `a11y.spec.ts` (entrar, criar conta, hubs, levantar, utilização em curso, reportar avaria, histórico, horário, frota, franquias) |
+| Aspeto visual: folha de estilos, cabeçalho e telemóvel | SCRUM-1113 | `layout.spec.ts` (num telemóvel de 375 px, entrar, hubs, levantar, utilização em curso, reportar avaria e histórico não alargam a página), `a11y.spec.ts` (axe, incluindo o contraste das cores novas, também em indicadores, tickets de manutenção e link de adesão); frontend: `App.test.tsx` (marca, conta e menu no cabeçalho da página, fora do conteúdo) |
 | US17 Comparar franquias | SCRUM-105 | `network.spec.ts` (o franqueador regista uma franquia e vê a sua linha a zeros ao lado das franquias de demonstração); axe do ecrã «Rede» em `a11y.spec.ts` |
 
-As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu teste E2E.
+As histórias do residente com ecrã (US01, US03, US04, US06 e US07) têm todas o seu teste E2E.
 
 ## Regras de negócio
 
@@ -112,7 +115,8 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   Não há atribuição de técnico; o prazo ultrapassado só aparece marcado no ecrã «Manutenção» («(prazo
   ultrapassado)»), sem notificação. A V15 abre um ticket para cada trotinete
   que já estava em manutenção (TR-003 no seed). Só se reporta uma trotinete disponível (Product Specs §3.3):
-  uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro. BR12: só o
+  uma em uso é recusada com `SCOOTER_NOT_AVAILABLE`, por isso o residente devolve-a primeiro. O ecrã
+  «Reportar avaria» (`/avaria`, SCRUM-1149) só mostra as trotinetes disponíveis do hub escolhido. BR12: só o
   franqueado da franquia da trotinete fecha o ticket; o franqueador lê os tickets de qualquer franquia; o
   gestor lê os da sua residência (`GET /api/v1/subfleets/{id}/maintenance-tickets`, ecrã «Manutenção» sem
   «Fechar ticket»). O residente que reportou não lê o ticket (403), embora o 201 lhe dê o `Location`. O ecrã
@@ -170,7 +174,7 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   login, a ativação, a adesão, `/actuator/health` e a documentação OpenAPI; um caminho desconhecido em
   `/api` também dá 401 e qualquer outro caminho é recusado. A matriz de acesso está na spec
   (`docs/superpowers/specs/2026-12-07-login-br12-design.md`, §5). No frontend há as páginas Entrar
-  (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03), Utilização em curso (`/utilizacao`, US04) e Histórico (`/historico`, US06), o token fica em `sessionStorage` e o menu depende do
+  (`/entrar`), Ativar conta (`/ativar?token=`) e Criar conta (`/aderir?token=`, US01) e, para o residente, Levantar (`/levantar`, US03), Utilização em curso (`/utilizacao`, US04), Histórico (`/historico`, US06) e Reportar avaria (`/avaria`, US07), o token fica em `sessionStorage` e o menu depende do
   papel. O franqueado vê e altera a tarifa da sua franquia em `/franqueado/tarifa` (US14, SCRUM-1013); o gestor vê o link de adesão da sua residência em `/gestor/link` (US08); o residente vê a tarifa do hub antes de levantar (`GET /api/v1/hubs/{hubId}/tariff`, mesmo âmbito que as trotinetes do hub). O franqueador regista
   a franquia e convida o titular (US16).
   Desvio conhecido: a validação do corpo (`@Valid`) corre antes do `@PreAuthorize`, por isso quem não
@@ -214,7 +218,9 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   link leem a subfrota com bloqueio da linha, para dois pedidos ao mesmo tempo não perderem uma das
   alterações. BR12: só o franqueado da franquia cria subfrotas e gere os links (403 fora dela); o
   franqueador só lê e o gestor só lê a sua subfrota. Por decidir com o PO: nomes que só diferem em
-  maiúsculas («Residência Central» e «RESIDÊNCIA CENTRAL») contam como duas subfrotas.
+  maiúsculas («Residência Central» e «RESIDÊNCIA CENTRAL») contam como duas subfrotas. O ecrã «Frota»
+  (`/franqueado/frota`, SCRUM-1148) cria subfrotas e mostra, gera e desativa o link da subfrota escolhida;
+  numa franquia ainda sem subfrotas só pede para criar a primeira.
 - US11: o nome do hub é único dentro da franquia, sem distinguir maiúsculas (409 `HUB_NAME_TAKEN`; a
   V11 tira a unicidade em toda a rede; não há restrição na base de dados que a substitua, porque a franquia está a dois joins: depende do bloqueio da franquia no registo, por isso seeds ou inserções manuais podem repetir um nome). A capacidade vai de 0 a 50 (400 fora disso). Um hub novo fica sempre aberto até o gestor definir o horário (US09). A capacidade conta
   todas as trotinetes do hub, em qualquer estado (409 `HUB_FULL`). O código da trotinete é gerado
@@ -231,7 +237,10 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
 - US16: os dois critérios de aceitação da SCRUM-104 têm cenário em `us16_registar_franquia.feature`: a
   franquia nova aparece na rede sem subfrotas nem hubs e o titular recebe um link de ativação válido por
   24 h (não entra antes de o usar); uma cidade que já tem franquia, mesmo com outras maiúsculas, dá 409
-  `CITY_TAKEN` e o email do titular recusado fica livre. Só há uma franquia por cidade (V14); o rascunho
+  `CITY_TAKEN` e o email do titular recusado fica livre. Na página «Franquias», «Convidar titular»
+  (`POST /api/v1/franchises/{id}/holder`, SCRUM-1157) dá um link novo a uma franquia sem titular ativo,
+  se o primeiro se perdeu, expirou ou foi para o email errado; o anterior deixa de funcionar e, com a
+  conta já ativa, dá 409 `ACCOUNT_ALREADY_ACTIVE`. Só há uma franquia por cidade (V14); o rascunho
   do Jira ainda tem esta regra «a confirmar» com o PO. Editar ou desativar franquias não faz parte da
   história.
 - US14: cada franquia pode definir a tarifa por minuto e a coima por minuto de atraso

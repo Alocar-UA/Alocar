@@ -449,7 +449,8 @@ form > :last-child {
 
 /* A label that holds its field: the text above, the field under it. */
 label:has(> input:not([type='checkbox'], [type='radio'])),
-label:has(> select) {
+label:has(> select),
+label:has(> textarea) {
   display: grid;
   gap: 0.35rem;
   width: min(100%, 26rem);
@@ -550,6 +551,16 @@ section[aria-label] > :last-child {
 
 section[aria-label] > p {
   color: var(--ink-soft);
+}
+
+/* The join link and, under it, the buttons that replace or disable it. */
+.join-link,
+.join-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
 /* The use in progress reads like a ticket. */
