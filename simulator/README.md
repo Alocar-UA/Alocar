@@ -8,7 +8,9 @@
 >
 > - removed `.github/` (its workflows do not run inside a subfolder; Alocar's CI builds it);
 > - added the Alocar scenarios in `src/main/resources/scenarios/alocar*.yml` and
->   `AlocarScenariosTest`, which checks them.
+>   `AlocarScenariosTest`, which checks them;
+> - added the package `alocar`, which follows the app's fleet (see below). It only uses the original
+>   classes; none of them changed, and it does nothing unless `SIMULATOR_FLEET_FOLLOW=true`.
 >
 > **Update to a newer release** (from the repository root, clean working tree):
 >
@@ -21,8 +23,8 @@
 
 ## Running it with Alocar
 
-`docker compose up --build` at the repository root starts the broker (`mqtt`) and the simulator
-with the `alocar.yml` scenario. To watch the readings:
+`docker compose up --build` at the repository root starts the broker (`mqtt`) and the simulator,
+which reports the scooters of the app. To watch the readings:
 
 ```bash
 docker compose exec mqtt mosquitto_sub -v -t 'fleet/alocar/#'
@@ -31,11 +33,43 @@ docker compose exec mqtt mosquitto_sub -v -t 'fleet/alocar/#'
 The broker is also published on `localhost:${MQTT_PORT:-1883}` (loopback only), for a backend
 run from the IDE.
 
+### Following the app's fleet
+
+With `SIMULATOR_FLEET_FOLLOW=true` (the default in `docker-compose.yml`) the simulator reports the
+scooters the app has, not the ones of the scenario, so a scooter added in the app (US11) sends its
+readings within a few seconds. The backend announces each scooter with a **retained** message on
+`fleet/alocar/vehicles/{code}/assignment`, and again when its hub changes or a use starts or ends:
+
+```json
+{ "schemaVersion": "1.0.0", "messageId": "...", "type": "assignment", "timestamp": "...",
+  "fleetId": "alocar", "vehicleId": "TR-007",
+  "data": { "hubId": "hub-4", "position": { "lat": 40.6310, "lon": -8.6590 }, "inUse": false } }
+```
+
+`position` is `null` for a hub without coordinates. An empty message says that the scooter left the
+fleet. This topic is Alocar's own: it is not part of the simulator's contract in `contract/`.
+
+A scooter is locked at its hub until a resident picks it up (`inUse: true`). Then it is unlocked,
+rides out and back, and is locked at the same hub again, which ends the use (US04, BR7).
+
+| Variable | Default in Compose | Meaning |
+| --- | --- | --- |
+| `SIMULATOR_FLEET_FOLLOW` | `true` | `false` simulates the scenario's scooters instead |
+| `SIMULATOR_FLEET_RIDE` | `60s` | How long a scooter is out after a pick-up |
+| `SIMULATOR_FLEET_EXCEPT` | empty | Scooters left to another simulator, separated by commas |
+
+The scenario still gives the interval between readings, the ride speed and the battery drain and charge.
+
+### Scenarios
+
+Their scooters and hubs count only with `SIMULATOR_FLEET_FOLLOW=false`, or in the `simulator-speeding`
+service.
+
 | Scenario (`SIMULATOR_SCENARIO_FILE=classpath:scenarios/<file>`) | What it does |
 | --- | --- |
-| `alocar.yml` (default) | The three hubs of the seeded condominium in Aveiro and scooters TR-001 to TR-005, parked, one reading every 5 s (BR9). No automatic trips and no random faults |
-| `alocar-faults.yml` | The same, with a `BRAKE_WEAR` fault on TR-004 60 s after the start (a `FAULT_RAISED` event) |
-| `alocar-speeding.yml` | Only TR-006, riding at 60 km/h between its hub and a point about 2 km away. Runs as the `simulator-speeding` service of the `demo` profile: `docker compose --profile demo up -d` |
+| `alocar.yml` (default; its parameters also apply when following the app) | The three hubs of the seeded condominium in Aveiro and scooters TR-001 to TR-005, parked, one reading every 5 s (BR9). No automatic trips and no random faults |
+| `alocar-faults.yml` | The same, with a `BRAKE_WEAR` fault on TR-004 60 s after the start (a `FAULT_RAISED` event). Needs `SIMULATOR_FLEET_FOLLOW=false` |
+| `alocar-speeding.yml` | Only TR-006, riding at 60 km/h between its hub and a point about 2 km away. Runs as the `simulator-speeding` service of the `demo` profile, and the other simulator leaves TR-006 to it: `SIMULATOR_FLEET_EXCEPT=TR-006 docker compose --profile demo up -d` |
 | `alocar-load.yml` | 200 generated scooters, `LOAD-0001` to `LOAD-0200`, one reading every 5 s (about 40 readings/s), for SLO3 |
 
 Rules the Alocar scenarios follow:
@@ -44,7 +78,7 @@ Rules the Alocar scenarios follow:
   backend matches readings to scooters by code. Readings of unknown codes are ignored.
 - No automatic trips (`tripProbability: 0`): a simulator trip always ends at another hub, while an
   Alocar scooter leaves its hub only when a resident picks it up and returns to the same hub (BR7).
-  Moving the simulated scooter on pick-up (`unlock`/`lock` commands) is not done yet.
+  The contract's `unlock` command starts such a trip too, so the app does not send it.
 - The hub coordinates are the ones the backend uses for the hubs of the seeded condominium; keep
   them in step if either side changes.
 

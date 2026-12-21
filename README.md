@@ -79,16 +79,14 @@ cd frontend && npm ci && npm run lint && npm test && npm run dev
 
 ### Showing the return by the lock (US04)
 
-Locking a scooter back at its pick-up hub ends the use. The simulator never moves a scooter that a
-resident picked up, so a script publishes the readings of one ride. With the whole stack running, log in
-as `tiago.mendes.1@exemplo.pt`, pick up TR-001 at Hub Bloco A and open «Utilização em curso»; then, from
-the repository root:
+Locking a scooter back at its pick-up hub ends the use; there is no button for it. The simulator plays the
+resident's ride: with the whole stack running, log in as `tiago.mendes.1@exemplo.pt`, pick up TR-001 at Hub
+Bloco A and open «Utilização em curso». The scooter rides out and back for a minute, is locked at its hub, and
+the page says that the use ended. Any scooter of the app rides, also one just added. To change the minute, set
+`SIMULATOR_FLEET_RIDE` in `.env` (for example `20s`).
 
-```bash
-scripts/demo-lock.sh TR-001   # the scooter leaves the hub; press Enter to lock it back
-```
-
-The simulator is stopped during the ride and started again at the end.
+To show a scooter that loses its signal during a use, stop the simulator (`docker compose stop simulator`)
+right after the pick-up: 5 minutes later the use ends and the franchisee has a maintenance ticket for it.
 
 ### Logging in locally
 

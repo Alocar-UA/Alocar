@@ -44,8 +44,8 @@ public class TelemetryMessageHandler {
     }
 
     /**
-     * US04: the reading is kept first, in its own transaction; without a position there is nothing to keep. If ending the use then fails, the next
-     * reading (5 s later, BR9) tries again.
+     * US04: the reading is kept first, in its own transaction; without a position there is nothing to keep. If
+     * ending the use then fails, the next reading (5 s later, BR9) tries again.
      */
     private void reading(Reading r) {
         boolean kept = r.latitude() == null

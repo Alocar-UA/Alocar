@@ -212,8 +212,8 @@ docker compose -p alocar-staging -f docker-compose.yml -f docker-compose.deploy.
 ## Fleet simulator and MQTT broker
 
 The stack also runs an MQTT broker (`mqtt`, Mosquitto 2.0.22) and the fleet simulator
-(`simulator`, [`simulator/`](../simulator/README.md)), which sends one reading per scooter every 5 s
-with the `alocar.yml` scenario. The broker accepts clients without a password, so its port is
+(`simulator`, [`simulator/`](../simulator/README.md)), which sends one reading every 5 s for each
+scooter of the app and rides the ones that residents pick up. The broker accepts clients without a password, so its port is
 published on the VM's loopback interface only (`127.0.0.1:1883`; set `MQTT_PORT` in the deploy
 job's environment if that port is ever taken). Its packages need no extra setup: the
 `alocar-simulator` package is created on the first publish, like the other two (see the GHCR note
@@ -223,8 +223,11 @@ The speeding and theft demo (`simulator-speeding`, profile `demo`) does not run 
 default, because it keeps raising alerts. To show it, start it by hand and stop it afterwards:
 
 ```bash
-docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo up -d simulator-speeding
+# the other simulator leaves TR-006 to the demo one
+SIMULATOR_FLEET_EXCEPT=TR-006 docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo up -d simulator simulator-speeding
+# afterwards: stop the demo and give TR-006 back
 docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo stop simulator-speeding
+docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml up -d simulator
 ```
 
 A deploy runs `up --remove-orphans` without the profile, which leaves a stopped demo container

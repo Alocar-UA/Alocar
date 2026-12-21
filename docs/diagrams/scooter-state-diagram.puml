@@ -16,8 +16,8 @@ state "retirada" as retirada
 
 [*] --> disponivel : registada num hub (UC8)
 disponivel --> emuso : residente levanta (UC2)
-emuso --> disponivel : devolvida no hub de levantamento\n[coima se atraso ≥ 10 min]
-emuso --> manutencao : devolvida com ticket aberto
+emuso --> disponivel : trancada no hub de levantamento\n[coima se atraso ≥ 10 min]
+emuso --> manutencao : devolvida com ticket aberto,\nou 5 min sem sinal
 disponivel --> manutencao : avaria reportada ou detetada (UC5)
 manutencao --> disponivel : ticket fechado (UC9)
 disponivel --> roubo : leitura a mais de 50 m do hub (BR10)
