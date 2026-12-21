@@ -107,6 +107,28 @@ describe('ReportFaultPage (US07)', () => {
     expect(description()).toHaveValue('');
   });
 
+  it('keeps the hub until the server answers, so the list is always of the hub chosen', async () => {
+    let answer: () => void = () => {};
+    useServer({
+      'POST /api/v1/scooters/1/faults': () =>
+        new Promise((resolve) => {
+          answer = () => void reply(201, REPORT).then(resolve);
+        }),
+    });
+    render(<ReportFaultPage />);
+    await describeFault();
+    const hub = screen.getByRole('combobox', { name: 'Hub' });
+
+    await userEvent.click(reportButton());
+
+    expect(hub).toBeDisabled();
+    answer();
+    await screen.findByRole('status');
+    expect(hub).toBeEnabled();
+    expect(hub).toHaveDisplayValue('Hub Bloco A');
+    expect(screen.getByRole('radio', { name: 'TR-004' })).toBeInTheDocument();
+  });
+
   it('needs a scooter and a description that is not blank', async () => {
     render(<ReportFaultPage />);
     await chooseHub('Hub Bloco A');
