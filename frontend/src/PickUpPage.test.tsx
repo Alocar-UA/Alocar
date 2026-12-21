@@ -70,6 +70,7 @@ const USE = {
   fineCents: null,
   active: true,
   hubClosesBeforeExpectedEnd: false,
+  returnWarning: null,
 };
 
 function reply(status: number, body?: unknown) {
