@@ -20,24 +20,24 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 
 ## Project team
 
-| Role             | Member |
-| ---------------- | ------ |
-| Team Coordinator | _TBD_  |
-| Product Owner    | _TBD_  |
-| QA Engineer      | _TBD_  |
-| DevOps Master    | _TBD_  |
+| Role             | Member          |
+| ---------------- | --------------- |
+| Team Coordinator | Pedro Gonçalves |
+| Product Owner    | Bernardo Santos |
+| QA Engineer      | Diogo Ruivo     |
+| DevOps Master    | Duarte Candeias |
 
 ## Project bookmarks
 
 - Jira backlog: project `SCRUM` (Xray test plan in the repository variable `XRAY_TEST_PLAN_KEY`)
 - Related repositories: none (single repository)
 - API documentation (OpenAPI / Swagger UI): local http://localhost:8080/swagger-ui.html, deployed http://deti-tqs-04.ua.pt:8080/swagger-ui.html (UA network / VPN)
-- Static analysis dashboard (SonarCloud): _TBD_
+- Static analysis dashboard (SonarCloud): https://sonarcloud.io/summary/overall?id=Alocar-UA_Alocar
 - Observability dashboard (Grafana): local http://localhost:3000, deployed http://deti-tqs-04.ua.pt:3000 (UA network / VPN, read-only without login); Prometheus only on the VM itself (127.0.0.1:9090). See [docs/observability.md](docs/observability.md)
 - Deployed application: http://deti-tqs-04.ua.pt/ (UA network / VPN), deployed by CD from each release tag (`v0.4`, `v1.0`, ...) on `main`; see [docs/deployment.md](docs/deployment.md)
 - Reports ([`docs/`](docs/README.md)):
   - Product Specification: [PDF](docs/reports/Alocar-Product-Specs.pdf) · [DOCX](docs/reports/Alocar-Product-Specs.docx)
-  - QA Manual v1: [PDF](docs/reports/Alocar-QA-Manual-v1.pdf) · [DOCX](docs/reports/Alocar-QA-Manual-v1.docx)
+  - QA Manual (final, with the practices compliance table): [PDF](docs/reports/Alocar-QA-Manual.pdf) · [DOCX](docs/reports/Alocar-QA-Manual.docx); first version: [v1 PDF](docs/reports/Alocar-QA-Manual-v1.pdf)
   - Load tests (k6, SLOs): [docs/load-tests.md](docs/load-tests.md). With the stack running (`docker compose up -d --build`, `DEMO_PASSWORD` set), run `DEMO_PASSWORD=... load-tests/run.sh short http://localhost:8080`
   - Diagrams: [domain classes](docs/diagrams/class-diagram.png) · [scooter states](docs/diagrams/scooter-state-diagram.png)
 
