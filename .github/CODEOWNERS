@@ -7,6 +7,7 @@
 
 # Pipeline and deployment (CI/CD, Dependabot, compose files for the VM).
 /.github/                           @a16166 @Candeias-ua
+/scripts/ci-changes.sh              @a16166 @Candeias-ua
 /docker-compose*.yml                @a16166 @Candeias-ua
 /docs/deployment.md                 @a16166 @Candeias-ua
 

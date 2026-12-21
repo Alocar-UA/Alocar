@@ -76,8 +76,8 @@ estar no grupo `docker`). Os testes dos módulos auxiliares correm com `cd load-
   mudou alguma coisa em `backend/`, `simulator/`, `load-tests/` ou nos ficheiros do compose desde a última
   execução que passou (`scripts/staging-plan.sh`). Perfil `short` nessas execuções automáticas, para não
   carregar a VM (onde também corre a produção) mais do que 1 min; o `full` corre a pedido. Já não há
-  execução noturna: sem mudanças, voltaria a medir o mesmo. O CI de cada PR corre só os testes unitários dos
-  módulos auxiliares (job `load-test-code`).
+  execução noturna: sem mudanças, voltaria a medir o mesmo. O CI de um PR que mude `load-tests/` corre só os
+  testes unitários dos módulos auxiliares (job `load-test-code`).
 
 ## Limitações
 
