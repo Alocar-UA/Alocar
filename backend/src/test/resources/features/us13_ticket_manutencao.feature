@@ -43,6 +43,16 @@ Funcionalidade: Abrir ticket de manutenção a partir das avarias (US13, UC9)
     Quando o técnico repara a trotinete e fecha o ticket
     Então o pedido é recusado pela TICKET_CLOSED
 
+  @SCRUM-101 @BR11
+  Cenário: O ticket de uma trotinete perdida fecha-se e ela continua fora da frota
+    Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
+    E que a trotinete "RN-01" detetou a avaria "BRAKE_WEAR"
+    E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
+    Quando o franqueado fecha o ticket da trotinete "RN-01"
+    Então o pedido é aceite
+    E a trotinete "RN-01" fica retirada
+    E o franqueado já não vê o ticket da trotinete "RN-01" nos tickets abertos
+
   @SCRUM-101 @BR12
   Cenário: O gestor acompanha os tickets da sua residência, mas não os fecha
     Dado que o residente "Tiago" reportou uma avaria na trotinete "RN-01"

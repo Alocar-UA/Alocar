@@ -200,6 +200,16 @@ public class UseSteps {
         closeTicketAs(franchiseeAuthorization());
     }
 
+    /** US13: a ticket the scooter opened by itself, which no resident reported. */
+    @Quando("o franqueado fecha o ticket da trotinete {string}")
+    public void franchiseeClosesTheTicketOf(String code) {
+        List<Integer> ids = readTickets(
+                openTicketsOfTheFranchise(), "$[?(@.scooterCode == '%s')].id".formatted(code + suffix));
+        assertThat(ids).hasSize(1);
+        lastTicketId = ids.get(0).longValue();
+        closeTicketAs(franchiseeAuthorization());
+    }
+
     /** BR12: the manager of the residence only follows the tickets. */
     @Quando("o gestor da residência {string} tenta fechar o ticket")
     public void managerTriesToCloseTicket(String residence) {
@@ -240,16 +250,24 @@ public class UseSteps {
     }
 
     private List<String> openTicketCodes() {
-        return scooterCodesOf(mvc.get()
+        return scooterCodesOf(openTicketsOfTheFranchise());
+    }
+
+    private MvcTestResult openTicketsOfTheFranchise() {
+        return mvc.get()
                 .uri("/api/v1/franchises/{id}/maintenance-tickets", franchise().getId())
                 .header(HttpHeaders.AUTHORIZATION, franchiseeAuthorization())
-                .exchange());
+                .exchange();
     }
 
     private static List<String> scooterCodesOf(MvcTestResult open) {
+        return readTickets(open, "$[*].scooterCode");
+    }
+
+    private static <T> List<T> readTickets(MvcTestResult open, String path) {
         assertThat(open).hasStatus(200);
         try {
-            return JsonPath.read(open.getResponse().getContentAsString(), "$[*].scooterCode");
+            return JsonPath.read(open.getResponse().getContentAsString(), path);
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }

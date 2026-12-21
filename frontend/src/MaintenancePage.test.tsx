@@ -15,6 +15,7 @@ function ticket(
     id,
     scooterId: id + 100,
     scooterCode,
+    scooterStatus: 'MAINTENANCE',
     hubId: 1,
     hubName,
     description,
@@ -77,7 +78,11 @@ function fakeBackend() {
         1,
         open.filter((t) => t.id !== id),
       );
-      return json(200, { ...closed, closedAt: '2026-11-24T10:00:00Z' });
+      return json(200, {
+        ...closed,
+        scooterStatus: closed.scooterStatus === 'RETIRED' ? 'RETIRED' : 'AVAILABLE',
+        closedAt: '2026-11-24T10:00:00Z',
+      });
     }
     return json(404, { status: 404, detail: `Sem rota para ${method} ${url}` });
   });
@@ -85,6 +90,7 @@ function fakeBackend() {
   return {
     fetchMock,
     calls,
+    tickets,
     failNextWith(status: number, detail: string) {
       failNext = { status, detail };
     },
@@ -144,6 +150,21 @@ describe('MaintenancePage (US13)', () => {
     });
     expect(screen.queryByRole('row', { name: /TR-008/ })).not.toBeInTheDocument();
     expect(screen.getByRole('row', { name: /TR-011/ })).toBeInTheDocument();
+  });
+
+  it('marks the scooter that is lost and says it stays out of the fleet when its ticket closes', async () => {
+    backend.tickets.get(1)![0].scooterStatus = 'RETIRED';
+    await renderPage();
+
+    const row = screen.getByRole('row', { name: /TR-008/ });
+    expect(row).toHaveTextContent('TR-008 (retirada da frota)');
+    expect(screen.getByRole('row', { name: /TR-011/ })).not.toHaveTextContent('retirada');
+    await userEvent.click(within(row).getByRole('button', { name: 'Fechar ticket' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Ticket fechado: a TR-008 continua retirada da frota',
+    );
+    expect(screen.queryByRole('row', { name: /TR-008/ })).not.toBeInTheDocument();
   });
 
   it('shows why a ticket was not closed and keeps it on the list', async () => {

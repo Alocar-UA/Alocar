@@ -6,6 +6,10 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
 import pt.ua.tqs.alocar.TestTokens;
@@ -55,6 +60,9 @@ class MaintenanceControllerIT {
 
     @Autowired
     private AccountRepository accounts;
+
+    @Autowired
+    private TransactionTemplate transactions;
 
     private long franchise;
     private long acacias;
@@ -165,6 +173,52 @@ class MaintenanceControllerIT {
                 .hasPathSatisfying(
                         "$.rule", v -> assertThat(v).asString().isEqualTo("SCOOTER_NOT_IN_MAINTENANCE"));
         assertThat(scooterStatus(tr002)).isEqualTo("IN_USE");
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void ticketOfALostScooterIsClosedAndTheScooterStaysOutOfTheFleet() {
+        long ticket = reportFault(tr002, "Pneu furado");
+        jdbc.update("UPDATE scooters SET status = 'RETIRED' WHERE id = ?", tr002);
+
+        assertThat(close(ticket))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.scooterStatus")
+                .isEqualTo("RETIRED");
+        assertThat(scooterStatus(tr002)).isEqualTo("RETIRED");
+        assertThat(this.<List<Integer>>json(openTickets(franchise), "$[*].id")).doesNotContain((int) ticket);
+    }
+
+    /** Otherwise the scooter would be in maintenance without a ticket, and nothing could take it out. */
+    @Test
+    @Requirement("SCRUM-101")
+    void aLostScooterThatComesBackWhileItsTicketIsBeingClosedKeepsTheTicket() {
+        long ticket = reportFault(tr002, "Pneu furado");
+        jdbc.update("UPDATE scooters SET status = 'RETIRED' WHERE id = ?", tr002);
+
+        CompletableFuture<MvcTestResult> closing = transactions.execute(status -> {
+            jdbc.update("UPDATE scooters SET status = 'MAINTENANCE', version = version + 1 WHERE id = ?", tr002);
+            CompletableFuture<MvcTestResult> close = CompletableFuture.supplyAsync(() -> close(ticket));
+            giveTimeTo(close);
+            return close;
+        });
+
+        assertThat(closing.orTimeout(30, TimeUnit.SECONDS).join()).hasStatus(HttpStatus.CONFLICT);
+        assertThat(this.<List<Integer>>json(openTickets(franchise), "$[*].id")).contains((int) ticket);
+        assertThat(close(ticket)).hasStatus(HttpStatus.OK);
+        assertThat(scooterStatus(tr002)).isEqualTo("AVAILABLE");
+    }
+
+    /** The request either ends now or waits for the scooter, so do not wait for it longer than this. */
+    private static void giveTimeTo(CompletableFuture<?> request) {
+        try {
+            request.get(1, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            // It is waiting: go on.
+        } catch (InterruptedException | ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

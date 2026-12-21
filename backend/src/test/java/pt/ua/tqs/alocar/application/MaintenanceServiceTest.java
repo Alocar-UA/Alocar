@@ -106,6 +106,28 @@ class MaintenanceServiceTest {
         verify(scooters, never()).saveAndFlush(any());
     }
 
+    /** The scooter was lost for good: nobody will repair it, so its ticket must not stay open forever. */
+    @Test
+    @Requirement("SCRUM-101")
+    void ticketOfALostScooterIsClosedAndTheScooterStaysRetired() {
+        ReflectionTestUtils.setField(scooter, "status", ScooterStatus.RETIRED);
+
+        MaintenanceTicket closed = service.close(TICKET);
+
+        assertThat(closed.getClosedAt()).isEqualTo(NOW);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void ticketOfAScooterThatMayHaveBeenStolenIsNotClosed() {
+        ReflectionTestUtils.setField(scooter, "status", ScooterStatus.POSSIBLE_THEFT);
+
+        assertRefused(() -> service.close(TICKET), MaintenanceService.SCOOTER_NOT_IN_MAINTENANCE);
+
+        assertThat(ticket.isOpen()).isTrue();
+    }
+
     @Test
     @Requirement("SCRUM-101")
     void concurrentCloseIsReportedAsAlreadyClosed() {
