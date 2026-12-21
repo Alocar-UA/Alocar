@@ -13,9 +13,9 @@ As regras estão noutras secções do QA Manual: a política da equipa, com o qu
 com dados se foram cumpridas e se resultaram.
 
 Os dados foram recolhidos a 21/12/2026, véspera da apresentação, no GitHub (descrições, comentários,
-revisões e checks dos PR) e no Jira; o método está no fim. Contam os **48 PR da equipa fundidos** até essa
-data (de #1 a #79); o último entrou a 15/12. Ficam de fora os PR do Dependabot e os três PR ainda abertos
-(#67, #68 e #80), que também declaram que a IA produziu a maior parte.
+revisões e checks dos PR) e no Jira; o método está no fim. Contam os **56 PR da equipa fundidos** até essa
+data (de #1 a #91). Ficam de fora os PR do Dependabot e os dois PR da equipa ainda abertos (#80, este, e
+#92), que também declaram que a IA produziu a maior parte.
 
 ## 1. Como usámos a IA e que parte das alterações produziu
 
@@ -31,7 +31,7 @@ Cada PR declara, na secção «AI usage (AI3, AI5)» da descrição, quanto da a
 
 | Declaração no PR | PR | % dos PR |
 | --- | --- | --- |
-| A IA produziu a maior parte («most», ou «a IA gerou os testes e o código, com a minha validação») | 48 | 100 % |
+| A IA produziu a maior parte («most», ou «a IA gerou os testes e o código, com a minha validação») | 56 | 100 % |
 | «partial» ou «none» | 0 | 0 % |
 
 No #50, a declaração vale para as alterações da equipa (Docker Compose, CI e documentação): o simulador é
@@ -43,18 +43,18 @@ Por pessoa:
 | --- | --- | --- |
 | Bernardo | 23 | 23 |
 | Pedro | 12 | 12 |
-| Duarte | 8 | 8 |
-| Diogo | 5 | 5 |
+| Diogo | 11 | 11 |
+| Duarte | 10 | 10 |
 
-Os commits dão uma medida independente da declaração. No `main` há 396 commits sem contar os merges, e 218
-(55 %) têm o trailer `Co-Authored-By: Claude`:
+Os commits dão uma medida independente da declaração. No `main` há 437 commits sem contar os merges, e 259
+(59 %) têm o trailer `Co-Authored-By: Claude`:
 - 144 foram feitos pelas sessões web do Claude Code, com o autor «Claude»;
-- 74 são do Diogo (46) e do Duarte (28).
+- 115 são do Diogo (77) e do Duarte (38).
 
 Os 173 commits do Pedro não têm o trailer, embora as descrições dos PR dele digam que a IA gerou os testes e
-o código. Os 55 % são por isso um mínimo.
+o código. Os 59 % são por isso um mínimo.
 
-Não usamos as linhas como medida. As +71 196 linhas dos PR fundidos incluem lockfiles, PDF e DOCX, e o
+Não usamos as linhas como medida. As +74 334 linhas dos PR fundidos incluem lockfiles, PDF e DOCX, e o
 #50 importa o simulador do professor (11 892 linhas que não são nossas).
 
 **Leitura:** quase todo o código do Alocar foi escrito por um agente (Claude Code) e lido, testado e
@@ -64,14 +64,14 @@ documentação.
 ## 2. As regras da IA: foram cumpridas?
 
 A política da equipa (QA Manual §6.1) e o `AGENTS.md` dizem o que um agente pode e não pode fazer. A
-tabela compara as regras principais com o que aconteceu nos 48 PR.
+tabela compara as regras principais com o que aconteceu nos 56 PR.
 
 | Regra | Onde está | O que os dados mostram |
 | --- | --- | --- |
-| Um agente nunca aprova nem faz merge; uma pessoa aprova cada PR | QA Manual §6.1; `AGENTS.md` | **Cumprida.** Os 48 PR têm a aprovação de um membro que não é o autor, e todos os merges foram feitos por membros (Duarte 27, Bernardo 18, Pedro 3). Desde o #35, os code owners e a aprovação independente são obrigatórios no GitHub. |
-| A IA não decide regras de negócio: a fonte é o Product Specs, e o que falta é perguntado ao PO | `AGENTS.md` («The Product Specs report is the source of truth»; desde o #78, «do not invent a rule to fill a gap»); valores «proposta» no Product Specs | **Cumprida, com uma exceção.** Os valores que o enunciado não fixava (teto da coima, perda de trotinete, limites dos alertas, antecedência do aviso, prazo dos tickets, retenção da telemetria, metas dos SLOs) entraram no código marcados «proposta» e foram levados ao PO (`docs/po-decisions.md`). O PO decidiu a 13/12 e mudou um valor (perdão da coima por perda: 7 → 14 dias). A BR13 (avaria durante a utilização) ficou como proposta, sem código. **Exceção:** a regra «só uma franquia por cidade» foi criada pelo agente no #42 (commit 9c43929), a partir da frase do Product Specs «cada franquia corresponde a uma cidade»; no Jira (SCRUM-104) continua «a confirmar» com o PO. |
-| Sem segredos nem dados pessoais; só dados sintéticos | QA Manual §6.1; `AGENTS.md` | **Falhou duas vezes, no mesmo PR, e foi apanhado na revisão humana.** No #42, a password partilhada das contas de demonstração podia ficar com uma pessoa real, e o `toString` do pedido de inscrição mostrava o token de adesão (secção 4.1). |
-| Dizer no PR o que foi feito pela IA; etiqueta `ai-generated` nos PR feitos sobretudo por IA | QA Manual §6.1; `AGENTS.md`; template do PR | **Em parte.** Os 48 PR têm a secção «AI usage»; a etiqueta está em 12. |
+| Um agente nunca aprova nem faz merge; uma pessoa aprova cada PR | QA Manual §6.1; `AGENTS.md` | **Cumprida.** Os 56 PR têm a aprovação de um membro que não é o autor, e todos os merges foram feitos por membros (Duarte 30, Bernardo 21, Pedro 3, Diogo 2). Desde o #35, os code owners e a aprovação independente são obrigatórios no GitHub. |
+| A IA não decide regras de negócio: a fonte é o Product Specs, e o que falta é perguntado ao PO | `AGENTS.md` («The Product Specs report is the source of truth»; desde o #78, «do not invent a rule to fill a gap»); valores «proposta» no Product Specs | **Cumprida, com uma exceção.** Os valores que o enunciado não fixava (teto da coima, perda de trotinete, limites dos alertas, antecedência do aviso, prazo dos tickets, retenção da telemetria, metas dos SLOs) entraram no código marcados «proposta» e foram levados ao PO (`docs/po-decisions.md`). O PO decidiu a 13/12 e mudou um valor (perdão da coima por perda: 7 → 14 dias). A BR13 (avaria durante a utilização) ficou como proposta, sem código. **Exceção:** a regra «só uma franquia por cidade» foi criada pelo agente no #42 (commit 9c43929), a partir da frase do Product Specs «cada franquia corresponde a uma cidade»; no Jira (SCRUM-104) continua «a confirmar» com o PO. Depois do #78, o agente passou a assinalar as lacunas: no #91, aplicou a BR11 a uma trotinete perdida ou roubada que volta com um ticket aberto, e escreveu no PR que as duas transições para «em manutenção» não estão no Product Specs (§3.3) e têm de ser confirmadas pelo grupo e pelo PO. O PR entrou antes dessa confirmação. |
+| Sem segredos nem dados pessoais; só dados sintéticos | QA Manual §6.1; `AGENTS.md` | **Falhou duas vezes, no mesmo PR, e foi apanhado na revisão dos colegas.** No #42, a password partilhada das contas de demonstração podia ficar com uma pessoa real, e o `toString` do pedido de inscrição mostrava o token de adesão (secção 4.1). |
+| Dizer no PR o que foi feito pela IA; etiqueta `ai-generated` nos PR feitos sobretudo por IA | QA Manual §6.1; `AGENTS.md`; template do PR | **Em parte.** Os 56 PR têm a secção «AI usage»; a etiqueta está em 12. |
 | Branch `SCRUM-<n>-…` e chave do Jira nos commits e no título | `AGENTS.md` | **Cumprida.** O único desvio (#41) foi fechado e refeito como #42. |
 
 **Leitura:** as regras que o GitHub obriga (aprovação e merge) foram sempre cumpridas. As que dependem da
@@ -87,10 +87,12 @@ Houve dois tipos de revisão por IA.
 
 ### 3.1 Revisões por IA publicadas nos PR
 
-São revisões do Claude Code (`/code-review` ou uma sessão separada), feitas contra o QA Manual e
-publicadas como comentário no PR. Não contam como aprovação. Quem decide cada achado é o autor do PR, que
-responde a cada ponto com «aceite» ou «rejeitado: motivo» (QA Manual §3.2): o Bernardo no #15 a #18, #29
-e #53, o Pedro no #24, #25, #28, #63, #74 e #75, e o Diogo no #20. Contamos só os pontos numerados, sem as
+São revisões que um membro fez com o Claude Code (`/code-review` ou uma sessão separada), contra o QA
+Manual, e publicou como comentário no PR. As do Duarte têm a marca «Generated with Claude Code»; o Pedro
+confirmou que as dele de 21/12 também foram feitas com o Claude Code, embora não tenham a marca. Não contam
+como aprovação. Quem decide cada achado é o autor do PR, que responde a cada ponto com «aceite» ou
+«rejeitado: motivo» (QA Manual §3.2): o Bernardo no #15 a #18, #29 e #53, o Pedro no #24, #25, #28, #63,
+#74 e #75, o Diogo no #20 e no #86 a #90, e o Duarte no #67 e #87. Contamos só os pontos numerados, sem as
 perguntas ao PO e as notas de processo. Além dos PR fundidos, a tabela inclui o #28, que foi fechado.
 
 | PR | Achados | Aceites | Rejeitados | Outro resultado |
@@ -108,16 +110,25 @@ perguntas ao PO e as notas de processo. Além dos PR fundidos, a tabela inclui o
 | #63 | 1 | 0 | 0 | sem resposta; fundido com o problema (ver 4.2) |
 | #74 | 3 | 2 | 0 | 1 retirado: era um falso positivo |
 | #75 | 2 | 2 | 0 | |
-| **Total (13 PR)** | **48** | **41 (85 %)** | **0** | 5 sem efeito, 1 sem resposta, 1 falso positivo |
+| #67 | 3 | 3 | 0 | 2 adiados para outro PR |
+| #86 | 3 | 3 | 0 | |
+| #87 | 5 | 5 | 0 | |
+| #88 | 1 | 1 | 0 | |
+| #89 | 3 | 3 | 0 | |
+| #90 | 3 | 3 | 0 | |
+| **Total (19 PR)** | **66** | **59 (89 %)** | **0** | 5 sem efeito, 1 sem resposta, 1 falso positivo |
 
 Alguns achados aceites eram importantes:
 - concorrência: uma inscrição simultânea com o mesmo email dava 500 (#15), uma coima podia ser cobrada duas
   vezes (#16) e havia alterações perdidas numa subfrota (#20);
 - segurança: os tokens de adesão eram legíveis sem login (#20);
-- CI: um run cancelado podia enviar resultados parciais ao Xray (#18).
+- CI: um run cancelado podia enviar resultados parciais ao Xray (#18), e um ficheiro movido ou com acentos
+  no nome fazia o CI saltar os testes obrigatórios (#87);
+- regras de negócio: uma avaria detetada durante o pagamento de um levantamento perdia-se, e a trotinete
+  avariada voltava a ficar disponível (#86, BR11).
 
-A última revisão por IA publicada foi a do #75, a 13/12. Os outros 6 PR fundidos a 15/12 não tiveram
-nenhuma.
+Houve duas fases. Até 13/12, as revisões por IA cobriram 12 PR; dos 7 PR fundidos a 15/12, só o #75 teve
+uma. A 21/12, 6 dos 8 PR fundidos tiveram uma, quase todas do Pedro.
 
 ### 3.2 Revisor IA durante o desenvolvimento
 
@@ -136,7 +147,7 @@ números vêm das descrições dos PR.
 | #48 (testes de carga) | 4 | 1 | 0 |
 | **Total** | **25** | **20** | **0** |
 
-Nenhum dos 20 achados adiados passou a issue no Jira. Um deles voltou na revisão humana: no #43, «um 401 de
+Nenhum dos 20 achados adiados passou a issue no Jira. Um deles voltou na revisão dos colegas: no #43, «um 401 de
 um pedido antigo pode apagar uma sessão mais recente» foi o ponto 4 da revisão do Pedro.
 
 ### 3.3 Erros do próprio revisor IA
@@ -149,10 +160,11 @@ um pedido antigo pode apagar uma sessão mais recente» foi o ponto 4 da revisã
 
 ## 4. Defeitos e retrabalho com origem em output de IA
 
-A etiqueta `ai-origin` do QA Manual (§6.6 v1) nunca foi usada. O único bug no Jira é a SCRUM-1019. Os casos
-abaixo foram reconstituídos a partir dos PR.
+A etiqueta `ai-origin` do QA Manual (§6.6 v1) nunca foi usada. Só a SCRUM-1019 está registada como Bug no
+Jira: os defeitos corrigidos a 21/12 (SCRUM-1150, SCRUM-1170 e SCRUM-1174) foram registados como Task. Os
+casos abaixo foram reconstituídos a partir dos PR.
 
-### 4.1 Apanhados antes do merge, pela revisão dos colegas
+### 4.1 Apanhados antes do merge, pela revisão dos colegas (em parte com IA)
 
 Em 9 PR produzidos por IA, os colegas encontraram 42 pontos, todos aceites e corrigidos: #42 (15), #43 (7),
 #44 (1), #45 (3), #46 (4), #47 (3), #48 (3), #66 (2) e #67 (4). Os mais graves:
@@ -162,12 +174,17 @@ Em 9 PR produzidos por IA, os colegas encontraram 42 pontos, todos aceites e cor
   - os tokens JWT eram aceites até 60 s depois de expirarem;
   - era possível criar uma segunda franquia para a mesma cidade mudando as maiúsculas.
 - **#43:** depois do login, o utilizador não voltava à página que tinha pedido.
-- **#67** (ainda aberto): depois de uma atualização, o ecrã mostrava o hub da utilização anterior.
+- **#67:** depois de uma atualização, o ecrã mostrava o hub da utilização anterior.
 
-Na reta final, a revisão humana encurtou. Dos 7 PR fundidos a 15/12, último dia da I5, só o #66 (revisão
-do Diogo) e o #75 (revisão por IA) tiveram comentários de revisão. Os outros 5 (#69, #76, #77, #78 e #79)
+Não sabemos que parte destas revisões foi feita com IA: só as do Duarte têm a marca do Claude Code. A
+fronteira entre a revisão por IA (secção 3.1) e a dos colegas não é nítida: em ambas, uma pessoa decide o
+que publica e o autor decide cada ponto.
+
+A revisão dos colegas encurtou a 15/12. Dos 7 PR fundidos nesse dia, último da I5, só o #66 (revisão do
+Diogo) e o #75 (revisão por IA) tiveram comentários de revisão. Os outros 5 (#69, #76, #77, #78 e #79)
 foram aprovados sem nenhum comentário. O #79 (+541/−231, ambiente de staging) foi aprovado 11 minutos
-depois de abrir e o #78 (`AGENTS.md`) 24 minutos depois.
+depois de abrir e o #78 (`AGENTS.md`) 24 minutos depois. A 21/12 voltou a haver revisões com achados em
+quase todos os PR (secção 3.1).
 
 Também houve retrabalho de coordenação. Os agentes trabalharam em branches paralelos e cada um escolheu o
 número de migração seguinte, o que deu colisões: V12/V13 entre o #37 e o #42, e V13/V14 entre o #42 e o #49.
@@ -181,6 +198,13 @@ Foram apanhadas na revisão.
 | O estado «à espera de lugar» vem do estado atual da trotinete, por isso uma utilização antiga pode reaparecer | #63, produzido por IA | revisão por IA do #63 | nenhuma: o PR entrou sem resposta e o comportamento continua no `main` |
 | `@Requirement` com chaves de Task: o Xray só aceita Stories, por isso esses testes ficaram sem ligação | #42, anotações escritas pelo agente | importação no Xray | #57 (+63/−99) e ponto 1 da revisão do #53 |
 | O `JoinPage` foi criado duas vezes, por duas sessões diferentes | #51 (Diogo) e #52 (Bernardo) | conflito no merge | merge 0ecdda7 ficou com uma versão |
+| Dois levantamentos ao mesmo tempo: o segundo dava erro 500 e já tinha pago (SCRUM-1150) | #11, produzido por IA | registado em «Ainda em aberto» na `traceability.md`, durante a US15 | #86, com o `ConcurrentPickUpIT`, que força a corrida |
+| Uma avaria detetada durante a devolução deixava a trotinete disponível com um ticket aberto (SCRUM-1170, BR11) | #56 (avaria detetada pela trotinete), produzido por IA | procurado a 21/12, depois de a revisão do #86 encontrar o mesmo problema no levantamento | #90, com o `ConcurrentReturnIT` |
+| Uma trotinete perdida ou roubada que voltava com um ticket aberto ficava disponível (SCRUM-1174, BR11) | a avaria detetada (#56) com os caminhos de perda e roubo da US12, produzidos por IA | o mesmo | #91, com testes para os quatro caminhos |
+
+Os três últimos ficaram semanas no `main`: os testes unitários e de integração não forçavam corridas nem
+combinavam estados de histórias diferentes. O #92 (ainda aberto) corrige mais um da mesma família: o ticket
+de uma trotinete perdida de vez não se consegue fechar (SCRUM-1187).
 
 ### 4.3 Abordagens que falharam antes de causar dano
 
@@ -197,11 +221,11 @@ Foram apanhadas na revisão.
 ## 5. Quality gate
 
 O QA Manual (§6.6 v1) previa comparar as falhas do quality gate nos PR de IA com as dos outros PR. A
-comparação não tem sentido: os 48 PR fundidos declaram que a IA produziu a maior parte, e nenhum declara
+comparação não tem sentido: os 56 PR fundidos declaram que a IA produziu a maior parte, e nenhum declara
 «none».
 
-O SonarCloud analisou 138 commits em 46 dos 48 PR fundidos (o #1 e o #8 são anteriores à análise). O gate
-falhou 2 vezes (1,4 %), as duas em PR produzidos por IA, e as duas foram corrigidas no commit seguinte,
+O SonarCloud analisou 160 commits em 54 dos 56 PR fundidos (o #1 e o #8 são anteriores à análise). O gate
+falhou 2 vezes (1,3 %), as duas em PR produzidos por IA, e as duas foram corrigidas no commit seguinte,
 antes do merge:
 
 | PR | Commit | Condições falhadas |
@@ -217,24 +241,26 @@ as revisões que os encontraram.
 
 ### O que correu bem
 
-- **Velocidade com testes.** Entre 15/11 e 15/12 entraram 48 PR, quase todos escritos por IA, com commits
+- **Velocidade com testes.** Entre 15/11 e 21/12 entraram 56 PR, quase todos escritos por IA, com commits
   de teste vermelho e depois verde, testes de valores-limite e cenários Gherkin.
-- **A revisão por IA encontrou problemas reais.** Dos 48 achados, 41 (85 %) foram aceites. Alguns eram de
+- **A revisão por IA encontrou problemas reais.** Dos 66 achados, 59 (89 %) foram aceites. Alguns eram de
   concorrência e de segurança que o autor não tinha visto.
 - **Os testes controlados e as revisões contra o QA Manual travaram erros cedo.** Foi o caso da
   sincronização do Xray e das etiquetas `@SCRUM-n` em falta nos cenários (#20, #24, #25).
-- **Uma pessoa decidiu sempre.** Nenhum agente aprovou nem fez merge: os 48 PR têm a aprovação de outro
+- **Uma pessoa decidiu sempre.** Nenhum agente aprovou nem fez merge: os 56 PR têm a aprovação de outro
   membro, e os valores de negócio que o enunciado não fixava foram decididos pelo PO, não pela IA.
 
 ### O que correu mal
 
 - **A IA escreve defeitos que ela própria não vê.** Os problemas de segurança do #42 vinham de código que já
-  tinha passado por um revisor IA, e só os colegas os encontraram. Nos 9 PR da secção 4.1, a revisão humana
-  encontrou 42 pontos.
+  tinha passado por um revisor IA, e só os colegas os encontraram. Nos 9 PR da secção 4.1, a revisão dos
+  colegas encontrou 42 pontos.
+- **Os defeitos de concorrência passaram pelos testes.** Os três da secção 4.2 corrigidos a 21/12 vinham do
+  #11 e do #56 e ficaram semanas no `main`. Só os apanharam testes escritos para forçar a corrida.
 - **Uma regra de negócio entrou sem o PO.** «Só uma franquia por cidade» foi deduzida pelo agente a partir
   do conceito e continua «a confirmar» no Jira (secção 2).
-- **Na reta final, a revisão humana encurtou.** A 15/12, 5 PR foram aprovados sem comentários, um deles
-  11 minutos depois de abrir (secção 4.1). Como foi a revisão humana que apanhou os defeitos mais graves,
+- **A 15/12, a revisão dos colegas encurtou.** Nesse dia, 5 PR foram aprovados sem comentários, um deles
+  11 minutos depois de abrir (secção 4.1). Como foram as revisões que apanharam os defeitos mais graves,
   estes PR entraram com menos proteção.
 - **Os agentes não sabem o que os outros estão a fazer.** Houve um ecrã feito duas vezes, números de
   migração repetidos e conflitos no `traceability.md` em quase todos os PR.
@@ -243,10 +269,11 @@ as revisões que os encontraram.
   - Fez listas de 8 pontos mais notas de processo para PR de 2300 linhas (#25) ou de 13 000 (#42), que já
     são difíceis de rever por uma pessoa.
 - **Não guardámos os registos que o QA Manual previa.**
-  - A etiqueta `ai-generated` está em 12 dos 48 PR de IA; `ai-review` e `ai-origin` nunca foram usadas.
-  - A revisão por IA foi manual e cobriu 12 dos 48 PR fundidos, em vez de correr em todos (QA Manual
+  - A etiqueta `ai-generated` está em 12 dos 56 PR de IA; `ai-review` e `ai-origin` nunca foram usadas.
+  - A revisão por IA foi manual e cobriu 18 dos 56 PR fundidos, em vez de correr em todos (QA Manual
     §3.2). Os agentes no CI (QA Manual §6.5, AI7) não chegaram a ser feitos.
-  - Os 20 achados adiados não têm issue no Jira.
+  - Os 20 achados adiados não têm issue no Jira, nem os 2 adiados do #67.
+  - Os defeitos corrigidos a 21/12 foram registados como Task, não como Bug.
 - **Nenhum achado foi rejeitado.** Ou os achados eram bons, ou discutimos pouco. O único erro claro (#74) só
   saiu porque o grupo o corrigiu.
 - **«most» diz pouco.** Tanto descreve uma linha de configuração (#64) como 13 000 linhas (#42).
@@ -274,7 +301,7 @@ no `AGENTS.md`.
 - **Coordenar os agentes:**
   - o número da migração e o dono de cada ecrã ficam no cartão do Jira;
   - as lições (Stories no `@Requirement`, migrações, um ecrã por cartão) entram no AGENTS.md.
-- **PR mais pequenos**, para que a revisão humana, que foi a que apanhou os defeitos de segurança, continue
+- **PR mais pequenos**, para que a revisão dos colegas, que foi a que apanhou os defeitos de segurança, continue
   possível.
 
 ## Método
@@ -293,7 +320,10 @@ Todos os números se refazem com o `gh` e com o Jira:
   revisões `APPROVED` de quem não é o autor.
 - **Regras de negócio:** os valores «proposta» do Product Specs, `docs/po-decisions.md` e o commit que criou
   a regra da franquia por cidade (`git log -S CITY_TAKEN`).
-- **Bugs:** no Jira, `project = SCRUM AND issuetype = Bug`.
+- **Bugs:** no Jira, `project = SCRUM AND issuetype = Bug`, e as Task dos defeitos (SCRUM-1150, SCRUM-1170,
+  SCRUM-1174 e SCRUM-1187).
+- **Revisões com IA:** a marca «Generated with Claude Code» nos comentários de quem não é o autor do PR; o
+  Pedro confirmou as dele de 21/12, que não a têm.
 
 A análise foi preparada com o Claude Code (recolha dos dados e primeira versão do texto) e revista pelo
-Duarte.
+Duarte e pelo Pedro.
