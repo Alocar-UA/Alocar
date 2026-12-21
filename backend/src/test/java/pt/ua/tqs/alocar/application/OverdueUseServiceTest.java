@@ -36,8 +36,8 @@ import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
- * US12 (decided with Pedro): the franchisee's alert list shows a scooter not returned 48 h after the
- * expected end («Não devolvida», may be declared lost) and, for 7 days after it was declared lost, the
+ * US12 (decided by the PO on 13/12/2026): the franchisee's alert list shows a scooter not returned 48 h after the
+ * expected end («Não devolvida», may be declared lost) and, for 14 days after it was declared lost, the
  * use whose loss fine may still be waived. The manager of the residence sees the same, read only.
  */
 @ExtendWith(MockitoExtension.class)
@@ -45,7 +45,7 @@ class OverdueUseServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-26T12:00:00Z");
     private static final LateReturnPolicy POLICY =
-            new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(7));
+            new LateReturnPolicy(5_000, Duration.ofHours(48), 30_000, Duration.ofDays(14));
 
     @Mock
     private UseRepository uses;
@@ -96,7 +96,7 @@ class OverdueUseServiceTest {
     void theFranchiseSeesTheScootersNotReturnedFor48HoursAndTheLossFinesItMayStillWaive() {
         when(uses.findNotReturnedOfFranchise(7L, NOW.minus(Duration.ofHours(48)))).thenReturn(List.of(notReturned));
         when(uses.findLostOfFranchise(
-                        7L, NOW.minus(Duration.ofDays(7)), PaymentKind.LOSS, List.of(PaymentStatus.PAID, PaymentStatus.DECLINED)))
+                        7L, NOW.minus(Duration.ofDays(14)), PaymentKind.LOSS, List.of(PaymentStatus.PAID, PaymentStatus.DECLINED)))
                 .thenReturn(List.of(lost));
 
         List<OverdueUse> overdue = service.ofFranchise(7L);
@@ -105,7 +105,7 @@ class OverdueUseServiceTest {
         assertThat(overdue.get(0).lateMinutes()).isEqualTo(52 * 60);
         assertThat(overdue.get(0).lossFineWaivableUntil()).isNull();
         assertThat(overdue.get(1).lateMinutes()).isEqualTo(49 * 60);
-        assertThat(overdue.get(1).lossFineWaivableUntil()).isEqualTo(Instant.parse("2026-11-29T10:00:00Z"));
+        assertThat(overdue.get(1).lossFineWaivableUntil()).isEqualTo(Instant.parse("2026-12-06T10:00:00Z"));
     }
 
     @Test
@@ -113,7 +113,7 @@ class OverdueUseServiceTest {
     void theManagerSeesThoseOfTheirResidence() {
         when(uses.findNotReturnedOfSubfleet(1L, NOW.minus(Duration.ofHours(48)))).thenReturn(List.of(notReturned));
         when(uses.findLostOfSubfleet(
-                        1L, NOW.minus(Duration.ofDays(7)), PaymentKind.LOSS, List.of(PaymentStatus.PAID, PaymentStatus.DECLINED)))
+                        1L, NOW.minus(Duration.ofDays(14)), PaymentKind.LOSS, List.of(PaymentStatus.PAID, PaymentStatus.DECLINED)))
                 .thenReturn(List.of());
 
         assertThat(service.ofSubfleet(1L)).extracting(OverdueUse::use).containsExactly(notReturned);
