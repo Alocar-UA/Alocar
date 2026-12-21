@@ -46,7 +46,7 @@ needed() { # step regex
     echo "$step: last success ($base) is not an ancestor of $HEAD" >&2
     return 0
   fi
-  changed="$(git diff --name-only "$base" "$HEAD" | grep -Ev "$IGNORE" | grep -E "$regex" || true)"
+  changed="$(git diff -z --no-renames --name-only "$base" "$HEAD" | tr '\0' '\n' | grep -Ev "$IGNORE" | grep -E "$regex" || true)"
   if [ -n "$changed" ]; then
     echo "$step: changed since its last success ($base):" >&2
     while IFS= read -r path; do echo "  $path" >&2; done <<<"$changed"
