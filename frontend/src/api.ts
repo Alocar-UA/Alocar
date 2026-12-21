@@ -109,6 +109,25 @@ export function fetchHubScooters(hubId: number): Promise<Scooter[]> {
   return request<Scooter[]>(`/api/v1/hubs/${hubId}/scooters`);
 }
 
+/** US07: the maintenance ticket a fault report opened; the scooter is in maintenance (BR11). */
+export interface FaultReport {
+  ticketId: number;
+  scooterId: number;
+  scooterStatus: ScooterStatus;
+  description: string;
+  reportedAt: string;
+  deadline: string;
+}
+
+/** US07: reports a fault on an available scooter; the resident comes from the token. */
+export function reportFault(scooterId: number, description: string): Promise<FaultReport> {
+  return request<FaultReport>(`/api/v1/scooters/${scooterId}/faults`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description }),
+  });
+}
+
 /** US03: the tariff of the uses that start now at the hub, in euro cents (BR4, BR8). */
 export interface HubTariff {
   hubId: number;

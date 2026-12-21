@@ -449,7 +449,8 @@ form > :last-child {
 
 /* A label that holds its field: the text above, the field under it. */
 label:has(> input:not([type='checkbox'], [type='radio'])),
-label:has(> select) {
+label:has(> select),
+label:has(> textarea) {
   display: grid;
   gap: 0.35rem;
   width: min(100%, 26rem);
