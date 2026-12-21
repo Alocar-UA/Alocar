@@ -15,6 +15,7 @@ import { NetworkPage } from './NetworkPage';
 import { EnterRoute } from './EnterRoute';
 import { JoinPage } from './JoinPage';
 import { PickUpPage } from './PickUpPage';
+import { ReportFaultPage } from './ReportFaultPage';
 import { TariffPage } from './TariffPage';
 import { homeFor, RequireRole, ROUTE_ROLES, SessionProvider, useSession } from './SessionContext';
 import type { Role } from './session';
@@ -25,6 +26,7 @@ const MENU: Record<Role, { to: string; label: string }[]> = {
     { to: '/levantar', label: 'Levantar' },
     { to: '/utilizacao', label: 'Utilização em curso' },
     { to: '/historico', label: 'Histórico' },
+    { to: '/avaria', label: 'Reportar avaria' },
   ],
   MANAGER: [
     { to: '/', label: 'Hubs' },
@@ -234,6 +236,15 @@ export default function App() {
               <RequireRole roles={ROUTE_ROLES['/historico']}>
                 <h2>Histórico</h2>
                 <ResidentHistory />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/avaria"
+            element={
+              <RequireRole roles={ROUTE_ROLES['/avaria']}>
+                <h2>Reportar avaria</h2>
+                <ReportFaultPage />
               </RequireRole>
             }
           />

@@ -1,20 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  fetchHubs,
   fetchHubScooters,
   fetchHubTariff,
   startUse,
-  type Hub,
   type HubTariff,
   type Scooter,
   type Use,
 } from './api';
 import { formatEuros, formatTime } from './format';
 import { describeSchedule } from './schedule';
-
-type HubsLoad =
-  { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; hubs: Hub[] };
+import { HubSelect, ScooterRadios } from './ScooterChoice';
+import { useHubs } from './useHubs';
 
 type HubLoad =
   | { status: 'loading' }
@@ -23,7 +20,7 @@ type HubLoad =
 
 /** US03 (UC2): the resident picks a free scooter at a hub of their residence and pays up front. */
 export function PickUpPage() {
-  const [hubsLoad, setHubsLoad] = useState<HubsLoad>({ status: 'loading' });
+  const hubsLoad = useHubs();
   const [hubId, setHubId] = useState('');
   const [hubLoad, setHubLoad] = useState<HubLoad>({ status: 'loading' });
   const [scooterId, setScooterId] = useState('');
@@ -31,25 +28,6 @@ export function PickUpPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [started, setStarted] = useState<Use | null>(null);
-
-  useEffect(() => {
-    // Strict Mode runs effects twice in development: ignore the answer of the discarded run.
-    let ignore = false;
-    fetchHubs()
-      .then((hubs) => {
-        if (!ignore) {
-          setHubsLoad({ status: 'loaded', hubs });
-        }
-      })
-      .catch((e: Error) => {
-        if (!ignore) {
-          setHubsLoad({ status: 'error', message: e.message });
-        }
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (hubId === '') {
@@ -109,19 +87,7 @@ export function PickUpPage() {
 
   return (
     <>
-      <label>
-        Hub
-        <select value={hubId} onChange={(e) => chooseHub(e.target.value)}>
-          <option value="" disabled>
-            Escolha um hub
-          </option>
-          {hubsLoad.hubs.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <HubSelect hubs={hubsLoad.hubs} hubId={hubId} onChoose={chooseHub} />
       {hub && (
         <>
           <p>Horário: {describeSchedule(hub)}</p>
@@ -203,21 +169,7 @@ function HubOffer({
 
   return (
     <form onSubmit={(event) => onPay(event, minutes)}>
-      <fieldset>
-        <legend>Trotinete</legend>
-        {free.map((scooter) => (
-          <label key={scooter.id}>
-            <input
-              type="radio"
-              name="scooter"
-              value={scooter.id}
-              checked={scooterId === String(scooter.id)}
-              onChange={(e) => onScooter(e.target.value)}
-            />
-            {scooter.code}
-          </label>
-        ))}
-      </fieldset>
+      <ScooterRadios scooters={free} scooterId={scooterId} onChoose={onScooter} />
       <label>
         Duração (minutos)
         <input

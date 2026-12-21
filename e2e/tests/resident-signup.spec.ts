@@ -44,6 +44,7 @@ test(
       'Levantar',
       'Utilização em curso',
       'Histórico',
+      'Reportar avaria',
     ]);
     await expect(page.getByText(`${email} · ${name}`)).toBeVisible();
   },

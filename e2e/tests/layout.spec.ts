@@ -4,6 +4,7 @@ import { CurrentUsePage } from '../pages/CurrentUsePage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { LoginPage } from '../pages/LoginPage';
 import { PickUpPage } from '../pages/PickUpPage';
+import { ReportFaultPage } from '../pages/ReportFaultPage';
 import { newResidentWithScooter } from '../support/resident';
 import { task } from '../support/story';
 
@@ -49,6 +50,12 @@ test.describe('on a phone', () => {
       await expectNoSidewaysScroll(page);
       await currentUse.returnAt(resident.hubName);
       await expect(currentUse.confirmation).toBeVisible();
+
+      const fault = new ReportFaultPage(page);
+      await fault.goto();
+      await fault.chooseHub(resident.hubName);
+      await expect(fault.scooter(resident.scooterCode)).toBeVisible();
+      await expectNoSidewaysScroll(page);
 
       const history = new HistoryPage(page);
       await history.goto();
