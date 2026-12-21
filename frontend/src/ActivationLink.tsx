@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 interface Props {
   email: string;
@@ -8,6 +8,7 @@ interface Props {
 
 /** BR12: the activation link the inviter hands over, with a copy button where the browser allows it. */
 export function ActivationLink({ email, token, expiresAt }: Props) {
+  const id = useId();
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
   const link = `${window.location.origin}/ativar?token=${encodeURIComponent(token)}`;
 
@@ -25,8 +26,7 @@ export function ActivationLink({ email, token, expiresAt }: Props) {
       <p role="status">
         Envie este link a {email}. É válido até {new Date(expiresAt).toLocaleString('pt-PT')}.
       </p>
-      <label htmlFor="activation-link">Link de ativação</label>{' '}
-      <input id="activation-link" readOnly value={link} size={60} />{' '}
+      <label htmlFor={id}>Link de ativação</label> <input id={id} readOnly value={link} size={60} />{' '}
       {navigator.clipboard && (
         <button type="button" onClick={copyLink}>
           Copiar

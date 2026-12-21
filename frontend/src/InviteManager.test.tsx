@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InviteManager } from './InviteManager';
@@ -67,6 +67,53 @@ describe('InviteManager', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('A subfrota já tem um gestor');
     expect(screen.queryByLabelText('Link de ativação')).not.toBeInTheDocument();
+  });
+
+  it('keeps the last link, which is still valid, when the next invitation is refused', async () => {
+    reply(201, {
+      accountId: 5,
+      email: 'novo@alocar.demo',
+      role: 'MANAGER',
+      activationToken: 'tok-1',
+      activationExpiresAt: '2026-12-10T10:00:00Z',
+    });
+    render(<InviteManager subfleets={SUBFLEETS} />);
+    await invite();
+    await screen.findByLabelText('Link de ativação');
+
+    reply(409, { status: 409, detail: 'A subfrota já tem um gestor' });
+    await invite();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('A subfrota já tem um gestor');
+    expect(screen.getByLabelText('Link de ativação')).toHaveValue(
+      `${window.location.origin}/ativar?token=tok-1`,
+    );
+  });
+
+  it('a new link is not shown as copied because the one before it was', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const invitation = {
+      accountId: 5,
+      email: 'novo@alocar.demo',
+      role: 'MANAGER',
+      activationExpiresAt: '2026-12-10T10:00:00Z',
+    };
+    reply(201, { ...invitation, activationToken: 'tok-1' });
+    render(<InviteManager subfleets={SUBFLEETS} />);
+    await invite();
+    await userEvent.click(await screen.findByRole('button', { name: 'Copiar' }));
+    expect(await screen.findByText(/copiado/i)).toBeInTheDocument();
+
+    reply(201, { ...invitation, activationToken: 'tok-2' });
+    await invite();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Link de ativação')).toHaveValue(
+        `${window.location.origin}/ativar?token=tok-2`,
+      ),
+    );
+    expect(screen.queryByText(/copiado/i)).not.toBeInTheDocument();
   });
 
   it('copies the link', async () => {
