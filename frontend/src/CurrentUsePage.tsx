@@ -24,21 +24,29 @@ function describeReturn(use: Use): string {
 /** US05: how often the use is asked again, so its warnings change without reloading the page. */
 const REFRESH_MS = 30_000;
 
-/** US05 and US09: what the resident is warned about while the use is in progress. */
+/**
+ * US05 and US09: what the resident is warned about while the use is in progress. The warnings never
+ * contradict each other: when the hub closes before the expected end, the deadline is the closing time,
+ * not the end; once late, the hub's hours no longer matter (UC6, `Use.reviewHubHours`).
+ */
 function warningsFor(use: Use, hubName: string): string[] {
   const end = formatTime(use.expectedEndAt);
+  const late = use.returnWarning === 'LATE';
+  const hubClosesFirst = use.hubClosesBeforeExpectedEnd && !late;
   const warnings: string[] = [];
   if (use.returnWarning === 'ENDS_SOON') {
     warnings.push(
-      `O tempo escolhido está a acabar: devolva a trotinete no ${hubName} até às ${end}.`,
+      hubClosesFirst
+        ? `O tempo escolhido está a acabar: devolva a trotinete no ${hubName}.`
+        : `O tempo escolhido está a acabar: devolva a trotinete no ${hubName} até às ${end}.`,
     );
   }
-  if (use.returnWarning === 'LATE') {
+  if (late) {
     warnings.push(
       `O tempo acabou às ${end}. Devolva a trotinete no ${hubName}: com 10 min de atraso ou mais paga coima.`,
     );
   }
-  if (use.hubClosesBeforeExpectedEnd) {
+  if (hubClosesFirst) {
     warnings.push(
       `O horário do ${hubName} mudou e o hub fecha antes do fim previsto: devolva a trotinete antes de fechar.`,
     );

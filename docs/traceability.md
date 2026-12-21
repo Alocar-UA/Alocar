@@ -94,6 +94,8 @@ As histórias do residente com ecrã (US01, US03, US04 e US06) têm todas o seu 
   que passou a fechar antes do fim previsto, US09) e volta a pedir a utilização de 30 em 30 s enquanto ela está
   em curso, para o aviso mudar sem recarregar a página; um pedido que falhe deixa o ecrã como estava. O texto
   do aviso não diz os 10 min de antecedência (são configuráveis); o do atraso diz os 10 min da coima (BR8).
+  Os avisos não se contradizem: se o hub fecha antes do fim previsto, o aviso de fim não diz «até às …»;
+  depois do fim (`LATE`), o aviso do hub já não aparece (UC6).
   Sem E2E: o aviso só aparece perto do fim da utilização, e a stack do E2E não avança o relógio.
 - SCRUM-362 (telemetria): o backend subscreve `fleet/alocar/vehicles/+/telemetry` e `.../events` (contrato
   1.0.0 do simulador, `simulator/contract`) com o cliente Eclipse Paho (MQTT 5), em `adapters/telemetry`.
