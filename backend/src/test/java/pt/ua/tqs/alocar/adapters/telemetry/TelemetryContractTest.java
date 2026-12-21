@@ -26,16 +26,16 @@ class TelemetryContractTest {
 
     @Test
     @Requirement("SCRUM-100")
-    void aReadingInAHubGivesThePositionTheSpeedAndTheTime() {
+    void aReadingLockedInAHubGivesThePositionTheSpeedTheTimeAndThatItIsDocked() {
         assertThat(read("valid/telemetry-in-hub.json"))
-                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:00:00Z"), 40.6405, -8.6538, 0.0));
+                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:00:00Z"), 40.6405, -8.6538, 0.0, true));
     }
 
     @Test
     @Requirement("SCRUM-100")
     void aReadingOnTheMoveGivesItsSpeed() {
         assertThat(read("valid/telemetry-moving-no-hub.json"))
-                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:07:30Z"), 40.6412, -8.6501, 17.2));
+                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:07:30Z"), 40.6412, -8.6501, 17.2, false));
     }
 
     @Test

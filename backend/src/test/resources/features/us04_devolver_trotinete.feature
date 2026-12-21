@@ -33,3 +33,34 @@ Funcionalidade: Devolver a trotinete (US04, UC3)
     Quando o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova Sul" às 12:30
     Então o pedido é recusado pela BR7
     E a trotinete "RN-01" fica em uso
+
+  @SCRUM-92 @BR7 @BR8
+  Esquema do Cenário: Trancar a trotinete no hub termina a utilização
+    Dado o hub "Hub Ria Nova" está no mapa
+    E que a trotinete "RN-01" saiu do hub às 09:00
+    Quando a trotinete "RN-01" é trancada a 0 metros do hub às <hora>
+    E o residente "Tiago" consulta a utilização
+    Então a utilização termina com <atraso> minutos de atraso e coima de <coima>
+    E a trotinete "RN-01" fica disponível
+
+    Exemplos:
+      | hora  | atraso | coima  |
+      | 12:30 | 0      | 0,00 € |
+      | 12:49 | 14     | 2,80 € |
+
+  @SCRUM-92 @BR7
+  Cenário: Trancar a trotinete fora do hub não termina a utilização
+    Dado o hub "Hub Ria Nova" está no mapa
+    E que a trotinete "RN-01" saiu do hub às 09:00
+    Quando a trotinete "RN-01" é trancada a 300 metros do hub às 12:30
+    E o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova" às 12:30
+    Então o pedido é recusado pela BR7
+    E a trotinete "RN-01" fica em uso
+
+  @SCRUM-92
+  Cenário: Uma trotinete que deixou de enviar sinal devolve-se na aplicação
+    Dado o hub "Hub Ria Nova" está no mapa
+    E que a trotinete "RN-01" saiu do hub às 12:00
+    Quando o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova" às 12:30
+    Então a utilização termina com 0 minutos de atraso e coima de 0,00 €
+    E a trotinete "RN-01" fica disponível

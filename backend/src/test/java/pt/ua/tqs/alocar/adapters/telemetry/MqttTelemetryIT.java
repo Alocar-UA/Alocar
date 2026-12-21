@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.eclipse.paho.mqttv5.client.MqttClient;
@@ -17,14 +18,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestClockConfiguration;
 import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
@@ -71,6 +75,9 @@ class MqttTelemetryIT {
     @Autowired
     private TestTokens tokens;
 
+    @Autowired
+    private MutableClock clock;
+
     private MqttClient publisher;
     private long tr001;
     private long tr002;
@@ -89,6 +96,8 @@ class MqttTelemetryIT {
     void cleanUp() throws MqttException {
         publisher.disconnect();
         publisher.close();
+        jdbc.update("DELETE FROM payments");
+        jdbc.update("DELETE FROM uses");
         jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM scooter_positions WHERE scooter_id IN (?, ?)", tr001, tr002);
         // US12: TR-001 is read away from Hub Bloco A, so a possible theft alert opens.
@@ -157,6 +166,55 @@ class MqttTelemetryIT {
                         .asArray()
                         .containsExactly("THEFT"));
         assertThat(Duration.ofNanos(System.nanoTime() - published)).isLessThanOrEqualTo(SLO4_BACKEND_BUDGET);
+    }
+
+    /** US04: the resident takes TR-001 out of Hub Bloco A and locks it there again, without the app. */
+    @Test
+    @Requirement("SCRUM-92")
+    void lockingTheScooterBackAtItsHubEndsTheUse() throws Exception {
+        clock.setLocal(2026, 11, 23, 8, 35);
+        String tiago = tokens.resident(
+                jdbc.queryForObject("SELECT email FROM residents WHERE name = 'Tiago Mendes'", String.class));
+        MvcTestResult started = mvc.post()
+                .uri("/api/v1/uses")
+                .header(HttpHeaders.AUTHORIZATION, tiago)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scooterId\": %d, \"durationMinutes\": 60}".formatted(tr001))
+                .exchange();
+        assertThat(started).hasStatus(201);
+        assertThat(started).bodyJson().extractingPath("$.awaitingLock").isEqualTo(false);
+        Number use = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
+        clock.setLocal(2026, 11, 23, 9, 0);
+
+        publish("fleet/alocar/vehicles/TR-001/telemetry", """
+                {"schemaVersion": "1.0.0", "messageId": "c1f0a6de-2b9d-4a43-8f5e-7d1b2c3e4f05",
+                 "type": "telemetry", "timestamp": "2026-11-23T09:00:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
+                 "data": {"batteryPercent": 78, "lockState": "unlocked", "position": {"lat": 40.6405, "lon": -8.6538},
+                          "hubId": null, "faultCode": null, "speedKmh": 14.0}}""");
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(readUse(use, tiago))
+                .bodyJson()
+                .extractingPath("$.awaitingLock")
+                .isEqualTo(true));
+
+        clock.setLocal(2026, 11, 23, 9, 20);
+        publish("fleet/alocar/vehicles/TR-001/telemetry", """
+                {"schemaVersion": "1.0.0", "messageId": "c1f0a6de-2b9d-4a43-8f5e-7d1b2c3e4f06",
+                 "type": "telemetry", "timestamp": "2026-11-23T09:20:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
+                 "data": {"batteryPercent": 74, "lockState": "locked", "position": {"lat": 40.6310, "lon": -8.6590},
+                          "hubId": "hub-bloco-a", "faultCode": null, "speedKmh": 0}}""");
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(readUse(use, tiago))
+                .bodyJson()
+                .extractingPath("$.endedAt")
+                .isEqualTo("2026-11-23T09:20:00Z"));
+        assertThat(jdbc.queryForObject("SELECT status FROM scooters WHERE id = ?", String.class, tr001))
+                .isEqualTo("AVAILABLE");
+    }
+
+    private MvcTestResult readUse(Number use, String authorization) {
+        return mvc.get()
+                .uri("/api/v1/uses/{id}", use)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .exchange();
     }
 
     @Test

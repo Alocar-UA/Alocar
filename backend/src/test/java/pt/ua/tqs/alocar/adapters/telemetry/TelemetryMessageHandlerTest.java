@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -17,7 +18,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.FaultRaised;
 import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.Ignored;
 import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.Reading;
+import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.TelemetryService;
+import pt.ua.tqs.alocar.domain.GeoPoint;
 
 /** SCRUM-362: each message read from the broker is handed to the telemetry service, or dropped. */
 @ExtendWith(MockitoExtension.class)
@@ -33,14 +36,31 @@ class TelemetryMessageHandlerTest {
     @Mock
     private TelemetryService telemetry;
 
+    @Mock
+    private DockingService docking;
+
     @Test
     @Requirement("SCRUM-100")
     void aReadingIsRecorded() {
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, false));
 
-        new TelemetryMessageHandler(reader, telemetry).handle(TOPIC, PAYLOAD);
+        new TelemetryMessageHandler(reader, telemetry, docking).handle(TOPIC, PAYLOAD);
 
         verify(telemetry).record("TR-001", AT, 40.6405, -8.6538, 12.5);
+    }
+
+    /** US04: only a reading that was kept may end a use; a repeated or old one may not. */
+    @Test
+    @Requirement("SCRUM-92")
+    void aKeptReadingTellsWhetherTheScooterIsLockedAtAHub() {
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 0.0, true));
+        when(telemetry.record("TR-001", AT, 40.6405, -8.6538, 0.0)).thenReturn(true, false);
+        TelemetryMessageHandler handler = new TelemetryMessageHandler(reader, telemetry, docking);
+
+        handler.handle(TOPIC, PAYLOAD);
+        handler.handle(TOPIC, PAYLOAD);
+
+        verify(docking, times(1)).onReading("TR-001", AT, new GeoPoint(40.6405, -8.6538), true);
     }
 
     @Test
@@ -49,7 +69,7 @@ class TelemetryMessageHandlerTest {
         when(reader.read(TOPIC, PAYLOAD))
                 .thenReturn(new FaultRaised("TR-001", AT, "BRAKE_WEAR", "WARNING", "Rear brake pad below threshold"));
 
-        new TelemetryMessageHandler(reader, telemetry).handle(TOPIC, PAYLOAD);
+        new TelemetryMessageHandler(reader, telemetry, docking).handle(TOPIC, PAYLOAD);
 
         verify(telemetry).faultRaised("TR-001", "BRAKE_WEAR", "WARNING", "Rear brake pad below threshold", AT);
     }
@@ -59,23 +79,23 @@ class TelemetryMessageHandlerTest {
         when(reader.read(TOPIC, PAYLOAD))
                 .thenReturn(new Ignored("FAULT_CLEARED"))
                 .thenThrow(new InvalidTelemetryMessageException("bad"));
-        TelemetryMessageHandler handler = new TelemetryMessageHandler(reader, telemetry);
+        TelemetryMessageHandler handler = new TelemetryMessageHandler(reader, telemetry, docking);
 
         handler.handle(TOPIC, PAYLOAD);
         handler.handle(TOPIC, PAYLOAD);
 
-        verifyNoInteractions(telemetry);
+        verifyNoInteractions(telemetry, docking);
     }
 
     @Test
     void aFailureOfTheServiceDoesNotReachTheBrokerClient() {
         // An exception thrown back to the MQTT client would drop the connection.
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, false));
         doThrow(new IllegalStateException("database down"))
                 .when(telemetry)
                 .record(any(), any(), anyDouble(), anyDouble(), any());
 
-        assertThatCode(() -> new TelemetryMessageHandler(reader, telemetry).handle(TOPIC, PAYLOAD))
+        assertThatCode(() -> new TelemetryMessageHandler(reader, telemetry, docking).handle(TOPIC, PAYLOAD))
                 .doesNotThrowAnyException();
     }
 }
