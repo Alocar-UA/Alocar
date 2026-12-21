@@ -73,6 +73,9 @@ class ConcurrentReturnIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM scooter_alerts WHERE scooter_id = ?", tr001);
+        jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id = ?", tr001);
+        jdbc.update("DELETE FROM scooter_positions WHERE scooter_id = ?", tr001);
         jdbc.update("DELETE FROM maintenance_tickets WHERE scooter_id = ?", tr001);
         jdbc.update("DELETE FROM payments");
         jdbc.update("DELETE FROM uses");
@@ -108,10 +111,51 @@ class ConcurrentReturnIT {
                 .isEqualTo("MAINTENANCE");
     }
 
-    /** The fault either ends now or waits for the return, so do not wait for it longer than this. */
-    private static void giveTimeTo(CompletableFuture<Boolean> fault) throws Exception {
+    /** US12: the franchisee read the scooter before the return changed it, so the ticket has to be asked again. */
+    @Test
+    @Requirement("SCRUM-101")
+    void aTicketOpenedFromAnAlertWhileTheReturnIsBeingPaidIsRefusedSayingTheScooterChanged() throws Exception {
+        MvcTestResult started = post("/api/v1/uses", "{\"scooterId\": %d, \"durationMinutes\": 60}".formatted(tr001));
+        assertThat(started).hasStatus(201);
+        Number useId = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
+        telemetry.record("TR-001", clock.instant(), 40.631, -8.659, 40.0);
+        long alert = number("SELECT id FROM scooter_alerts WHERE kind = 'SPEEDING' AND scooter_id = " + tr001);
+        clock.setLocal(2026, 11, 23, 9, 55);
+        AtomicReference<CompletableFuture<MvcTestResult>> ticket = new AtomicReference<>();
+        doAnswer(call -> {
+                    ticket.set(CompletableFuture.supplyAsync(() -> openTicketFrom(alert)));
+                    giveTimeTo(ticket.get());
+                    return true;
+                })
+                .when(paymentGateway)
+                .charge(anyLong(), anyLong(), anyString());
+
+        MvcTestResult returned = post(
+                "/api/v1/uses/" + useId + "/return",
+                "{\"hubId\": %d}".formatted(number("SELECT hub_id FROM scooters WHERE id = " + tr001)));
+
+        assertThat(returned).hasStatus(200);
+        MvcTestResult refused = ticket.get().orTimeout(30, TimeUnit.SECONDS).join();
+        assertThat(refused).hasStatus(409);
+        assertThat(refused).bodyJson().extractingPath("$.rule").isEqualTo("SCOOTER_NOT_AVAILABLE");
+        assertThat(refused)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .isEqualTo("A trotinete mudou de estado entretanto; tente de novo");
+        assertThat(openTicketFrom(alert)).hasStatus(201);
+    }
+
+    private MvcTestResult openTicketFrom(long alert) {
+        return mvc.post()
+                .uri("/api/v1/alerts/" + alert + "/ticket")
+                .header(HttpHeaders.AUTHORIZATION, tokens.franchisee())
+                .exchange();
+    }
+
+    /** The other request either ends now or waits for the return, so do not wait for it longer than this. */
+    private static void giveTimeTo(CompletableFuture<?> other) throws Exception {
         try {
-            fault.get(1, TimeUnit.SECONDS);
+            other.get(1, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
             // It is waiting for the return: go on.
         }
