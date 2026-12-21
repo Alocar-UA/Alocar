@@ -15,7 +15,8 @@ export interface Place {
 export async function telemetry() {
   const client = await mqtt.connectAsync(process.env.E2E_MQTT_URL ?? 'mqtt://localhost:1883');
   return {
-    async reading(code: string, at: Place, speedKmh: number) {
+    /** `hubId` when the scooter is parked at a hub: stopped there, it is locked (US04). */
+    async reading(code: string, at: Place, speedKmh: number, hubId: string | null = null) {
       const message = {
         schemaVersion: '1.0.0',
         messageId: randomUUID(),
@@ -27,7 +28,7 @@ export async function telemetry() {
           batteryPercent: 80,
           lockState: speedKmh > 0 ? 'unlocked' : 'locked',
           position: at,
-          hubId: null,
+          hubId,
           faultCode: null,
           speedKmh,
         },

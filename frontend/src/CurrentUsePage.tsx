@@ -8,10 +8,14 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'loaded'; use: Use | null; hubs: Hub[] };
 
-/** What the resident is told after giving the scooter back: the delay and the fine, if any (BR8). */
+/** What the resident is told once the use ended: the delay and the fine, if any (BR8). */
 function describeReturn(use: Use): string {
   const late = use.lateMinutes ?? 0;
   const fine = use.fineCents ?? 0;
+  if (use.lost) {
+    // US12: the use ended because the franchisee declared the scooter lost, not because it is back.
+    return `O franqueado deu a trotinete como perdida. Coima por atraso: ${formatEuros(fine)}. Veja a coima por perda no Histórico.`;
+  }
   if (fine > 0) {
     return `Trotinete devolvida com ${late} min de atraso. Coima: ${formatEuros(fine)}.`;
   }
@@ -23,6 +27,9 @@ function describeReturn(use: Use): string {
 
 /** US05: how often the use is asked again, so its warnings change without reloading the page. */
 const REFRESH_MS = 30_000;
+
+/** US04: more often while the scooter is away, as locking it at the hub ends the use by itself (BR9). */
+const AWAITING_LOCK_REFRESH_MS = 5_000;
 
 /**
  * US05 and US09: what the resident is warned about while the use is in progress. The warnings never
@@ -84,29 +91,38 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
   // US05: while a use is in progress, ask for it again so its warnings change on their own. A failed
   // refresh keeps what is on screen; the next one tries again.
   const inProgress = load.status === 'loaded' && load.use !== null;
+  const useId = load.status === 'loaded' ? load.use?.id : undefined;
+  const awaitingLock = load.status === 'loaded' && load.use?.awaitingLock === true;
   useEffect(() => {
     if (!inProgress) {
       return undefined;
     }
     let ignore = false;
-    const timer = setInterval(() => {
-      fetchUses(residentId)
-        .then((uses) => {
-          if (ignore) {
-            return;
-          }
-          const use = uses.find((u) => u.active) ?? null;
-          setLoad((current) =>
-            current.status === 'loaded' && current.use !== null ? { ...current, use } : current,
-          );
-        })
-        .catch(() => undefined);
-    }, REFRESH_MS);
+    const timer = setInterval(
+      () => {
+        fetchUses(residentId)
+          .then((uses) => {
+            if (ignore) {
+              return;
+            }
+            const use = uses.find((u) => u.active) ?? null;
+            if (use === null) {
+              // The use on screen ended meanwhile: locked at the hub (US04) or declared lost (US12).
+              setReturned(uses.find((u) => u.id === useId) ?? null);
+            }
+            setLoad((current) =>
+              current.status === 'loaded' && current.use !== null ? { ...current, use } : current,
+            );
+          })
+          .catch(() => undefined);
+      },
+      awaitingLock ? AWAITING_LOCK_REFRESH_MS : REFRESH_MS,
+    );
     return () => {
       ignore = true;
       clearInterval(timer);
     };
-  }, [inProgress, residentId]);
+  }, [inProgress, useId, awaitingLock, residentId]);
 
   if (load.status === 'loading') {
     return <p>A carregar a utilização…</p>;
@@ -172,9 +188,16 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
         <dt>Pago</dt>
         <dd>{formatEuros(use.amountPaidCents)}</dd>
       </dl>
-      <button type="button" disabled={busy} onClick={() => void giveBack(use)}>
-        Devolver no {hubName}
-      </button>
+      {use.awaitingLock ? (
+        <p>
+          Tranque a trotinete no {hubName} para terminar a utilização. Termina sozinha, sem fazer
+          mais nada na aplicação.
+        </p>
+      ) : (
+        <button type="button" disabled={busy} onClick={() => void giveBack(use)}>
+          Devolver no {hubName}
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
     </>
   );

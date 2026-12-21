@@ -14,6 +14,8 @@
     <name>alocar</name>
     <description>Alocar: shared electric scooters for residents of residences and condominiums</description>
     <properties>
+        <!-- GHSA-hjgg-fgrg-v37h (CVSS 9.1): Spring Boot 4.2.0 brings 11.0.27. Remove once Spring Boot brings 11.0.29 or newer. -->
+        <tomcat.version>11.0.29</tomcat.version>
         <java.version>21</java.version>
         <springdoc.version>3.2.1</springdoc.version>
         <jacoco.version>0.8.16</jacoco.version>

@@ -71,6 +71,8 @@ const USE = {
   active: true,
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
+  awaitingLock: false,
+  lost: false,
 };
 
 function reply(status: number, body?: unknown) {

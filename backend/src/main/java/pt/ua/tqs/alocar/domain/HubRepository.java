@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
@@ -26,4 +27,15 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from Hub h join fetch h.subfleet where h.id = :id")
     Optional<Hub> findByIdForUpdate(Long id);
+
+    /**
+     * US04: keeps the id the fleet gives to this hub, the first time a scooter parked here reports it. An id
+     * that already names another hub is not taken: that scooter was moved in the app but not on the street.
+     */
+    @Modifying
+    @Query("""
+            update Hub h set h.fleetHubId = :fleetHubId
+            where h.id = :hubId and h.fleetHubId is null
+              and not exists (select other.id from Hub other where other.fleetHubId = :fleetHubId)""")
+    int learnFleetHubId(Long hubId, String fleetHubId);
 }

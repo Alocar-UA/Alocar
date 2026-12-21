@@ -371,6 +371,53 @@ class UseServiceTest {
 
     @Test
     @Requirement("SCRUM-92")
+    void br7TheButtonIsRefusedWhileTheScooterReportsItIsNotLockedAtTheHub() {
+        Use use = activeUseStartedAt(8, 35, 240);
+        use.seenAwayFromHub(at(12, 0));
+
+        assertRefused(() -> serviceAt(12, 1).returnScooter(5L, 10L), "BR7");
+        assertThat(use.isActive()).isTrue();
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.IN_USE);
+    }
+
+    @Test
+    @Requirement("SCRUM-92")
+    void theButtonReturnsAScooterThatStoppedSendingSignal() {
+        Use use = activeUseStartedAt(8, 35, 240);
+        use.seenAwayFromHub(at(12, 0));
+
+        serviceAt(12, 2).returnScooter(5L, 10L);
+
+        assertThat(use.isActive()).isFalse();
+    }
+
+    /** BR8: the delay counts until the scooter was locked (12:49), not until the message was handled. */
+    @Test
+    @Requirement("SCRUM-92")
+    void br8LockingTheScooterEndsTheUseAndChargesTheFineUntilThen() {
+        Use use = activeUseStartedAt(8, 35, 240);
+
+        serviceAt(13, 0).endByLock(use, at(12, 49));
+
+        assertThat(use.getEndedAt()).isEqualTo(at(12, 49));
+        assertThat(use.getFineCents()).isEqualTo(14 * 20);
+        assertThat(savedPayment().getAmountCents()).isEqualTo(14 * 20);
+        assertThat(scooter.isAvailable()).isTrue();
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void br11AScooterLockedWithAnOpenTicketGoesToMaintenance() {
+        Use use = activeUseStartedAt(8, 35, 240);
+        when(tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())).thenReturn(true);
+
+        serviceAt(12, 0).endByLock(use, at(12, 0));
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
+    }
+
+    @Test
+    @Requirement("SCRUM-92")
     void endedUseCannotBeReturnedAgain() {
         activeUseStartedAt(8, 35, 60);
         serviceAt(9, 30).returnScooter(5L, 10L);
@@ -530,6 +577,10 @@ class UseServiceTest {
         ArgumentCaptor<Payment> payment = ArgumentCaptor.forClass(Payment.class);
         verify(paymentRepository).save(payment.capture());
         return payment.getValue();
+    }
+
+    private static Instant at(int hour, int minute) {
+        return ZonedDateTime.of(2026, 11, 23, hour, minute, 0, 0, LISBON).toInstant();
     }
 
     private Use activeUseStartedAt(int hour, int minute, int durationMinutes) {

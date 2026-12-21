@@ -5,8 +5,12 @@ import java.time.Instant;
 /** SCRUM-362: what a message of the telemetry contract 1.x means for the backend. */
 public sealed interface TelemetryMessage {
 
-    /** A telemetry message with a position: where the vehicle was, how fast, and when. */
-    record Reading(String vehicleId, Instant recordedAt, double latitude, double longitude, Double speedKmh)
+    /**
+     * A telemetry message with a position: where the vehicle was, how fast, and when; {@code dockedAt} is
+     * the hub where it was locked, by the id the fleet gives to it, or null (US04).
+     */
+    record Reading(
+            String vehicleId, Instant recordedAt, double latitude, double longitude, Double speedKmh, String dockedAt)
             implements TelemetryMessage {}
 
     /** An event FAULT_RAISED: the vehicle detected a fault. */

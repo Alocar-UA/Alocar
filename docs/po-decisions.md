@@ -6,10 +6,12 @@ estava implementada. Para cada uma perguntámos ao PO: **aceita o valor proposto
 
 O PO é um papel da equipa. O grupo reviu estas perguntas e decidiu a 13/12/2026; as respostas estão no fim
 desta página. A única mudança foi na pergunta 2: 14 dias para perdoar a coima por perda, em vez de 7. O
-Product Specs e o traceability passaram a dizer «decidido pelo PO (13/12/2026)».
+Product Specs e o traceability passaram a dizer «decidido pelo PO (13/12/2026)». A pergunta 9 é de 21/12/2026
+e ainda não tem resposta.
 
 Mudar um valor é mudar uma linha em `backend/src/main/resources/application.properties` e os testes de
-limite dessa regra.
+limite dessa regra. A exceção é o 1 minuto da pergunta 9, que é uma constante no código
+(`Use.SIGNAL_LOST_AFTER`).
 
 ## 1. BR8: teto da coima por atraso
 
@@ -89,6 +91,20 @@ limite dessa regra.
   alerta de roubo com mais de 7 dias deixa de se poder ver.
 - **Pergunta:** aceita os 7 dias?
 
+## 9. BR7: devolução pela tranca (US04, SCRUM-92; por responder)
+
+- **Hoje:**
+  - depois de sair, trancar a trotinete no hub onde foi levantada termina a utilização. Conta o hub que a
+    trotinete indica, e não a posição, que pode falhar numa garagem;
+  - os **50 m** servem para saber se ela saiu do hub e, enquanto não se souber que id a frota dá a esse hub,
+    para confirmar que voltou. É o raio da BR10 (`alocar.telemetry.hub-radius-meters`): mudar um muda o outro;
+  - enquanto a trotinete disser que não está trancada nesse hub, a devolução na aplicação é recusada;
+  - sem sinal há mais de **1 minuto**, ou num hub sem coordenadas, o residente devolve-a na aplicação e a
+    posição não é verificada.
+- **Perguntas:**
+  - aceita 1 minuto sem sinal?
+  - aceita os mesmos 50 m para a devolução?
+
 ## Respostas do PO
 
 Data: 13/12/2026 (decisão do grupo, que tem o papel de PO).
@@ -103,3 +119,4 @@ Data: 13/12/2026 (decisão do grupo, que tem o papel de PO).
 6. SLOs: aceita as metas.
 7. Prazo do ticket: aceita as 48 h.
 8. Retenção da telemetria: aceita os 7 dias.
+9. BR7, devolução pela tranca: **por responder** (pergunta de 21/12/2026).
