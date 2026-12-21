@@ -80,21 +80,25 @@ cd frontend && npm ci && npm run lint && npm test && npm run dev
 ### Showing the return by the lock (US04)
 
 Locking a scooter back at its pick-up hub ends the use; there is no button for it. The simulator plays the
-resident's ride: with the whole stack running, log in as `tiago.mendes.1@exemplo.pt`, pick up TR-001 at Hub
-Bloco A and open «Utilização em curso». The scooter rides out and back for a minute, is locked at its hub, and
-the page says that the use ended. Any scooter of the app rides, also one just added in «Frota». To change the
-minute, set `SIMULATOR_FLEET_RIDE` in `.env` (for example `20s`). Hub Bloco A and Hub Bloco B open from 7:00 to
-23:00; Hub Garagem Central has no hours.
+resident's ride, on the VM as in a local stack, and no command is needed: pick up a scooter in the app and open
+«Utilização em curso». The scooter rides out and back for a minute, is locked at its hub, and the page says that
+the use ended. Any scooter of the app rides, also one just added in «Frota». Hub Bloco A and Hub Bloco B open
+from 7:00 to 23:00; Hub Garagem Central has no hours.
 
-TR-006, at Hub Garagem Central, sends no signal on purpose, for two other demonstrations. Do one of them:
+So no use stays in progress for more than about a minute, not even one that was late when the simulator started.
+In a local stack, `SIMULATOR_FLEET_RIDE` in `.env` changes the minute.
+
+TR-006, at Hub Garagem Central, sends no signal on purpose (`SIMULATOR_FLEET_EXCEPT`), for two other
+demonstrations. Do one of them:
 
 - **A scooter without signal:** pick up TR-006. 5 minutes later the use ends by itself, «Utilização em curso»
   says so, and the franchisee has a maintenance ticket for it in «Manutenção». TR-006 stays in maintenance until
   the franchisee closes the ticket.
-- **A theft:** with TR-006 available, `docker compose --profile demo up -d simulator-speeding`. It leaves its hub
-  at 60 km/h and opens a speeding and a theft alert on the franchisee's map. `docker compose --profile demo stop
-  simulator-speeding` ends it; if TR-006 was away at that moment, mark it «Recuperada» on the map to use it again.
-  On the VM: [docs/deployment.md](docs/deployment.md).
+- **A theft:** with TR-006 available, start the theft demo. It leaves its hub at 60 km/h and opens a speeding and
+  a theft alert on the franchisee's map. The commands for the VM are in
+  [docs/deployment.md](docs/deployment.md#fleet-simulator-and-mqtt-broker); in a local stack,
+  `docker compose --profile demo up -d simulator-speeding`, and `stop` instead of `up -d` to end it. If TR-006
+  was away when it stopped, mark it «Recuperada» on the map to use it again.
 
 ### Logging in locally
 
