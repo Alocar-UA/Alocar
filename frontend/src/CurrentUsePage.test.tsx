@@ -186,6 +186,27 @@ describe('CurrentUsePage', () => {
     );
   });
 
+  it('when the hub closes before the end, does not tell to return by the end (US05, US09)', async () => {
+    useActiveUse({ returnWarning: 'ENDS_SOON', hubClosesBeforeExpectedEnd: true });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O tempo escolhido está a acabar: devolva a trotinete no Hub Bloco A.',
+    );
+    expect(warnings).toHaveTextContent('devolva a trotinete antes de fechar.');
+    expect(warnings).not.toHaveTextContent('até às 14:30');
+  });
+
+  it('once late, does not tell to return before the hub closes (US05, US09)', async () => {
+    useActiveUse({ returnWarning: 'LATE', hubClosesBeforeExpectedEnd: true });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent('O tempo acabou às 14:30.');
+    expect(warnings).not.toHaveTextContent('antes de fechar');
+  });
+
   it('updates the warning without reloading the page (US05)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let warning: Use['returnWarning'] = null;
