@@ -90,13 +90,19 @@ describe('App', () => {
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
-  it('shows the resident the hubs, Levantar, Utilização em curso and Histórico', async () => {
+  it('shows the resident the hubs, Levantar, Utilização em curso, Histórico and Reportar avaria', async () => {
     signInAs('RESIDENT');
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso', 'Histórico']);
+    expect(linkNames()).toEqual([
+      'Hubs',
+      'Levantar',
+      'Utilização em curso',
+      'Histórico',
+      'Reportar avaria',
+    ]);
     expect(screen.queryByRole('link', { name: 'Horário do hub' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Frota' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Franquias' })).not.toBeInTheDocument();
@@ -176,6 +182,25 @@ describe('App', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
     expect(screen.queryByRole('link', { name: 'Histórico' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Reportar avaria opens the fault report of the resident (US07)', async () => {
+    signInAs('RESIDENT');
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Reportar avaria' }));
+
+    expect(screen.getByRole('heading', { name: 'Reportar avaria' })).toBeInTheDocument();
+    expect(await screen.findByText('A sua residência ainda não tem hubs.')).toBeInTheDocument();
+  });
+
+  it('Reportar avaria is only for residents (BR12)', () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    renderAt('/avaria');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByRole('link', { name: 'Reportar avaria' })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
