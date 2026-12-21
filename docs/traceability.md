@@ -95,7 +95,8 @@ As histórias do residente com ecrã (US01, US03, US04, US06 e US07) têm todas 
   notificações enviadas. A antecedência é `alocar.uses.return-warning-before` (10 min, decidido pelo PO a 13/12/2026).
   SCRUM-1014: o ecrã «Utilização em curso» mostra os avisos numa secção «Avisos» (`ENDS_SOON`, `LATE` e o hub
   que passou a fechar antes do fim previsto, US09) e volta a pedir a utilização de 30 em 30 s enquanto ela está
-  em curso, para o aviso mudar sem recarregar a página; um pedido que falhe deixa o ecrã como estava. O texto
+  em curso (de 5 em 5 s enquanto a trotinete está fora do hub, SCRUM-92), para o aviso mudar sem recarregar a
+  página; um pedido que falhe deixa o ecrã como estava. O texto
   do aviso não diz os 10 min de antecedência (são configuráveis); o do atraso diz os 10 min da coima (BR8).
   Os avisos não se contradizem: se o hub fecha antes do fim previsto, o aviso de fim não diz «até às …»;
   depois do fim (`LATE`), o aviso do hub já não aparece (UC6).
@@ -177,7 +178,8 @@ As histórias do residente com ecrã (US01, US03, US04, US06 e US07) têm todas 
   trotinete sem sinal há mais de 1 minuto, ou hub sem coordenadas; aí a posição não é verificada. Também
   aparece antes de a trotinete sair do hub. As trotinetes registadas na aplicação não estão no simulador,
   por isso não enviam sinal. O simulador não move uma trotinete levantada: `scripts/demo-lock.sh` publica
-  as leituras de uma viagem, para mostrar a devolução.
+  as leituras de uma viagem, para mostrar a devolução. Falta o grupo confirmar o 1 minuto sem sinal
+  (`docs/po-decisions.md`, pergunta 9).
 - Valores «proposta» em `application.properties` (`alocar.pricing.*`): 0,05 €/min, coima 0,20 € por
   minuto de atraso a partir de 10 min, duração entre 10 e 480 min. Confirmar com o grupo.
 - US01: quem adere escolhe a password com que entra (15 a 64 caracteres, sem regras de composição,
