@@ -50,6 +50,7 @@ report; [`docs/traceability.md`](docs/traceability.md) maps the rules to their t
 | `load-tests/` | k6 load test against the SLOs, see [docs/load-tests.md](docs/load-tests.md) |
 | `docs/`     | Our reports (`reports/`), diagrams (`diagrams/`), course material |
 | `observability/` | Prometheus scrape config and Grafana provisioning + dashboard |
+| `scripts/`  | Setup check, CI and staging helpers, demo of the return by the lock |
 | `.github/`  | CI workflow, Dependabot, pull request template              |
 
 ## Running locally
@@ -75,6 +76,19 @@ cd backend && ./mvnw verify
 # Frontend only
 cd frontend && npm ci && npm run lint && npm test && npm run dev
 ```
+
+### Showing the return by the lock (US04)
+
+Locking a scooter back at its pick-up hub ends the use. The simulator never moves a scooter that a
+resident picked up, so a script publishes the readings of one ride. With the whole stack running, log in
+as `tiago.mendes.1@exemplo.pt`, pick up TR-001 at Hub Bloco A and open «Utilização em curso»; then, from
+the repository root:
+
+```bash
+scripts/demo-lock.sh TR-001   # the scooter leaves the hub; press Enter to lock it back
+```
+
+The simulator is stopped during the ride and started again at the end.
 
 ### Logging in locally
 
