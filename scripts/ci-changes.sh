@@ -40,7 +40,10 @@ if [ $# -ge 1 ]; then
   changed=$(cat "$1")
 else
   [ "${GITHUB_EVENT_NAME:-}" = pull_request ] || all "event ${GITHUB_EVENT_NAME:-unknown}, not a pull request"
-  changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null) || all "the changed files cannot be worked out"
+  # --no-renames: a moved file counts at its old path too. -z: paths verbatim, never quoted (git
+  # quotes a path with accents, e.g. "backend/a\303\247.java", and ^backend/ would miss it).
+  changed=$(git diff -z --no-renames --name-only HEAD^1 HEAD 2>/dev/null | tr '\0' '\n') ||
+    all "the changed files cannot be worked out"
 fi
 
 [ -n "$changed" ] || all "no changed file found"
