@@ -5,6 +5,8 @@
 skinparam defaultFontName Arial
 skinparam shadowing false
 skinparam dpi 150
+' Blank space on the right of a label, so it does not sit on the «possível roubo» → «em manutenção» arrow.
+!$gap = "<U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>"
 
 state "disponível" as disponivel
 state "em uso" as emuso
@@ -21,7 +23,9 @@ manutencao --> disponivel : ticket fechado (UC9)
 disponivel --> roubo : leitura a mais de 50 m do hub (BR10)
 roubo --> disponivel : volta ao hub, ou o franqueado\nmarca-a como recuperada
 roubo --> retirada : o franqueado dá-a como perdida
-emuso --> retirada : 48 h de atraso: o franqueado\ndá-a como perdida (BR8)
+emuso --> retirada : 48 h de atraso:$gap\no franqueado dá-a$gap\ncomo perdida (BR8)$gap
 retirada --> disponivel : volta até 14 dias depois, coima por\nperda perdoada [há lugar no hub]
+roubo --> manutencao : volta com\nticket aberto
+retirada --> manutencao : volta com\nticket aberto
 retirada --> [*]
 @enduml
