@@ -86,14 +86,18 @@ public class UseService {
      * <p>US15: a scooter that is no longer available is recorded as a pick-up refused for lack of
      * scooters, and that refusal must stay although the request fails, so that exception does not roll
      * back. Everything before the availability check only reads.
+     *
+     * <p>SCRUM-1150: the resident and the scooter are locked first, always in this order. Of two pick-ups
+     * at once, the second waits and then sees the use the first one started, so it is refused (BR3 or BR6)
+     * before it pays, instead of failing on the unique indexes of the active uses.
      */
     @Transactional(noRollbackFor = ScooterNotAvailableException.class)
     public Use start(Long residentId, Long scooterId, int durationMinutes) {
         Resident resident = residentRepository
-                .findById(residentId)
+                .findByIdForUpdate(residentId)
                 .orElseThrow(() -> new NotFoundException("Resident " + residentId + " not found"));
         Scooter scooter = scooterRepository
-                .findById(scooterId)
+                .findByIdForUpdate(scooterId)
                 .orElseThrow(() -> new NotFoundException("Scooter " + scooterId + " not found"));
         Hub hub = scooter.getHub();
         Tariff tariff = hub.getSubfleet().getFranchise().tariff(networkTariff);
@@ -107,6 +111,11 @@ public class UseService {
         if (!Objects.equals(hub.getSubfleet().getId(), resident.getSubfleet().getId())) {
             throw new BusinessRuleException("BR2", "A trotinete não pertence à subfrota do residente");
         }
+        // Before the scooter: a resident asking twice for the same one already has it, so that is not a
+        // refusal for lack of scooters (US15).
+        if (useRepository.existsByResidentIdAndEndedAtIsNull(residentId)) {
+            throw new BusinessRuleException("BR6", "O residente já tem uma utilização ativa");
+        }
         if (!scooter.isAvailable()) {
             refusalRepository.save(new PickUpRefusal(hub, clock.instant()));
             throw new ScooterNotAvailableException();
@@ -117,9 +126,6 @@ public class UseService {
         }
         if (!hub.coversPeriod(start, start.plusMinutes(durationMinutes))) {
             throw new BusinessRuleException("BR5", "A utilização tem de terminar antes de o hub fechar");
-        }
-        if (useRepository.existsByResidentIdAndEndedAtIsNull(residentId)) {
-            throw new BusinessRuleException("BR6", "O residente já tem uma utilização ativa");
         }
 
         long price = tariff.priceFor(durationMinutes);
@@ -168,7 +174,12 @@ public class UseService {
         // during a use, when it detects a fault itself (telemetry FAULT_RAISED). With an open ticket it
         // goes to MAINTENANCE instead of AVAILABLE when returned, so nobody picks it up before the
         // technician closes the ticket (BR11). The fine and the charge do not change.
-        Scooter scooter = use.getScooter();
+        // Locked before looking for the ticket: a fault detected while the fine is being paid waits for the
+        // return, and then sends the scooter to maintenance itself.
+        Long scooterId = use.getScooter().getId();
+        Scooter scooter = scooterRepository
+                .findByIdForUpdate(scooterId)
+                .orElseThrow(() -> new NotFoundException("Scooter " + scooterId + " not found"));
         if (tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())) {
             scooter.giveBackForRepair();
         } else {
@@ -227,7 +238,7 @@ public class UseService {
     /**
      * US12: the lost scooter came back intact within alocar.pricing.loss-waiver-window of being declared
      * lost, and the franchisee waives the loss fine: a paid one is refunded, one the resident still owes
-     * (declined) is cancelled. The scooter is available again if its hub has room (US11); otherwise it stays
+     * (declined) is cancelled. The scooter is back in the fleet if its hub has room (US11); otherwise it stays
      * retired until there is one (SCRUM-1019), so the resident never loses the waiver over the hub's places.
      */
     public Use waiveLossFine(Long useId) {
@@ -257,7 +268,7 @@ public class UseService {
             throw new BusinessRuleException(REFUND_DECLINED, "O serviço de pagamentos recusou a devolução");
         }
         if (hasRoomAt(use.getScooter().getHub())) {
-            use.getScooter().returnFound();
+            putBack(use.getScooter());
         }
         LOG.atInfo()
                 .addKeyValue("useId", use.getId())
@@ -285,7 +296,7 @@ public class UseService {
             throw new BusinessRuleException(
                     FleetService.HUB_FULL, "O hub está cheio: transfira uma trotinete antes de pôr esta de volta");
         }
-        use.getScooter().returnFound();
+        putBack(use.getScooter());
         LOG.atInfo().addKeyValue("useId", use.getId()).log("Lost scooter back at its hub");
         return use;
     }
@@ -332,6 +343,19 @@ public class UseService {
         }
         paymentRepository.save(
                 new Payment(use, kind, amount, paid ? PaymentStatus.PAID : PaymentStatus.DECLINED, now));
+    }
+
+    /**
+     * US12: the lost scooter is at its hub again: available, or in maintenance if it has an open ticket
+     * (BR11). It is locked first, so a fault it detects at this moment waits for this.
+     */
+    private void putBack(Scooter scooter) {
+        scooterRepository.findByIdForUpdate(scooter.getId());
+        boolean faulty = tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId());
+        scooter.returnFound();
+        if (faulty) {
+            scooter.reportFault();
+        }
     }
 
     /**

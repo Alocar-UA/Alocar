@@ -69,7 +69,14 @@ const DONE: Record<AlertAction | 'ticket', (code: string) => string> = {
   ticket: (code) => `Ticket de manutenção aberto para a ${code}`,
 };
 
+/** BR11: a scooter that comes back with an open ticket is repaired before it is available. */
+const IN_MAINTENANCE = 'está em manutenção, com um ticket aberto';
+
 const formatDelay = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+
+/** What became of a lost scooter that is back at its hub. */
+const stateOf = (use: OverdueUse) =>
+  use.scooterStatus === 'MAINTENANCE' ? IN_MAINTENANCE : 'está disponível';
 
 /** Where a scooter that was not returned stands: late, lost, or (SCRUM-1019) waiting for a place. */
 function situationOf(use: OverdueUse): string {
@@ -237,7 +244,15 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
     setFeedback(null);
     setActing(`alert-${alert.id}`);
     try {
-      await (action === 'ticket' ? openAlertTicket(alert.id) : closeAlert(alert.id, action));
+      let message = DONE[action](alert.scooterCode);
+      if (action === 'ticket') {
+        await openAlertTicket(alert.id);
+      } else {
+        const closed = await closeAlert(alert.id, action);
+        if (action === 'recovery' && closed.scooterStatus === 'MAINTENANCE') {
+          message = `${alert.scooterCode} recuperada: ${IN_MAINTENANCE}`;
+        }
+      }
       // The alert is closed; the scooter's new state comes with the next refresh.
       if (followed?.id === alert.id) follow(null);
       setLoad((current) =>
@@ -251,7 +266,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
             }
           : current,
       );
-      setFeedback({ kind: 'done', message: DONE[action](alert.scooterCode) });
+      setFeedback({ kind: 'done', message });
     } catch (error) {
       setFeedback({
         kind: 'error',
@@ -283,7 +298,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
         });
       } else if (action === 'loss-waiver') {
         const waived = await waiveLossFine(use.useId);
-        const back = waived.scooterStatus === 'AVAILABLE';
+        const back = waived.scooterStatus !== 'RETIRED';
         // SCRUM-1019: with the hub full, the fine is waived all the same and the scooter waits.
         replaceOverdue((list) =>
           back
@@ -294,16 +309,16 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
           kind: 'done',
           message: `Coima por perda da ${use.scooterCode} perdoada a ${use.residentName}: ${
             back
-              ? 'a trotinete está disponível'
+              ? `a trotinete ${stateOf(waived)}`
               : 'o hub está cheio, a trotinete espera por um lugar'
           }`,
         });
       } else {
-        await returnLostScooter(use.useId);
+        const returned = await returnLostScooter(use.useId);
         replaceOverdue((list) => list.filter((u) => u.useId !== use.useId));
         setFeedback({
           kind: 'done',
-          message: `${use.scooterCode} voltou ao ${use.hubName}: está disponível`,
+          message: `${use.scooterCode} voltou ao ${use.hubName}: ${stateOf(returned)}`,
         });
       }
     } catch (error) {
@@ -462,7 +477,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
       <p>
         <small>
           {canAct
-            ? 'Possível roubo: «Recuperada» volta a pôr a trotinete disponível (use-a com a trotinete já no hub: longe dele, a leitura seguinte abre outro alerta), «Perdida» tira-a da frota de vez; se voltar ao hub, o alerta fecha sozinho. Excesso de velocidade: descarte o alerta ou abra um ticket de manutenção.'
+            ? 'Possível roubo: «Recuperada» volta a pôr a trotinete disponível (use-a com a trotinete já no hub: longe dele, a leitura seguinte abre outro alerta), «Perdida» tira-a da frota de vez; se voltar ao hub, o alerta fecha sozinho. Se tiver um ticket aberto, fica em manutenção. Excesso de velocidade: descarte o alerta ou abra um ticket de manutenção.'
             : 'O franqueado trata os alertas; aqui só se consultam.'}
         </small>
       </p>
@@ -529,7 +544,7 @@ export function MapPage({ franchiseId, subfleetId }: Scope) {
       <p>
         <small>
           {canAct
-            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 14 dias, «Perdoar coima» devolve a coima por perda (ou anula-a, se o residente não a conseguiu pagar) e volta a pô-la disponível; se o hub estiver cheio, a coima é perdoada na mesma e a trotinete espera por um lugar: «Pôr de volta no hub» quando houver.'
+            ? '«Dar como perdida» termina a utilização e cobra ao residente a coima por atraso e a coima por perda. Se a trotinete voltar inteira dentro de 14 dias, «Perdoar coima» devolve a coima por perda (ou anula-a, se o residente não a conseguiu pagar) e volta a pô-la disponível; se o hub estiver cheio, a coima é perdoada na mesma e a trotinete espera por um lugar: «Pôr de volta no hub» quando houver. Se tiver um ticket aberto, fica em manutenção.'
             : 'O franqueado decide se a trotinete fica perdida e se perdoa a coima; aqui só se consulta.'}
         </small>
       </p>

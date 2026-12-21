@@ -64,13 +64,14 @@ public class MaintenanceService {
      * later than the scooter's last repair (a delayed or repeated event). Returns the ticket opened.
      */
     public Optional<MaintenanceTicket> openDetectedFault(String scooterCode, String description, Instant detectedAt) {
-        Optional<Scooter> found = scooters.findByCode(scooterCode);
+        // Locked: a pick-up being paid ends first, and then the ticket opens on a scooter in use.
+        Optional<Scooter> found = scooters.findByCodeForUpdate(scooterCode);
         if (found.isEmpty()) {
             LOG.debug("Fault of unknown scooter {} ignored", scooterCode);
             return Optional.empty();
         }
         Scooter scooter = found.get();
-        if (tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())) {
+        if (hasOpenTicket(scooter.getId())) {
             LOG.info("Fault of {} ignored: it already has an open ticket", scooterCode);
             return Optional.empty();
         }
@@ -85,6 +86,12 @@ public class MaintenanceService {
         }
         String text = description.length() > MAX_DESCRIPTION ? description.substring(0, MAX_DESCRIPTION) : description;
         return Optional.of(tickets.save(MaintenanceTicket.open(scooter, text, clock.instant(), policy)));
+    }
+
+    /** BR11: whether the scooter has a fault that was not repaired yet. */
+    @Transactional(readOnly = true)
+    public boolean hasOpenTicket(Long scooterId) {
+        return tickets.existsByScooterIdAndClosedAtIsNull(scooterId);
     }
 
     /** The open tickets of a franchise, the nearest deadline first. */

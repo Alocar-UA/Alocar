@@ -109,7 +109,7 @@ public class AlertService {
             }
         } else if (!away && scooter.getStatus() == ScooterStatus.POSSIBLE_THEFT) {
             openAlert(scooter, AlertKind.THEFT).ifPresent(alert -> alert.recover(clock.instant()));
-            scooter.recover();
+            recover(scooter);
             scooters.saveAndFlush(scooter);
             LOG.info("Scooter {} is back at its hub; possible theft closed", scooter.getCode());
         }
@@ -144,12 +144,12 @@ public class AlertService {
         return ticket;
     }
 
-    /** THEFT: the franchisee found the scooter; it is available again. */
+    /** THEFT: the franchisee found the scooter; it is available again, or in maintenance (see recover). */
     public ScooterAlert markRecovered(Long alertId) {
         ScooterAlert alert = openAlert(alertId, AlertKind.THEFT);
         alert.recover(clock.instant());
         if (alert.getScooter().getStatus() == ScooterStatus.POSSIBLE_THEFT) {
-            alert.getScooter().recover();
+            recover(alert.getScooter());
         }
         return alert;
     }
@@ -186,6 +186,19 @@ public class AlertService {
             throw new NotFoundException("Subfleet " + subfleetId + " not found");
         }
         return alerts.findOfSubfleet(subfleetId, status);
+    }
+
+    /**
+     * The scooter that may have been stolen is back: available, or in maintenance if it has an open ticket
+     * (BR11). It is locked first, so a fault it detects at this moment waits for this.
+     */
+    private void recover(Scooter scooter) {
+        scooters.findByIdForUpdate(scooter.getId());
+        boolean faulty = maintenance.hasOpenTicket(scooter.getId());
+        scooter.recover();
+        if (faulty) {
+            scooter.reportFault();
+        }
     }
 
     private Optional<ScooterAlert> openAlert(Scooter scooter, AlertKind kind) {

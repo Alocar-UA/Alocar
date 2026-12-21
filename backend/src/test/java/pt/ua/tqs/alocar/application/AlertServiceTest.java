@@ -198,6 +198,22 @@ class AlertServiceTest {
         verify(scooters).saveAndFlush(flagged);
     }
 
+    /** BR11: the scooter detected a fault while it was away, so it cannot be picked up yet. */
+    @Test
+    @Requirement("SCRUM-101")
+    void br11AScooterBackAtItsHubWithAnOpenTicketGoesToMaintenance() {
+        Scooter flagged = scooter(ScooterStatus.POSSIBLE_THEFT);
+        ScooterAlert theft = ScooterAlert.theft(flagged, AWAY, RECORDED.minusSeconds(60));
+        when(alerts.findByScooterIdAndKindAndStatus(6L, AlertKind.THEFT, AlertStatus.OPEN))
+                .thenReturn(Optional.of(theft));
+        when(maintenance.hasOpenTicket(6L)).thenReturn(true);
+
+        service.onReading(flagged, NEAR, 0.0, RECORDED);
+
+        assertThat(theft.getStatus()).isEqualTo(AlertStatus.RECOVERED);
+        assertThat(flagged.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
+    }
+
     @Test
     @Requirement("SCRUM-100")
     void aScooterStillAwayKeepsItsTheftAlert() {
@@ -278,6 +294,19 @@ class AlertServiceTest {
 
         assertThat(alert.getStatus()).isEqualTo(AlertStatus.RECOVERED);
         assertThat(flagged.getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void br11AScooterFoundWithAnOpenTicketGoesToMaintenance() {
+        Scooter flagged = scooter(ScooterStatus.POSSIBLE_THEFT);
+        ScooterAlert alert = stored(ScooterAlert.theft(flagged, AWAY, RECORDED));
+        when(maintenance.hasOpenTicket(6L)).thenReturn(true);
+
+        service.markRecovered(ALERT);
+
+        assertThat(alert.getStatus()).isEqualTo(AlertStatus.RECOVERED);
+        assertThat(flagged.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     @Test

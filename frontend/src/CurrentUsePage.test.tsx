@@ -44,6 +44,7 @@ const ACTIVE: Use = {
   fineCents: null,
   active: true,
   hubClosesBeforeExpectedEnd: false,
+  returnWarning: null,
 };
 
 const PREVIOUS: Use = {
@@ -137,8 +138,186 @@ describe('CurrentUsePage', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     sessionStorage.clear();
+  });
+
+  // --- US05: the warnings about the end of the chosen time ---
+
+  function useActiveUse(use: Partial<Use>) {
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, ...use }]) });
+  }
+
+  it('warns when the chosen time ends soon (US05)', async () => {
+    useActiveUse({ returnWarning: 'ENDS_SOON' });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O tempo escolhido está a acabar: devolva a trotinete no Hub Bloco A até às 14:30.',
+    );
+  });
+
+  it('warns that the time is over and the fine starts at 10 min late (US05, BR8)', async () => {
+    useActiveUse({ returnWarning: 'LATE' });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O tempo acabou às 14:30. Devolva a trotinete no Hub Bloco A: com 10 min de atraso ou mais paga coima.',
+    );
+  });
+
+  it('shows no warning while there is time left', async () => {
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    expect(screen.queryByRole('region', { name: 'Avisos' })).not.toBeInTheDocument();
+  });
+
+  it('warns when the hub now closes before the expected end (US09)', async () => {
+    useActiveUse({ hubClosesBeforeExpectedEnd: true });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O horário do Hub Bloco A mudou e o hub fecha antes do fim previsto: devolva a trotinete antes de fechar.',
+    );
+  });
+
+  it('when the hub closes before the end, does not tell to return by the end (US05, US09)', async () => {
+    useActiveUse({ returnWarning: 'ENDS_SOON', hubClosesBeforeExpectedEnd: true });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent(
+      'O tempo escolhido está a acabar: devolva a trotinete no Hub Bloco A.',
+    );
+    expect(warnings).toHaveTextContent('devolva a trotinete antes de fechar.');
+    expect(warnings).not.toHaveTextContent('até às 14:30');
+  });
+
+  it('once late, does not tell to return before the hub closes (US05, US09)', async () => {
+    useActiveUse({ returnWarning: 'LATE', hubClosesBeforeExpectedEnd: true });
+    renderPage();
+
+    const warnings = await screen.findByRole('region', { name: 'Avisos' });
+    expect(warnings).toHaveTextContent('O tempo acabou às 14:30.');
+    expect(warnings).not.toHaveTextContent('antes de fechar');
+  });
+
+  it('updates the warning without reloading the page (US05)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let warning: Use['returnWarning'] = null;
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, returnWarning: warning }]),
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    expect(screen.queryByRole('region', { name: 'Avisos' })).not.toBeInTheDocument();
+
+    warning = 'ENDS_SOON';
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await screen.findByRole('region', { name: 'Avisos' })).toHaveTextContent(
+      'O tempo escolhido está a acabar',
+    );
+
+    warning = 'LATE';
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await screen.findByText(/^O tempo acabou às 14:30\./)).toBeInTheDocument();
+    // The hubs are read once; only the uses are asked again.
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/hubs')).toHaveLength(1);
+  });
+
+  it('after a refresh with another use, names the hub of that use (BR7)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Returned on another device and a new scooter picked up at Hub Bloco B within the 30 s.
+    let current: Use = ACTIVE;
+    const atHubB: Use = {
+      ...ACTIVE,
+      id: 12,
+      scooterId: 2,
+      scooterCode: 'TR-002',
+      hubId: 2,
+      expectedEndAt: '2026-12-08T15:00:00Z',
+      returnWarning: 'ENDS_SOON',
+    };
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [current]),
+      'POST /api/v1/uses/12/return': () => reply(200, { ...atHubB, active: false }),
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+
+    current = atHubB;
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(
+      await screen.findByRole('button', { name: 'Devolver no Hub Bloco B' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Hub').nextElementSibling).toHaveTextContent('Hub Bloco B');
+    expect(screen.getByRole('region', { name: 'Avisos' })).toHaveTextContent(
+      'devolva a trotinete no Hub Bloco B até às 15:00.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver no Hub Bloco B' }));
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST') ?? [];
+    expect(url).toBe('/api/v1/uses/12/return');
+    expect(JSON.parse(init?.body as string)).toEqual({ hubId: 2 });
+  });
+
+  it('announces a new warning to screen readers from a live region already on the page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let warning: Use['returnWarning'] = null;
+    useServer({
+      'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, returnWarning: warning }]),
+    });
+    const { container } = render(
+      <MemoryRouter>
+        <CurrentUsePage residentId={3} />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live).toBeEmptyDOMElement();
+
+    warning = 'ENDS_SOON';
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await screen.findByRole('region', { name: 'Avisos' });
+    expect(container.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live).toHaveTextContent('O tempo escolhido está a acabar');
+  });
+
+  it('stops asking once the scooter is returned', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderPage();
+    await giveBack();
+    await screen.findByRole('status');
+    const asked = fetchMock.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(90_000);
+
+    expect(fetchMock.mock.calls).toHaveLength(asked);
+  });
+
+  it('keeps the use on screen when a refresh fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let fail = false;
+    useServer({
+      'GET /api/v1/residents/3/uses': () =>
+        fail ? reply(500) : reply(200, [{ ...ACTIVE, returnWarning: 'ENDS_SOON' }]),
+    });
+    renderPage();
+    await screen.findByRole('region', { name: 'Avisos' });
+
+    fail = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(screen.getByRole('button', { name: 'Devolver no Hub Bloco A' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Avisos' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says when there is no use in progress and links to Levantar', async () => {

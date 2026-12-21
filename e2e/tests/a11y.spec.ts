@@ -9,6 +9,7 @@ import { JoinPage } from '../pages/JoinPage';
 import { LoginPage } from '../pages/LoginPage';
 import { NetworkPage } from '../pages/NetworkPage';
 import { PickUpPage } from '../pages/PickUpPage';
+import { ReportFaultPage } from '../pages/ReportFaultPage';
 import { TariffPage } from '../pages/TariffPage';
 import { DEMO } from '../support/accounts';
 import { demoPassword } from '../support/env';
@@ -106,6 +107,24 @@ test('the history page has no axe violations', story('SCRUM-94'), async ({ page,
   expect(await violationsOf(page)).toEqual([]);
 });
 
+test(
+  'the fault report page has no axe violations',
+  story('SCRUM-95'),
+  async ({ page, request }) => {
+    const resident = await newResidentWithScooter(request);
+    const login = new LoginPage(page);
+    await login.goto();
+    await login.signIn(resident.email, resident.password);
+    await expect(new AppShell(page).heading('Hubs')).toBeVisible();
+    const fault = new ReportFaultPage(page);
+    await fault.goto();
+    await fault.chooseHub(resident.hubName);
+    await expect(fault.scooter(resident.scooterCode)).toBeVisible();
+
+    expect(await violationsOf(page)).toEqual([]);
+  },
+);
+
 test('the opening hours form has no axe violations', task('SCRUM-359'), async ({ page }) => {
   await signIn(page, DEMO.manager.email);
   await page
@@ -123,6 +142,7 @@ test('the fleet page has no axe violations', task('SCRUM-359'), async ({ page })
   await expect(page).toHaveURL(/\/franqueado\/frota$/);
   await expect(new AppShell(page).heading('Frota da franquia')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Registar hub' })).toBeVisible();
+  await expect(page.getByLabel('Link de adesão')).toBeVisible();
 
   expect(await violationsOf(page)).toEqual([]);
 });
