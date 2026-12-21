@@ -22,8 +22,10 @@ export function InviteHolder({ franchises, onInvited }: Props) {
       onInvited={onInvited}
     >
       <p>
-        Para uma franquia sem titular ou cujo titular ainda não ativou a conta. O link anterior
-        deixa de funcionar.
+        <small>
+          Para uma franquia sem titular ou cujo titular ainda não ativou a conta. O link anterior
+          deixa de funcionar.
+        </small>
       </p>
     </InviteForm>
   );
