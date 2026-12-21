@@ -6,11 +6,13 @@
 # A job is needed when the pull request changes a file it depends on. Everything runs when:
 #   - the event is not a pull request (push to main, manual run): cd.yml needs backend, frontend
 #     and smoke-test to have passed, not been skipped, on the commit of main it deploys;
-#   - the pull request changes the CI itself (this script or ci.yml);
+#   - the pull request changes the CI itself (this script or ci.yml), or a file every subproject
+#     reads (.editorconfig, which Prettier follows, and .gitattributes);
 #   - the changed files cannot be worked out.
 # With no argument, the changed files are those of the merge commit GitHub builds for the pull
 # request (HEAD) against its first parent, the tip of the base branch: exactly what the pull
-# request would change. The argument (one path per line) is for trying the rules locally.
+# request would change. Moving a pull request to another base (event "edited") runs CI again, so
+# the jobs are always worked out against the base it will be merged into. The argument (one path per line) is for trying the rules locally.
 set -euo pipefail
 
 JOBS=(backend frontend simulator contract dependency_scan smoke_test e2e_code load_test_code)
@@ -27,6 +29,7 @@ declare -A PATHS=(
   [load_test_code]='^load-tests/'
 )
 CI_ITSELF='^\.github/workflows/ci\.yml$|^scripts/ci-changes\.sh$'
+REPO_WIDE='^\.editorconfig$|^\.gitattributes$'
 
 all() {
   echo "Running every job: $1" >&2
@@ -49,6 +52,9 @@ fi
 [ -n "$changed" ] || all "no changed file found"
 if grep -Eq "$CI_ITSELF" <<<"$changed"; then
   all "the pull request changes the CI itself"
+fi
+if grep -Eq "$REPO_WIDE" <<<"$changed"; then
+  all "the pull request changes a file every subproject reads"
 fi
 
 for job in "${JOBS[@]}"; do

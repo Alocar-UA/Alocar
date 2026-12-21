@@ -10,8 +10,8 @@ name: CI
 # SCRUM-1152: on a pull request, whatever its base branch, a job runs only when the pull request
 # changes a file it depends on (job changes, scripts/ci-changes.sh); a docs-only pull request runs
 # none of them. A skipped job counts as passed for a required check. Pushes to main, manual runs and
-# pull requests that change the CI itself run every job, and so does any run where the job changes
-# fails: the jobs below run unless changes said "false".
+# pull requests that change the CI itself, .editorconfig or .gitattributes run every job, and so does
+# any run where the job changes fails: the jobs below run unless changes said "false".
 # The end-to-end tests and the load test run on the VM against staging after each merge into main
 # (staging.yml), not here: CI only checks their code (jobs e2e-code and load-test-code).
 # SonarQube and Xray run for pull requests to main and for main only (see their steps). A manual
@@ -21,6 +21,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    # edited: moving a pull request to another base (e.g. a stacked pull request onto main) works
+    # out its jobs again against the new base; otherwise jobs skipped against the old base would
+    # still count as passed. Editing the title or description runs it again too.
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
 # A new push to the same branch or PR cancels the run still going (or waiting) for the

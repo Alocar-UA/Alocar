@@ -40,7 +40,8 @@
 
 In a pull request, CI runs only the jobs whose files the pull request changes (`scripts/ci-changes.sh`):
 a docs-only pull request runs none, and a skipped required check counts as passed. A push to main, a
-manual run and a pull request that changes the CI itself run every job.
+manual run and a pull request that changes the CI itself, `.editorconfig` or `.gitattributes` run
+every job. Moving a pull request to another base runs CI again against the new base.
 
 ## Review checklist
 
