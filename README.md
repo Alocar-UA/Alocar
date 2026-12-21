@@ -93,7 +93,8 @@ TR-006, at Hub Garagem Central, sends no signal on purpose, for two other demons
   the franchisee closes the ticket.
 - **A theft:** with TR-006 available, `docker compose --profile demo up -d simulator-speeding`. It leaves its hub
   at 60 km/h and opens a speeding and a theft alert on the franchisee's map. `docker compose --profile demo stop
-  simulator-speeding` ends it. On the VM: [docs/deployment.md](docs/deployment.md).
+  simulator-speeding` ends it; if TR-006 was away at that moment, mark it «Recuperada» on the map to use it again.
+  On the VM: [docs/deployment.md](docs/deployment.md).
 
 ### Logging in locally
 
