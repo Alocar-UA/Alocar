@@ -6,13 +6,17 @@ import {
   type RegisteredFranchise,
 } from './api';
 import { ActivationLink } from './ActivationLink';
+import { InviteHolder } from './InviteHolder';
 
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'loaded'; franchises: Franchise[] };
 
-/** The franchisor lists the franchises and registers a new one, handing the holder an activation link. */
+/**
+ * US16: the franchisor lists the franchises, registers a new one, handing the holder an activation
+ * link, and invites the holder again when that link was lost or expired.
+ */
 export function FranchisesPage() {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [city, setCity] = useState('');
@@ -98,6 +102,10 @@ export function FranchisesPage() {
           />
         )}
       </section>
+      {state.status === 'loaded' && state.franchises.length > 0 && (
+        // The new link may replace the one of the registration, so that one is not shown any more.
+        <InviteHolder franchises={state.franchises} onInvited={() => setRegistered(null)} />
+      )}
     </>
   );
 }

@@ -80,7 +80,8 @@ describe('FranchisesPage', () => {
     expect(await screen.findByLabelText('Link de ativação')).toHaveValue(
       `${window.location.origin}/ativar?token=tok-2`,
     );
-    expect(await screen.findByText('Braga')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Franquias' });
+    expect(await within(list).findByText('Braga')).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')!;
     expect(post[0]).toBe('/api/v1/franchises');
     expect(JSON.parse(post[1].body)).toEqual({ city: 'Braga', holderEmail: 'titular@braga.pt' });

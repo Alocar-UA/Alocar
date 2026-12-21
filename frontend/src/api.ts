@@ -390,6 +390,15 @@ export function registerFranchise(city: string, holderEmail: string): Promise<Re
   });
 }
 
+/** US16: a new activation link for the holder of a franchise without an active one. */
+export function inviteHolder(franchiseId: number, email: string): Promise<Invitation> {
+  return request<Invitation>(`/api/v1/franchises/${franchiseId}/holder`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ email }),
+  });
+}
+
 export function inviteManager(subfleetId: number, email: string): Promise<Invitation> {
   return request<Invitation>(`/api/v1/subfleets/${subfleetId}/manager`, {
     method: 'POST',
