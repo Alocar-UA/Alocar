@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { AppShell } from '../pages/AppShell';
 import { LoginPage } from '../pages/LoginPage';
+import { MaintenancePage } from '../pages/MaintenancePage';
 import { MapPage } from '../pages/MapPage';
 import { DEMO } from '../support/accounts';
 import { addScooter, apiAs, createSubfleet, myFranchiseId, registerHub } from '../support/api';
@@ -34,6 +35,20 @@ async function scooterOnTheMap(request: APIRequestContext) {
     longitude: HUB.lon,
   });
   return (await addScooter(franchisee, hub.id)).code;
+}
+
+/** The backend reads the fault from the broker, so its ticket takes a moment to open. */
+async function untilTheTicketIsOpen(request: APIRequestContext, code: string) {
+  const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
+  const franchiseId = await myFranchiseId(franchisee);
+  await expect
+    .poll(async () => {
+      const tickets = (await franchisee.get(
+        `/api/v1/franchises/${franchiseId}/maintenance-tickets`,
+      )) as { scooterCode: string }[];
+      return tickets.map((ticket) => ticket.scooterCode);
+    })
+    .toContain(code);
 }
 
 async function openMapAs(page: Page, email: string) {
@@ -88,22 +103,44 @@ test(
       await expect(map.scooter(code)).toContainText('possível roubo');
 
       await readings.fault(code, 'BRAKE_WEAR');
-      const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
-      const franchiseId = await myFranchiseId(franchisee);
-      await expect
-        .poll(async () => {
-          const tickets = (await franchisee.get(
-            `/api/v1/franchises/${franchiseId}/maintenance-tickets`,
-          )) as { scooterCode: string }[];
-          return tickets.map((ticket) => ticket.scooterCode);
-        })
-        .toContain(code);
+      await untilTheTicketIsOpen(request, code);
 
       await map.act(code, 'Recuperada');
       await expect(map.status).toHaveText(
         `${code} recuperada: está em manutenção, com um ticket aberto`,
       );
       await expect(map.scooter(code)).toContainText('em manutenção', { timeout: 10_000 });
+    } finally {
+      await readings.close();
+    }
+  },
+);
+
+test(
+  'the ticket of a scooter lost for good is closed and the scooter stays out of the fleet',
+  links({ stories: ['SCRUM-101'], tasks: ['SCRUM-1187'] }),
+  async ({ page, request }) => {
+    const code = await scooterOnTheMap(request);
+    const readings = await telemetry();
+    try {
+      await readings.reading(code, north(HUB, 300), 15);
+      const map = await openMapAs(page, DEMO.franchisee.email);
+      await expect(map.scooter(code)).toContainText('possível roubo');
+      await readings.fault(code, 'BRAKE_WEAR');
+      await untilTheTicketIsOpen(request, code);
+
+      page.once('dialog', (dialog) => dialog.accept());
+      await map.act(code, 'Perdida');
+      await expect(map.status).toHaveText(`${code} dada como perdida: saiu da frota`);
+
+      const maintenance = new MaintenancePage(page);
+      await maintenance.open();
+      await expect(maintenance.ticketOf(code)).toContainText('(retirada da frota)');
+      await maintenance.close(code);
+      await expect(maintenance.status).toHaveText(
+        `Ticket fechado: a ${code} continua retirada da frota`,
+      );
+      await expect(maintenance.ticketOf(code)).toHaveCount(0);
     } finally {
       await readings.close();
     }

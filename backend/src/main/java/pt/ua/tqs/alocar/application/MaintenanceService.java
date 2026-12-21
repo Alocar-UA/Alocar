@@ -134,6 +134,13 @@ public class MaintenanceService {
             throw new BusinessRuleException(TICKET_CLOSED, "O ticket já está fechado");
         }
         Scooter scooter = ticket.getScooter();
+        if (scooter.getStatus() == ScooterStatus.RETIRED) {
+            // Lost for good, so there is nothing to repair. Locked: if it comes back at this moment (US12)
+            // it is refused here, and the scooter is not left in maintenance without a ticket.
+            scooters.findByIdForUpdate(scooter.getId());
+            ticket.close(clock.instant());
+            return ticket;
+        }
         if (scooter.getStatus() != ScooterStatus.MAINTENANCE) {
             throw new BusinessRuleException(
                     SCOOTER_NOT_IN_MAINTENANCE, "A trotinete não está em manutenção; o ticket não pode ser fechado");

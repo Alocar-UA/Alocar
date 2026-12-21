@@ -21,7 +21,8 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('pt-PT');
 
 /**
  * US13 (UC9): the franchisee follows the open maintenance tickets of the franchise and closes each
- * one once the scooter is repaired, which makes it available again (BR11). The manager of a
+ * one once the scooter is repaired, which makes it available again (BR11), or once a lost scooter will
+ * not come back. The manager of a
  * residence follows the tickets of its scooters, without closing them (BR12).
  */
 export function MaintenancePage({ franchiseId, subfleetId }: Scope) {
@@ -60,7 +61,7 @@ export function MaintenancePage({ franchiseId, subfleetId }: Scope) {
     setFeedback(null);
     setClosing(ticket.id);
     try {
-      await closeMaintenanceTicket(ticket.id);
+      const closed = await closeMaintenanceTicket(ticket.id);
       setLoad((current) =>
         current.status === 'loaded'
           ? { ...current, tickets: current.tickets.filter((t) => t.id !== ticket.id) }
@@ -68,7 +69,9 @@ export function MaintenancePage({ franchiseId, subfleetId }: Scope) {
       );
       setFeedback({
         kind: 'done',
-        message: `Ticket fechado: a ${ticket.scooterCode} está disponível`,
+        message: `Ticket fechado: a ${ticket.scooterCode} ${
+          closed.scooterStatus === 'RETIRED' ? 'continua retirada da frota' : 'está disponível'
+        }`,
       });
     } catch (error) {
       setFeedback({
@@ -103,7 +106,10 @@ export function MaintenancePage({ franchiseId, subfleetId }: Scope) {
           <tbody>
             {tickets.map((ticket) => (
               <tr key={ticket.id}>
-                <td>{ticket.scooterCode}</td>
+                <td>
+                  {ticket.scooterCode}
+                  {ticket.scooterStatus === 'RETIRED' && ' (retirada da frota)'}
+                </td>
                 <td>{ticket.hubName}</td>
                 <td>{ticket.description}</td>
                 <td>{formatDate(ticket.openedAt)}</td>
@@ -126,7 +132,7 @@ export function MaintenancePage({ franchiseId, subfleetId }: Scope) {
       <p>
         <small>
           {canClose
-            ? 'Fechar o ticket depois da reparação volta a pôr a trotinete disponível; enquanto está aberto, a trotinete não pode ser levantada.'
+            ? 'Fechar o ticket depois da reparação volta a pôr a trotinete disponível; enquanto está aberto, a trotinete não pode ser levantada. Uma trotinete perdida continua retirada da frota depois de fechar o ticket; se ainda puder voltar, deixe-o aberto, para ela ser reparada primeiro.'
             : 'Enquanto o ticket está aberto, a trotinete não pode ser levantada; o franqueado fecha-o depois da reparação.'}
         </small>
       </p>

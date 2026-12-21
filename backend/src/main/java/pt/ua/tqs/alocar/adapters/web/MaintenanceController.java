@@ -53,8 +53,9 @@ public class MaintenanceController {
 
     /**
      * The technician repaired the scooter: the ticket closes and the scooter is available again
-     * (BR11). 409 TICKET_CLOSED if it was already closed, SCOOTER_NOT_IN_MAINTENANCE if the scooter
-     * is not in maintenance (for instance, in use).
+     * (BR11). The ticket of a lost scooter closes too, and the scooter stays retired (scooterStatus). 409
+     * TICKET_CLOSED if it was already closed, SCOOTER_NOT_IN_MAINTENANCE if the scooter is in use or may
+     * have been stolen, SCOOTER_NOT_AVAILABLE if it changed meanwhile.
      */
     @PostMapping("/api/v1/maintenance-tickets/{ticketId}/close")
     @PreAuthorize("@scope.ticket(authentication, #ticketId)")

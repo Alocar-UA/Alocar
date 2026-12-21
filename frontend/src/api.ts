@@ -523,6 +523,8 @@ export interface MaintenanceTicket {
   id: number;
   scooterId: number;
   scooterCode: string;
+  /** RETIRED: the scooter is lost; its ticket closes and it stays out of the fleet. */
+  scooterStatus: ScooterStatus;
   hubId: number;
   hubName: string;
   description: string;
