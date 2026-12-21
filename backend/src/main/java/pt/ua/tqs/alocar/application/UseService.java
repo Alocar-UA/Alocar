@@ -111,6 +111,11 @@ public class UseService {
         if (!Objects.equals(hub.getSubfleet().getId(), resident.getSubfleet().getId())) {
             throw new BusinessRuleException("BR2", "A trotinete não pertence à subfrota do residente");
         }
+        // Before the scooter: a resident asking twice for the same one already has it, so that is not a
+        // refusal for lack of scooters (US15).
+        if (useRepository.existsByResidentIdAndEndedAtIsNull(residentId)) {
+            throw new BusinessRuleException("BR6", "O residente já tem uma utilização ativa");
+        }
         if (!scooter.isAvailable()) {
             refusalRepository.save(new PickUpRefusal(hub, clock.instant()));
             throw new ScooterNotAvailableException();
@@ -121,9 +126,6 @@ public class UseService {
         }
         if (!hub.coversPeriod(start, start.plusMinutes(durationMinutes))) {
             throw new BusinessRuleException("BR5", "A utilização tem de terminar antes de o hub fechar");
-        }
-        if (useRepository.existsByResidentIdAndEndedAtIsNull(residentId)) {
-            throw new BusinessRuleException("BR6", "O residente já tem uma utilização ativa");
         }
 
         long price = tariff.priceFor(durationMinutes);
