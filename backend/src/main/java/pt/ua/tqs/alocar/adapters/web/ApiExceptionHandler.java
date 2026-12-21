@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.tqs.alocar.application.ActivationLinkInvalidException;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
+import pt.ua.tqs.alocar.application.FleetService;
 import pt.ua.tqs.alocar.application.InvalidCredentialsException;
 import pt.ua.tqs.alocar.application.InvalidPasswordException;
 import pt.ua.tqs.alocar.application.JoinLinkDisabledException;
@@ -85,12 +86,15 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, e.getMessage());
     }
 
-    /** Two residents tried to pick up the same scooter at the same time; the second one loses. */
+    /**
+     * The scooter changed after this request read it: returned, sent to maintenance, recovered. Never a
+     * pick-up refused by BR3, because a pick-up locks the scooter before it looks at it.
+     */
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    ProblemDetail concurrentPickUp(ObjectOptimisticLockingFailureException e) {
-        ProblemDetail problem =
-                ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "A trotinete acabou de ser levantada");
-        problem.setProperty("rule", "BR3");
+    ProblemDetail concurrentChange(ObjectOptimisticLockingFailureException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "A trotinete mudou de estado entretanto; tente de novo");
+        problem.setProperty("rule", FleetService.SCOOTER_NOT_AVAILABLE);
         return problem;
     }
 }

@@ -11,12 +11,15 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ScooterRepository extends JpaRepository<Scooter, Long> {
 
-    /** US03: locks the scooter, so of two residents picking it up at once the second sees it in use (BR3). */
+    /**
+     * US03: locks the scooter, so of two residents picking it up at once the second sees it in use (BR3).
+     * US04: a fault detected during the return waits for it (BR11).
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Scooter s where s.id = :id")
     Optional<Scooter> findByIdForUpdate(Long id);
 
-    /** BR11: locks the scooter, so a fault detected during a pick-up waits for it and is not lost. */
+    /** BR11: locks the scooter, so a fault detected during a pick-up or a return waits for it. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Scooter s where s.code = :code")
     Optional<Scooter> findByCodeForUpdate(String code);

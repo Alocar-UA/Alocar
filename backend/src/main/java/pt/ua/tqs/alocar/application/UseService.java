@@ -174,7 +174,12 @@ public class UseService {
         // during a use, when it detects a fault itself (telemetry FAULT_RAISED). With an open ticket it
         // goes to MAINTENANCE instead of AVAILABLE when returned, so nobody picks it up before the
         // technician closes the ticket (BR11). The fine and the charge do not change.
-        Scooter scooter = use.getScooter();
+        // Locked before looking for the ticket: a fault detected while the fine is being paid waits for the
+        // return, and then sends the scooter to maintenance itself.
+        Long scooterId = use.getScooter().getId();
+        Scooter scooter = scooterRepository
+                .findByIdForUpdate(scooterId)
+                .orElseThrow(() -> new NotFoundException("Scooter " + scooterId + " not found"));
         if (tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())) {
             scooter.giveBackForRepair();
         } else {
