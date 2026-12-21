@@ -271,6 +271,24 @@ describe('FranchisesPage, inviting the holder again (US16)', () => {
     );
   });
 
+  it('keeps the link of the last registration when the next one is refused', async () => {
+    let answer = registration(3, 'Braga');
+    backend({ '/api/v1/franchises': () => answer });
+    render(<FranchisesPage />);
+    await register();
+    await screen.findByLabelText('Link de ativação');
+
+    answer = json(409, { status: 409, detail: 'Já existe uma franquia nesta cidade' });
+    await register();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Já existe uma franquia nesta cidade',
+    );
+    expect(screen.getByLabelText('Link de ativação')).toHaveValue(
+      `${window.location.origin}/ativar?token=tok-old`,
+    );
+  });
+
   it('keeps the list and the new link when the list cannot be read again', async () => {
     let reads = 0;
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
