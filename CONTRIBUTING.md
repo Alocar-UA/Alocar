@@ -32,11 +32,15 @@
 
 | Kind        | Where / naming                     | When it runs              |
 | ----------- | ---------------------------------- | ------------------------- |
-| Unit        | `backend/src/test`, `*Test`        | `./mvnw test`, every PR, push to main |
-| Integration | `backend/src/test`, `*IT`          | `./mvnw verify`, every PR, push to main |
-| Frontend    | `frontend/src/**/*.test.tsx`       | `npm test`, every PR, push to main |
-| Acceptance  | `backend/src/test/resources/features/*.feature` (Gherkin, run by `CucumberIT`) | `./mvnw verify`, every PR, push to main |
+| Unit        | `backend/src/test`, `*Test`        | `./mvnw test`, every PR that changes `backend/`, push to main |
+| Integration | `backend/src/test`, `*IT`          | `./mvnw verify`, every PR that changes `backend/`, push to main |
+| Frontend    | `frontend/src/**/*.test.tsx`       | `npm test`, every PR that changes `frontend/`, push to main |
+| Acceptance  | `backend/src/test/resources/features/*.feature` (Gherkin, run by `CucumberIT`) | `./mvnw verify`, every PR that changes `backend/`, push to main |
 | E2E / load  | added in later iterations          | not on every build        |
+
+In a pull request, CI runs only the jobs whose files the pull request changes (`scripts/ci-changes.sh`):
+a docs-only pull request runs none, and a skipped required check counts as passed. A push to main, a
+manual run and a pull request that changes the CI itself run every job.
 
 ## Review checklist
 
