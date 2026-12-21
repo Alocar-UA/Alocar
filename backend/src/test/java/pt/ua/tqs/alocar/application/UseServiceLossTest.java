@@ -254,6 +254,33 @@ class UseServiceLossTest {
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
     }
 
+    /** BR11: a lost scooter that detected a fault before comes back to be repaired, not to be picked up. */
+    @Test
+    @Requirement("SCRUM-101")
+    void br11ALostScooterThatComesBackWithAnOpenTicketGoesToMaintenance() {
+        declaredLostWithLossPayment();
+        when(tickets.existsByScooterIdAndClosedAtIsNull(1000L)).thenReturn(true);
+
+        serviceAt(LOST_AT.plusSeconds(60)).waiveLossFine(5L);
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
+    }
+
+    @Test
+    @Requirement("SCRUM-101")
+    void br11AScooterThatWaitedForAPlaceWithAnOpenTicketGoesToMaintenance() {
+        declaredLostWithLossPayment();
+        when(tickets.existsByScooterIdAndClosedAtIsNull(1000L)).thenReturn(true);
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(8L);
+        serviceAt(LOST_AT.plusSeconds(60)).waiveLossFine(5L);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RETIRED);
+
+        when(scooters.countByHubIdAndStatusNot(10L, ScooterStatus.RETIRED)).thenReturn(7L);
+        serviceAt(LOST_AT.plusSeconds(120)).returnLostScooter(5L);
+
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
+    }
+
     /** SCRUM-1019: the scooter that waited for a place goes back when its hub has one, not before. */
     @Test
     @Requirement("SCRUM-100")
