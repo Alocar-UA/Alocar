@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FranchisesPage } from './FranchisesPage';
@@ -117,5 +117,142 @@ describe('FranchisesPage', () => {
 
     expect(button).toBeDisabled();
     expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1);
+  });
+});
+
+describe('FranchisesPage, inviting the holder again (US16)', () => {
+  const FRANCHISES = [
+    { id: 1, city: 'Aveiro' },
+    { id: 2, city: 'Porto Sereno' },
+  ];
+
+  /** The backend: the list of franchises, and one answer for each POST by its URL. */
+  function backend(posts: Record<string, () => unknown>) {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === 'POST' ? posts[url]() : json(200, FRANCHISES)),
+    );
+  }
+
+  function invitation(email: string, activationToken: string) {
+    return json(201, {
+      accountId: 7,
+      email,
+      role: 'FRANCHISEE',
+      activationToken,
+      activationExpiresAt: '2026-12-22T10:00:00Z',
+    });
+  }
+
+  async function form() {
+    return within(await screen.findByRole('region', { name: 'Convidar titular' }));
+  }
+
+  async function invite(city: string, email: string) {
+    const section = await form();
+    await userEvent.selectOptions(section.getByLabelText('Franquia'), city);
+    await userEvent.type(section.getByLabelText('Email para o convite'), email);
+    await userEvent.click(section.getByRole('button', { name: 'Convidar' }));
+  }
+
+  const posts = () => fetchMock.mock.calls.filter(([, i]) => i?.method === 'POST');
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('gives a new activation link for the holder of the chosen franchise', async () => {
+    backend({ '/api/v1/franchises/2/holder': () => invitation('novo@porto.exemplo', 'tok-9') });
+    render(<FranchisesPage />);
+
+    await invite('Porto Sereno', 'novo@porto.exemplo');
+
+    const section = await form();
+    expect(await section.findByLabelText('Link de ativação')).toHaveValue(
+      `${window.location.origin}/ativar?token=tok-9`,
+    );
+    expect(section.getByRole('status')).toHaveTextContent('Envie este link a novo@porto.exemplo.');
+    expect(section.getByLabelText('Email para o convite')).toHaveValue('');
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse(posts()[0][1].body)).toEqual({ email: 'novo@porto.exemplo' });
+  });
+
+  it('says when to use it and that the previous link stops working', async () => {
+    backend({});
+    render(<FranchisesPage />);
+
+    const section = await form();
+
+    expect(section.getByText(/ainda não ativou a conta/)).toHaveTextContent(
+      'O link anterior deixa de funcionar.',
+    );
+  });
+
+  it('has no franchise chosen at first and sends nothing until there is one', async () => {
+    backend({});
+    render(<FranchisesPage />);
+    const section = await form();
+
+    expect(section.getByLabelText('Franquia')).toHaveDisplayValue('Escolha uma franquia');
+    await userEvent.type(section.getByLabelText('Email para o convite'), 'novo@porto.exemplo');
+    await userEvent.click(section.getByRole('button', { name: 'Convidar' }));
+
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('shows the server message when the holder already has an active account', async () => {
+    backend({
+      '/api/v1/franchises/1/holder': () =>
+        json(409, { status: 409, detail: 'A conta já foi ativada' }),
+    });
+    render(<FranchisesPage />);
+
+    await invite('Aveiro', 'titular@aveiro.exemplo');
+
+    const section = await form();
+    expect(await section.findByRole('alert')).toHaveTextContent('A conta já foi ativada');
+    expect(section.queryByLabelText('Link de ativação')).not.toBeInTheDocument();
+    expect(section.getByLabelText('Email para o convite')).toHaveValue('titular@aveiro.exemplo');
+  });
+
+  it('takes away the link of the registration, which a new invitation may have replaced', async () => {
+    backend({
+      '/api/v1/franchises': () =>
+        json(201, {
+          franchiseId: 1,
+          city: 'Aveiro',
+          holderEmail: 'titular@braga.pt',
+          activationToken: 'tok-old',
+          activationExpiresAt: '2026-12-22T10:00:00Z',
+        }),
+      '/api/v1/franchises/1/holder': () => invitation('titular@braga.pt', 'tok-new'),
+    });
+    render(<FranchisesPage />);
+    await register();
+    expect(await screen.findByLabelText('Link de ativação')).toHaveValue(
+      `${window.location.origin}/ativar?token=tok-old`,
+    );
+
+    await invite('Aveiro', 'titular@braga.pt');
+
+    expect(await (await form()).findByLabelText('Link de ativação')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Link de ativação')).toHaveLength(1);
+    expect(screen.getByLabelText('Link de ativação')).toHaveValue(
+      `${window.location.origin}/ativar?token=tok-new`,
+    );
+  });
+
+  it('is not offered while there are no franchises', async () => {
+    fetchMock.mockResolvedValue(json(200, []));
+    render(<FranchisesPage />);
+
+    await screen.findByText('Ainda não existem franquias.');
+
+    expect(screen.queryByRole('region', { name: 'Convidar titular' })).not.toBeInTheDocument();
   });
 });
