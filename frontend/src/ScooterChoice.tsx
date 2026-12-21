@@ -3,15 +3,16 @@ import type { Hub, Scooter } from './api';
 interface HubSelectProps {
   hubs: Hub[];
   hubId: string;
+  disabled?: boolean;
   onChoose(id: string): void;
 }
 
 /** The resident chooses one of the hubs of the residence (US03, US07). */
-export function HubSelect({ hubs, hubId, onChoose }: HubSelectProps) {
+export function HubSelect({ hubs, hubId, disabled, onChoose }: HubSelectProps) {
   return (
     <label>
       Hub
-      <select value={hubId} onChange={(e) => onChoose(e.target.value)}>
+      <select value={hubId} disabled={disabled} onChange={(e) => onChoose(e.target.value)}>
         <option value="" disabled>
           Escolha um hub
         </option>

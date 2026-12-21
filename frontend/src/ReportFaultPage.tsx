@@ -98,7 +98,8 @@ export function ReportFaultPage() {
         Só se reportam avarias de trotinetes disponíveis no hub. Se está a usar a trotinete,
         devolva-a primeiro.
       </p>
-      <HubSelect hubs={hubsLoad.hubs} hubId={hubId} onChoose={chooseHub} />
+      {/* The answer updates the list of this hub, so it cannot change until then. */}
+      <HubSelect hubs={hubsLoad.hubs} hubId={hubId} disabled={busy} onChoose={chooseHub} />
       {feedback?.kind === 'done' && <p role="status">{feedback.message}</p>}
       {feedback?.kind === 'error' && <p role="alert">{feedback.message}</p>}
       {hubId !== '' && load.status === 'loading' && <p>A carregar as trotinetes…</p>}
