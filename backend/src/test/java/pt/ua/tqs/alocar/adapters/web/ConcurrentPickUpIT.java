@@ -109,6 +109,16 @@ class ConcurrentPickUpIT {
         assertThat(number("SELECT count(*) FROM scooters WHERE status = 'IN_USE'")).isEqualTo(1);
     }
 
+    /** A double click: the scooter is not lacking, the resident already has it. */
+    @Test
+    @Requirement("SCRUM-91")
+    void br6AResidentAskingTwiceForTheSameScooterAtOnceIsNotALackOfScooters() {
+        List<MvcTestResult> answers = atOnce(() -> startUse(tiago, tr001), () -> startUse(tiago, tr001));
+
+        assertOneUseAndOneRefusal(answers, "BR6");
+        assertThat(number("SELECT count(*) FROM pick_up_refusals")).isZero();
+    }
+
     private void assertOneUseAndOneRefusal(List<MvcTestResult> answers, String rule) {
         assertThat(answers)
                 .extracting(ConcurrentPickUpIT::statusOf)

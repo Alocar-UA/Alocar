@@ -241,6 +241,17 @@ class UseServiceTest {
         assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
     }
 
+    /** US15: the resident may be asking again for the scooter they already have: no lack of scooters. */
+    @Test
+    @Requirement("SCRUM-91")
+    void br6IsCheckedBeforeTheScooterIsFoundUnavailable() {
+        scooter.pickUp();
+        when(useRepository.existsByResidentIdAndEndedAtIsNull(100L)).thenReturn(true);
+
+        assertRefused(() -> serviceAt(10, 0).start(100L, 1000L, 60), "BR6");
+        verify(refusalRepository, never()).save(any());
+    }
+
     /** US15: a scooter that is no longer available counts as a pick-up refused for lack of scooters. */
     @Test
     @Requirement("SCRUM-103")
