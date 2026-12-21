@@ -48,8 +48,8 @@ public class OverdueUseController {
 
     /**
      * The lost scooter came back intact: the loss fine is refunded (or, if the resident still owed it, the
-     * debt is cancelled). The scooter is available again if its hub has a place; otherwise it stays retired
-     * (scooterStatus, lossFineWaived) until lost-scooter-return. 409 NO_LOSS_FINE, LOSS_WAIVER_EXPIRED,
+     * debt is cancelled). If its hub has a place, the scooter is available again, or in maintenance if it has
+     * an open ticket (BR11); otherwise it stays retired (scooterStatus, lossFineWaived) until lost-scooter-return. 409 NO_LOSS_FINE, LOSS_WAIVER_EXPIRED,
      * REFUND_DECLINED.
      */
     @PostMapping("/api/v1/uses/{useId}/loss-waiver")
@@ -61,7 +61,7 @@ public class OverdueUseController {
 
     /**
      * SCRUM-1019: the loss fine was waived but the hub had no place, so the scooter waited, retired; it is
-     * put back (available) now that the hub has one. 409 HUB_FULL, SCOOTER_NOT_WAITING.
+     * put back (available, or in maintenance if it has an open ticket) now that the hub has one. 409 HUB_FULL, SCOOTER_NOT_WAITING.
      */
     @PostMapping("/api/v1/uses/{useId}/lost-scooter-return")
     @PreAuthorize("@scope.manageUse(authentication, #useId)")

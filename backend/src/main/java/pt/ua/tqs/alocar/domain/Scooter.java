@@ -77,8 +77,8 @@ public class Scooter {
     }
 
     /**
-     * US07 (UC5): a resident reported a fault, so the scooter goes to maintenance and cannot be
-     * picked up until its ticket is closed (BR11). Only an available scooter can be reported
+     * US07 (UC5): the scooter has a fault, so it goes to maintenance and cannot be picked up until its
+     * ticket is closed (BR11). Only an available scooter can be reported
      * (Product Specs §3.3).
      */
     public void reportFault() {

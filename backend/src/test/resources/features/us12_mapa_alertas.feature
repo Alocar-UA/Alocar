@@ -54,6 +54,23 @@ Funcionalidade: Mapa das trotinetes em tempo real e alertas (US12, UC10)
     Então a trotinete "RN-01" fica disponível
     E o franqueado não vê alertas da trotinete "RN-01"
 
+  @SCRUM-100 @BR10 @BR11
+  Cenário: A trotinete encontrada com um ticket aberto fica em manutenção
+    Dado que a trotinete "RN-01" enviou uma leitura a 300 metros do hub
+    E que a trotinete "RN-01" detetou a avaria "BRAKE_WEAR"
+    Quando o franqueado marca a trotinete "RN-01" como recuperada
+    Então a trotinete "RN-01" fica em manutenção
+    E a trotinete "RN-01" tem 1 ticket aberto
+
+  @SCRUM-100 @BR10 @BR11
+  Cenário: De volta ao hub com um ticket aberto, a trotinete fica em manutenção
+    Dado que a trotinete "RN-01" enviou uma leitura a 300 metros do hub
+    E que a trotinete "RN-01" detetou a avaria "BRAKE_WEAR"
+    Quando passam 5 segundos
+    E a trotinete "RN-01" envia uma leitura a 10 metros do hub a 0 km/h
+    Então a trotinete "RN-01" fica em manutenção
+    E o franqueado não vê alertas da trotinete "RN-01"
+
   @SCRUM-100 @BR10
   Cenário: A trotinete que não aparece é dada como perdida e sai da frota
     Dado que a trotinete "RN-01" enviou uma leitura a 300 metros do hub
@@ -135,6 +152,30 @@ Funcionalidade: Mapa das trotinetes em tempo real e alertas (US12, UC10)
     E o franqueado põe de volta no hub a trotinete "RN-01" do residente "Tiago"
     Então o pedido é aceite
     E a trotinete "RN-01" fica disponível
+
+  @SCRUM-100 @BR8 @BR11
+  Cenário: A trotinete perdida que volta com um ticket aberto fica em manutenção
+    Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
+    E que a trotinete "RN-01" detetou a avaria "BRAKE_WEAR"
+    E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
+    Quando o franqueado perdoa a coima por perda da trotinete "RN-01" do residente "Tiago"
+    Então o pedido é aceite
+    E a coima por perda do residente "Tiago" foi devolvida
+    E a trotinete "RN-01" fica em manutenção
+    E a trotinete "RN-01" tem 1 ticket aberto
+
+  @SCRUM-100 @BR8 @BR11
+  Cenário: A trotinete que esperou por um lugar no hub com um ticket aberto fica em manutenção
+    Dado o residente "Tiago" tem a trotinete "RN-01" desde as 08:35 por 30 minutos
+    E que a trotinete "RN-01" detetou a avaria "BRAKE_WEAR"
+    E que a trotinete "RN-01" do residente "Tiago" foi dada como perdida ao fim de 48 horas
+    E que o hub da trotinete "RN-01" ficou cheio
+    Quando o franqueado perdoa a coima por perda da trotinete "RN-01" do residente "Tiago"
+    Então a trotinete "RN-01" fica retirada
+    Quando o hub da trotinete "RN-01" fica com um lugar livre
+    E o franqueado põe de volta no hub a trotinete "RN-01" do residente "Tiago"
+    Então o pedido é aceite
+    E a trotinete "RN-01" fica em manutenção
 
   @SCRUM-100 @BR8
   Cenário: Depois de 14 dias a coima por perda já não é perdoada

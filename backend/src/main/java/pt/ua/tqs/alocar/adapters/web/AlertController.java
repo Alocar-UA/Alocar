@@ -44,7 +44,7 @@ public class AlertController {
         return alerts.alertsOfSubfleet(subfleetId, status).stream().map(AlertResponse::from).toList();
     }
 
-    /** THEFT: the scooter was found; it is available again. */
+    /** THEFT: the scooter was found; it is available again, or in maintenance if it has an open ticket (BR11). */
     @PostMapping("/api/v1/alerts/{alertId}/recovery")
     @PreAuthorize("@scope.alert(authentication, #alertId)")
     public AlertResponse recovery(@PathVariable Long alertId) {
