@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CurrentUsePage } from './CurrentUsePage';
@@ -45,7 +44,7 @@ const ACTIVE: Use = {
   active: true,
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
-  awaitingLock: false,
+  signalLost: false,
   lost: false,
 };
 
@@ -81,7 +80,7 @@ function reply(status: number, body?: unknown) {
   });
 }
 
-/** Answers like the server: the resident's uses, the hubs and the return. */
+/** Answers like the server: the resident's uses and the hubs. */
 function server(overrides: Record<string, () => ReturnType<typeof reply>> = {}) {
   return vi.fn((url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
@@ -93,8 +92,6 @@ function server(overrides: Record<string, () => ReturnType<typeof reply>> = {}) 
         return reply(200, [ACTIVE, PREVIOUS]);
       case 'GET /api/v1/hubs':
         return reply(200, HUBS);
-      case 'POST /api/v1/uses/11/return':
-        return reply(200, returned(0, 0));
       default:
         return reply(404, { detail: `unexpected ${key}` });
     }
@@ -116,8 +113,21 @@ function renderPage() {
   );
 }
 
-async function giveBack() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' }));
+/** What the page says instead of a button: only the scooter's lock ends the use (US04). */
+const LOCK_AT_HUB_A = /^Tranque a trotinete no Hub Bloco A para terminar a utilização\./;
+
+/** The page is open, and then the server says that the use ended (its refresh runs every 5 s). */
+async function useEndsAs(ended: Use) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let uses: Use[] = [ACTIVE, PREVIOUS];
+  fetchMock = server({ 'GET /api/v1/residents/3/uses': () => reply(200, uses) });
+  vi.stubGlobal('fetch', fetchMock);
+  renderPage();
+  await screen.findByText(LOCK_AT_HUB_A);
+
+  uses = [ended, PREVIOUS];
+  await vi.advanceTimersByTimeAsync(5_000);
+  return screen.findByRole('status');
 }
 
 describe('CurrentUsePage', () => {
@@ -174,7 +184,7 @@ describe('CurrentUsePage', () => {
   it('shows no warning while there is time left', async () => {
     renderPage();
 
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    await screen.findByText(LOCK_AT_HUB_A);
     expect(screen.queryByRole('region', { name: 'Avisos' })).not.toBeInTheDocument();
   });
 
@@ -216,7 +226,7 @@ describe('CurrentUsePage', () => {
       'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, returnWarning: warning }]),
     });
     renderPage();
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    await screen.findByText(LOCK_AT_HUB_A);
     expect(screen.queryByRole('region', { name: 'Avisos' })).not.toBeInTheDocument();
 
     warning = 'ENDS_SOON';
@@ -234,7 +244,7 @@ describe('CurrentUsePage', () => {
 
   it('after a refresh with another use, names the hub of that use (BR7)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    // Returned on another device and a new scooter picked up at Hub Bloco B within the 30 s.
+    // Returned on another device and a new scooter picked up at Hub Bloco B before the next refresh.
     let current: Use = ACTIVE;
     const atHubB: Use = {
       ...ACTIVE,
@@ -247,25 +257,18 @@ describe('CurrentUsePage', () => {
     };
     useServer({
       'GET /api/v1/residents/3/uses': () => reply(200, [current]),
-      'POST /api/v1/uses/12/return': () => reply(200, { ...atHubB, active: false }),
     });
     renderPage();
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    await screen.findByText(LOCK_AT_HUB_A);
 
     current = atHubB;
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(
-      await screen.findByRole('button', { name: 'Devolver no Hub Bloco B' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Tranque a trotinete no Hub Bloco B /)).toBeInTheDocument();
     expect(screen.getByText('Hub').nextElementSibling).toHaveTextContent('Hub Bloco B');
     expect(screen.getByRole('region', { name: 'Avisos' })).toHaveTextContent(
       'devolva a trotinete no Hub Bloco B até às 15:00.',
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Devolver no Hub Bloco B' }));
-    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST') ?? [];
-    expect(url).toBe('/api/v1/uses/12/return');
-    expect(JSON.parse(init?.body as string)).toEqual({ hubId: 2 });
   });
 
   it('announces a new warning to screen readers from a live region already on the page', async () => {
@@ -279,7 +282,7 @@ describe('CurrentUsePage', () => {
         <CurrentUsePage residentId={3} />
       </MemoryRouter>,
     );
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    await screen.findByText(LOCK_AT_HUB_A);
     const live = container.querySelector('[aria-live="polite"]');
     expect(live).not.toBeNull();
     expect(live).toBeEmptyDOMElement();
@@ -294,72 +297,63 @@ describe('CurrentUsePage', () => {
 
   // --- US04: the scooter's lock ends the use ---
 
-  it('while the scooter is away, asks to lock it at the hub and has no button (US04)', async () => {
-    useActiveUse({ awaitingLock: true });
+  it('asks to lock the scooter at its hub and has no button (US04, BR7)', async () => {
     renderPage();
 
-    expect(
-      await screen.findByText(/^Tranque a trotinete no Hub Bloco A para terminar a utilização\./),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Devolver/ })).not.toBeInTheDocument();
+    expect(await screen.findByText(LOCK_AT_HUB_A)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('says the scooter was returned, and the fine, within 5 s of locking it (US04, BR8)', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let uses: Use[] = [{ ...ACTIVE, awaitingLock: true }, PREVIOUS];
-    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, uses) });
-    renderPage();
-    await screen.findByText(/^Tranque a trotinete/);
+  it('says the scooter was returned within 5 s of locking it, and then no use is in progress', async () => {
+    const status = await useEndsAs(returned(0, 0));
 
-    uses = [returned(14, 280), PREVIOUS];
-    await vi.advanceTimersByTimeAsync(5_000);
+    expect(status).toHaveTextContent('Trotinete devolvida. Sem coima.');
+    expect(screen.getByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Tranque a trotinete/)).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
+  it('on time with no fine recorded at all: no fine', async () => {
+    expect(await useEndsAs(returned(0, null))).toHaveTextContent('Trotinete devolvida. Sem coima.');
+  });
+
+  it('less than 10 min late: the delay, but no fine (BR8)', async () => {
+    expect(await useEndsAs(returned(5, 0))).toHaveTextContent(
+      'Trotinete devolvida com 5 min de atraso. Sem coima (só a partir de 10 min).',
+    );
+  });
+
+  it('10 min late or more: the delay and the fine (BR8)', async () => {
+    expect(await useEndsAs(returned(14, 280))).toHaveTextContent(
       'Trotinete devolvida com 14 min de atraso. Coima: 2,80 €.',
     );
-    expect(screen.getByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
   });
 
   it('does not say a scooter declared lost was returned (US12)', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let uses: Use[] = [ACTIVE];
-    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, uses) });
-    renderPage();
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    const status = await useEndsAs({ ...returned(2880, 5000), lost: true });
 
-    uses = [{ ...returned(2880, 5000), lost: true }];
-    await vi.advanceTimersByTimeAsync(30_000);
-
-    const status = await screen.findByRole('status');
     expect(status).toHaveTextContent(
       'O franqueado deu a trotinete como perdida. Coima por atraso: 50,00 €. Veja a coima por perda no Histórico.',
     );
     expect(status).not.toHaveTextContent('devolvida');
   });
 
-  it('shows the button again when the scooter stops sending its signal (US04)', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let awaitingLock = true;
-    useServer({
-      'GET /api/v1/residents/3/uses': () => reply(200, [{ ...ACTIVE, awaitingLock }]),
-    });
-    renderPage();
-    await screen.findByText(/^Tranque a trotinete/);
+  it('says that the use ended because the scooter lost its signal (US04)', async () => {
+    const status = await useEndsAs({ ...returned(0, 0), signalLost: true });
 
-    awaitingLock = false;
-    await vi.advanceTimersByTimeAsync(5_000);
+    expect(status).toHaveTextContent(
+      'A trotinete deixou de enviar sinal às 14:45 e a utilização terminou. Sem coima. Se ainda a tem, deixe-a no hub onde a levantou.',
+    );
+    expect(status).not.toHaveTextContent('devolvida');
+  });
 
-    expect(
-      await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/^Tranque a trotinete/)).not.toBeInTheDocument();
+  it('says the fine until the last signal (US04, BR8)', async () => {
+    expect(await useEndsAs({ ...returned(15, 300), signalLost: true })).toHaveTextContent(
+      'A trotinete deixou de enviar sinal às 14:45 e a utilização terminou. Coima por 15 min de atraso: 3,00 €. Se ainda a tem,',
+    );
   });
 
   it('stops asking once the scooter is returned', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await giveBack();
-    await screen.findByRole('status');
+    await useEndsAs(returned(0, 0));
     const asked = fetchMock.mock.calls.length;
 
     await vi.advanceTimersByTimeAsync(90_000);
@@ -380,7 +374,7 @@ describe('CurrentUsePage', () => {
     fail = true;
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(screen.getByRole('button', { name: 'Devolver no Hub Bloco A' })).toBeInTheDocument();
+    expect(screen.getByText(LOCK_AT_HUB_A)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Avisos' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -391,7 +385,7 @@ describe('CurrentUsePage', () => {
 
     expect(await screen.findByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Levantar' })).toHaveAttribute('href', '/levantar');
-    expect(screen.queryByRole('button', { name: /Devolver/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Tranque a trotinete/)).not.toBeInTheDocument();
   });
 
   it('says the same for a resident who never used a scooter', async () => {
@@ -404,7 +398,7 @@ describe('CurrentUsePage', () => {
   it('shows the scooter, hub, start, expected end and amount paid of the use in progress', async () => {
     renderPage();
 
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    await screen.findByText(LOCK_AT_HUB_A);
     expect(screen.getByText('Trotinete').nextElementSibling).toHaveTextContent('TR-001');
     expect(screen.getByText('Hub').nextElementSibling).toHaveTextContent('Hub Bloco A');
     expect(screen.getByText('Início').nextElementSibling).toHaveTextContent('13:30');
@@ -416,78 +410,9 @@ describe('CurrentUsePage', () => {
   it('reads the uses of the resident in the session with the bearer token', async () => {
     renderPage();
 
-    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+    await screen.findByText(LOCK_AT_HUB_A);
     const [, init] = fetchMock.mock.calls.find(([url]) => url === '/api/v1/residents/3/uses') ?? [];
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-123');
-  });
-
-  it('returns the scooter at the pick-up hub (BR7)', async () => {
-    renderPage();
-
-    await giveBack();
-
-    await screen.findByRole('status');
-    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST') ?? [];
-    expect(url).toBe('/api/v1/uses/11/return');
-    expect(JSON.parse(init?.body as string)).toEqual({ hubId: 1 });
-    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-123');
-  });
-
-  it('on time: no fine, and then no use in progress', async () => {
-    renderPage();
-
-    await giveBack();
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Trotinete devolvida. Sem coima.');
-    expect(screen.getByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Devolver/ })).not.toBeInTheDocument();
-  });
-
-  it('on time with no fine recorded at all: no fine', async () => {
-    useServer({ 'POST /api/v1/uses/11/return': () => reply(200, returned(0, null)) });
-    renderPage();
-
-    await giveBack();
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Trotinete devolvida. Sem coima.');
-  });
-
-  it('less than 10 min late: the delay, but no fine (BR8)', async () => {
-    useServer({ 'POST /api/v1/uses/11/return': () => reply(200, returned(5, 0)) });
-    renderPage();
-
-    await giveBack();
-
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Trotinete devolvida com 5 min de atraso. Sem coima (só a partir de 10 min).',
-    );
-  });
-
-  it('10 min late or more: the delay and the fine (BR8)', async () => {
-    useServer({ 'POST /api/v1/uses/11/return': () => reply(200, returned(14, 280)) });
-    renderPage();
-
-    await giveBack();
-
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Trotinete devolvida com 14 min de atraso. Coima: 2,80 €.',
-    );
-  });
-
-  it('shows the server refusal as it comes and lets the resident try again', async () => {
-    useServer({
-      'POST /api/v1/uses/11/return': () =>
-        reply(409, { detail: 'A trotinete tem de ser devolvida no hub onde foi levantada' }),
-    });
-    renderPage();
-
-    await giveBack();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A trotinete tem de ser devolvida no hub onde foi levantada',
-    );
-    expect(screen.getByRole('button', { name: 'Devolver no Hub Bloco A' })).toBeEnabled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('says when the uses cannot be loaded', async () => {

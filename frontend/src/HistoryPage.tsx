@@ -27,13 +27,15 @@ function describeUse(use: Use): string {
   }
   const late = use.lateMinutes ?? 0;
   const fine = use.fineCents ?? 0;
+  // US04: without signal nobody knows whether the scooter is back, so it is not said to be returned.
+  const end = use.signalLost ? 'Terminada sem sinal' : 'Devolvida';
   if (fine > 0) {
-    return `Devolvida, ${late} min de atraso, coima ${formatEuros(fine)}`;
+    return `${end}, ${late} min de atraso, coima ${formatEuros(fine)}`;
   }
   if (late > 0) {
-    return `Devolvida, ${late} min de atraso`;
+    return `${end}, ${late} min de atraso`;
   }
-  return 'Devolvida';
+  return end;
 }
 
 /** US06 (UC4): the resident's uses and payments, most recent first. */
