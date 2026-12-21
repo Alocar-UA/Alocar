@@ -66,7 +66,7 @@ class MaintenanceServiceDetectedFaultTest {
                 Clock.fixed(NOW, ZoneId.of("Europe/Lisbon")));
         scooter = new Scooter("TR-004", new Hub("Hub Bloco B", "B", 8), ScooterStatus.AVAILABLE);
         ReflectionTestUtils.setField(scooter, "id", 4L);
-        lenient().when(scooters.findByCode("TR-004")).thenReturn(Optional.of(scooter));
+        lenient().when(scooters.findByCodeForUpdate("TR-004")).thenReturn(Optional.of(scooter));
         lenient().when(tickets.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -129,7 +129,7 @@ class MaintenanceServiceDetectedFaultTest {
     @Test
     @Requirement("SCRUM-101")
     void aFaultOfAnUnknownScooterIsIgnored() {
-        when(scooters.findByCode("LOAD-0001")).thenReturn(Optional.empty());
+        when(scooters.findByCodeForUpdate("LOAD-0001")).thenReturn(Optional.empty());
 
         assertThat(service.openDetectedFault("LOAD-0001", DESCRIPTION, DETECTED)).isEmpty();
 

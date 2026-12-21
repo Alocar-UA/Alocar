@@ -101,6 +101,7 @@ class UseServiceLossTest {
         scooter.pickUp();
         use = withId(new Use(tiago, scooter, STARTED, 240, 1_200), 5L);
         lenient().when(uses.findByIdForUpdate(5L)).thenReturn(Optional.of(use));
+        lenient().when(scooters.findByIdForUpdate(1000L)).thenReturn(Optional.of(scooter));
         lenient().when(gateway.charge(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(gateway.refund(anyLong(), anyLong(), anyString())).thenReturn(true);
         lenient().when(hubs.findByIdForUpdate(10L)).thenReturn(Optional.of(hub));
