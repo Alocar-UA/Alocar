@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProp
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.TelemetryService;
 
 /** SCRUM-362: the telemetry adapter, only when alocar.telemetry.mqtt.enabled is true. */
@@ -13,8 +14,9 @@ import pt.ua.tqs.alocar.application.TelemetryService;
 public class MqttTelemetryConfiguration {
 
     @Bean
-    TelemetryMessageHandler telemetryMessageHandler(MqttProperties mqtt, TelemetryService telemetry) {
-        return new TelemetryMessageHandler(new TelemetryMessageReader(mqtt.fleetId()), telemetry);
+    TelemetryMessageHandler telemetryMessageHandler(
+            MqttProperties mqtt, TelemetryService telemetry, DockingService docking) {
+        return new TelemetryMessageHandler(new TelemetryMessageReader(mqtt.fleetId()), telemetry, docking);
     }
 
     @Bean

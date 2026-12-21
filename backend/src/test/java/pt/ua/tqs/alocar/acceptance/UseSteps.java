@@ -432,6 +432,16 @@ public class UseSteps {
         assertThat(lastResult).hasStatus(200);
     }
 
+    /** US04: the use as the resident's app shows it now. */
+    @Quando("o residente {string} consulta a utilização")
+    public void residentReadsUse(String resident) {
+        lastResult = mvc.get()
+                .uri("/api/v1/uses/{id}", activeUseByResident.get(resident))
+                .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
+                .exchange();
+        assertThat(lastResult).hasStatus(200);
+    }
+
     @Então("vê o aviso de que a utilização está a acabar")
     public void seesEndsSoonWarning() {
         assertThat(this.<String>json("$.returnWarning")).isEqualTo("ENDS_SOON");

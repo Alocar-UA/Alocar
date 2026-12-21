@@ -158,13 +158,29 @@ public class UseService {
         if (!Objects.equals(use.getHub().getId(), hubId)) {
             throw new BusinessRuleException("BR7", "A trotinete tem de ser devolvida no hub onde foi levantada");
         }
+        Instant now = clock.instant();
+        if (use.awaitsLockAt(now)) {
+            throw new BusinessRuleException(
+                    "BR7", "A trotinete ainda não está trancada no hub onde foi levantada; tranque-a lá para terminar");
+        }
+        return finish(use, now);
+    }
+
+    /**
+     * US04: the scooter was locked at its pick-up hub at that moment ({@link DockingService}), which ends
+     * the use. The delay counts until then, even if the message arrived later (BR8).
+     */
+    public Use endByLock(Use use, Instant lockedAt) {
+        return finish(use, lockedAt);
+    }
+
+    private Use finish(Use use, Instant now) {
         // BR13 is not built: the PO decided on 13/12/2026 to keep it only as an idea (Product Specs §1.2,
         // docs/po-decisions.md, answer 5). If it is ever built: when a fault was reported during this use
         // (open ticket on the scooter), the late fine is not charged now and the use's payment is kept
         // pending until the technician closes the ticket (MaintenanceService.close): refund and no fine if
         // the fault is real; charge kept plus a fixed fine if there was no fault. It needs a pending
         // payment state. Only the scooter going to MAINTENANCE below is built (SCRUM-362).
-        Instant now = clock.instant();
         Duration delay = use.delayAt(now);
         // Added by Pedro for US12 (BR8, decided by the PO on 13/12/2026, for every late return): the late fine stops
         // growing at alocar.pricing.max-late-fine-cents (50 €), because a scooter not returned for 48 h
@@ -192,7 +208,7 @@ public class UseService {
         LOG.atInfo()
                 .addKeyValue("useId", use.getId())
                 .addKeyValue("residentId", use.getResident().getId())
-                .addKeyValue("hubId", hubId)
+                .addKeyValue("hubId", use.getHub().getId())
                 .addKeyValue("fineCents", fine)
                 .log("Scooter returned");
         return use;

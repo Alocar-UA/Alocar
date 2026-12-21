@@ -82,7 +82,15 @@ public class TelemetryMessageReader {
             }
             speedKmh = speed.doubleValue();
         }
-        return new Reading(vehicleId, recordedAt, latitude, longitude, speedKmh);
+        return new Reading(vehicleId, recordedAt, latitude, longitude, speedKmh, dockedAt(data));
+    }
+
+    /** US04: the hub where the vehicle is locked, by the id the fleet gives to it; null if it is not in one. */
+    private static String dockedAt(JsonNode data) {
+        JsonNode lockState = data.get("lockState");
+        JsonNode hubId = data.get("hubId");
+        boolean locked = lockState != null && lockState.isString() && lockState.stringValue().equals("locked");
+        return locked && hubId != null && hubId.isString() ? hubId.stringValue() : null;
     }
 
     private TelemetryMessage event(String vehicleId, Instant detectedAt, JsonNode data) {

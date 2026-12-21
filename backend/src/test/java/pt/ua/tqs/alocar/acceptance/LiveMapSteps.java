@@ -8,6 +8,7 @@ import io.cucumber.java.pt.Dado;
 import io.cucumber.java.pt.E;
 import io.cucumber.java.pt.Então;
 import io.cucumber.java.pt.Quando;
+import java.time.LocalTime;
 import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
+import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.TelemetryService;
 import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -42,6 +44,9 @@ public class LiveMapSteps {
 
     @Autowired
     private TelemetryService telemetry;
+
+    @Autowired
+    private DockingService docking;
 
     @Autowired
     private HubRepository hubs;
@@ -84,6 +89,36 @@ public class LiveMapSteps {
     @Quando("passam {int} segundos")
     public void secondsGoBy(int seconds) {
         clock.advanceSeconds(seconds);
+    }
+
+    // --- the lock (US04) ---
+
+    @Dado("que a trotinete {string} saiu do hub às {hora}")
+    public void scooterLeftTheHub(String code, LocalTime time) {
+        uses.timeIs(time);
+        lockReading(code, 300, null);
+    }
+
+    /** Before it is picked up, the scooter reports the hub it is parked at, by the id the fleet gives to it. */
+    @Dado("que a trotinete {string} esteve trancada no hub {string}")
+    public void scooterWasParkedAt(String code, String hub) {
+        lockReading(code, 0, uses.hubOf(hub).getName());
+    }
+
+    @Quando("a trotinete {string} é trancada no hub {string} às {hora}, com a posição a {int} metros")
+    public void scooterIsLocked(String code, String hub, LocalTime time, int meters) {
+        uses.timeIs(time);
+        lockReading(code, meters, uses.hubOf(hub).getName());
+    }
+
+    /** As the MQTT adapter does: the reading is kept and then tells at which hub, if any, it is locked. */
+    private void lockReading(String code, int meters, String dockedAt) {
+        assertThat(record(code, meters, 0)).isTrue();
+        docking.onReading(
+                uses.scooterOf(code).getCode(),
+                clock.instant(),
+                new GeoPoint(HUB.latitude() + meters / METERS_PER_DEGREE, HUB.longitude()),
+                dockedAt);
     }
 
     // --- the map ---

@@ -89,6 +89,11 @@ public interface UseRepository extends JpaRepository<Use, Long> {
     List<Use> findLostOfSubfleet(
             Long subfleetId, Instant since, PaymentKind kind, Collection<PaymentStatus> statuses);
 
+    /** US04: the use in progress of a scooter, locked as below, so its lock and the app end it only once. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Use u join fetch u.scooter s where s.code = :code and u.endedAt is null")
+    Optional<Use> findActiveByScooterCodeForUpdate(String code);
+
     /** Locks the row so two returns of the same use run one after the other (one fine, one charge). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Use u join fetch u.scooter where u.id = :id")
