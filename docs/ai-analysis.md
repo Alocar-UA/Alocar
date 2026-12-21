@@ -1,12 +1,29 @@
 # Análise crítica do contributo da IA (AI5)
 
-SCRUM-1015. Texto e dados para a secção 6.6 do QA Manual final (SCRUM-1016). Os dados foram recolhidos a
-14/12/2026 no GitHub (descrições, comentários, revisões e checks dos PR) e no Jira; o método está no fim.
+SCRUM-1015. Texto e dados para a secção 6.6 do QA Manual final (SCRUM-1016).
 
-Contam os **41 PR da equipa fundidos** até essa data (de #1 a #74). Ficam de fora os PR do Dependabot e os
-PR ainda abertos (#66 a #69 e #75).
+**O que se pede.** As orientações do projeto pedem que a IA seja usada «de propósito, com regras que a
+equipa escreve e com uma pessoa responsável por cada alteração» (secção 5.5). O AI5 pede uma análise
+crítica, com dados, do contributo da IA: a parte das alterações produzida por IA, os achados de revisão
+aceites e os defeitos ou retrabalho com origem na IA. O template do QA Manual (§6.6) resume: avaliar com
+dados onde a IA ajudou e onde falhou.
 
-## 1. Parte das alterações produzidas por IA
+As regras estão noutras secções do QA Manual: a política da equipa, com o que se pode e não se pode fazer
+(§6.1, AI1), e as instruções dos agentes no `AGENTS.md` (§6.3, AI2). Aqui não as repetimos: verificamos
+com dados se foram cumpridas e se resultaram.
+
+Os dados foram recolhidos a 14/12/2026 no GitHub (descrições, comentários, revisões e checks dos PR) e no
+Jira; o método está no fim. Contam os **41 PR da equipa fundidos** até essa data (de #1 a #74). Ficam de
+fora os PR do Dependabot e os PR ainda abertos nessa data (#66 a #69 e #75).
+
+## 1. Como usámos a IA e que parte das alterações produziu
+
+Os quatro membros usaram o Claude Code (Anthropic) nos seus PR. Com ele escrevemos código de produção,
+testes, documentação e os rascunhos dos relatórios, e revimos PR. Usámo-lo de três formas:
+- **sessões de desenvolvimento**, no terminal ou na web, a partir dos critérios de aceitação e do
+  `AGENTS.md`;
+- **subagentes com papéis** (um implementa cada tarefa, outro revê-a), nos PR #41 a #48 (AI6);
+- **revisões de PR** com o `/code-review` ou numa sessão separada (AI3, secção 3).
 
 Cada PR declara, na secção «AI usage (AI3, AI5)» da descrição, quanto da alteração foi produzido por IA
 («none», «partial» ou «most»).
@@ -43,16 +60,38 @@ Não usamos as linhas como medida. As +67 574 linhas dos PR fundidos incluem loc
 aprovado por pessoas. A IA não foi uma ajuda pontual: foi a forma normal de produzir código, testes e
 documentação.
 
-## 2. Achados da revisão por IA (AI3)
+## 2. As regras da IA: foram cumpridas?
+
+A política da equipa (QA Manual §6.1) e o `AGENTS.md` dizem o que um agente pode e não pode fazer. A
+tabela compara as regras principais com o que aconteceu nos 41 PR.
+
+| Regra | Onde está | O que os dados mostram |
+| --- | --- | --- |
+| Um agente nunca aprova nem faz merge; uma pessoa aprova cada PR | QA Manual §6.1; `AGENTS.md` | **Cumprida.** Os 41 PR têm a aprovação de um membro que não é o autor, e todos os merges foram feitos por membros (Duarte 24, Bernardo 14, Pedro 3). Desde o #35, os code owners e a aprovação independente são obrigatórios no GitHub. |
+| A IA não decide regras de negócio: a fonte é o Product Specs, e o que falta é perguntado ao PO | `AGENTS.md` («The Product Specs report is the source of truth»; desde o #78, «do not invent a rule to fill a gap»); valores «proposta» no Product Specs | **Cumprida, com uma exceção.** Os valores que o enunciado não fixava (teto da coima, perda de trotinete, limites dos alertas, antecedência do aviso, prazo dos tickets, retenção da telemetria, metas dos SLOs) entraram no código marcados «proposta» e foram levados ao PO (`docs/po-decisions.md`). O PO decidiu a 13/12 e mudou um valor (perdão da coima por perda: 7 → 14 dias). A BR13 (avaria durante a utilização) ficou como proposta, sem código. **Exceção:** a regra «só uma franquia por cidade» foi criada pelo agente no #42 (commit 9c43929), a partir da frase do Product Specs «cada franquia corresponde a uma cidade»; no Jira (SCRUM-104) continua «a confirmar» com o PO. |
+| Sem segredos nem dados pessoais; só dados sintéticos | QA Manual §6.1; `AGENTS.md` | **Falhou duas vezes, no mesmo PR, e foi apanhado na revisão humana.** No #42, a password partilhada das contas de demonstração podia ficar com uma pessoa real, e o `toString` do pedido de inscrição mostrava o token de adesão (secção 4.1). |
+| Dizer no PR o que foi feito pela IA; etiqueta `ai-generated` nos PR feitos sobretudo por IA | QA Manual §6.1; `AGENTS.md`; template do PR | **Em parte.** Os 41 PR têm a secção «AI usage»; a etiqueta está em 11. |
+| Branch `SCRUM-<n>-…` e chave do Jira nos commits e no título | `AGENTS.md` | **Cumprida.** O único desvio (#41) foi fechado e refeito como #42. |
+
+**Leitura:** as regras que o GitHub obriga (aprovação e merge) foram sempre cumpridas. As que dependem da
+disciplina de cada um (as etiquetas `ai-generated` e `ai-origin`, o registo dos achados adiados) falharam
+muitas vezes. Nas regras de negócio, a marca «proposta» e as perguntas ao PO funcionaram. Mesmo assim, uma
+regra nova entrou sem decisão do PO, porque parecia óbvia a partir do conceito. O #78 (15/12) reforçou
+esta regra no `AGENTS.md`: antes de começar, o agente lê o Product Specs, as decisões do PO e a story no
+Jira, e se não concordarem pára e pergunta em vez de inventar uma regra.
+
+## 3. Achados da revisão por IA (AI3)
 
 Houve dois tipos de revisão por IA.
 
-### 2.1 Revisões por IA publicadas nos PR
+### 3.1 Revisões por IA publicadas nos PR
 
-São revisões do Claude Code (`/code-review` ou uma sessão separada), lidas pelo Duarte e publicadas a
-pedido dele. O autor responde a cada ponto com «aceite» ou «rejeitado: motivo» (QA Manual §3.2). Contamos
-só os pontos numerados, sem as perguntas ao PO e as notas de processo. Além dos PR fundidos, a tabela
-inclui o #28, que foi fechado, e o #75, ainda aberto.
+São revisões do Claude Code (`/code-review` ou uma sessão separada), feitas contra o QA Manual e
+publicadas como comentário no PR. Não contam como aprovação. Quem decide cada achado é o autor do PR, que
+responde a cada ponto com «aceite» ou «rejeitado: motivo» (QA Manual §3.2): o Bernardo no #15 a #18, #29
+e #53, o Pedro no #24, #25, #28, #63, #74 e #75, e o Diogo no #20. Contamos só os pontos numerados, sem as
+perguntas ao PO e as notas de processo. Além dos PR fundidos, a tabela inclui o #28, que foi fechado, e o
+#75, ainda aberto nessa data.
 
 | PR | Achados | Aceites | Rejeitados | Outro resultado |
 | --- | --- | --- | --- | --- |
@@ -66,7 +105,7 @@ inclui o #28, que foi fechado, e o #75, ainda aberto.
 | #28 | 5 | — | — | PR fechado: o grupo escolheu o #29 |
 | #29 | 2 | 2 | 0 | |
 | #53 | 3 | 3 | 0 | |
-| #63 | 1 | 0 | 0 | sem resposta; fundido com o problema (ver 3.2) |
+| #63 | 1 | 0 | 0 | sem resposta; fundido com o problema (ver 4.2) |
 | #74 | 3 | 2 | 0 | 1 retirado: era um falso positivo |
 | #75 | 2 | 2 | 0 | |
 | **Total (13 PR)** | **48** | **41 (85 %)** | **0** | 5 sem efeito, 1 sem resposta, 1 falso positivo |
@@ -77,10 +116,11 @@ Alguns achados aceites eram importantes:
 - segurança: os tokens de adesão eram legíveis sem login (#20);
 - CI: um run cancelado podia enviar resultados parciais ao Xray (#18).
 
-### 2.2 Revisor IA durante o desenvolvimento
+### 3.2 Revisor IA durante o desenvolvimento
 
-Nos PR feitos com subagentes, um agente revisor verificou cada tarefa e o branch inteiro antes de o PR
-abrir. Os números vêm das descrições dos PR.
+Nos PR feitos com subagentes, pelo Bernardo (#41 a #43, #46 a #48) e pelo Duarte (#44 e #45), um agente
+revisor verificou cada tarefa e o branch inteiro antes de o PR abrir, e o autor decidiu cada achado. Os
+números vêm das descrições dos PR.
 
 | PR | Aceites | Adiados | Rejeitados |
 | --- | --- | --- | --- |
@@ -96,7 +136,7 @@ abrir. Os números vêm das descrições dos PR.
 Nenhum dos 20 achados adiados passou a issue no Jira. Um deles voltou na revisão humana: no #43, «um 401 de
 um pedido antigo pode apagar uma sessão mais recente» foi o ponto 4 da revisão do Pedro.
 
-### 2.3 Erros do próprio revisor IA
+### 3.3 Erros do próprio revisor IA
 
 - **#74:** o revisor deu como errada a data da apresentação (22/12), porque as guidelines dizem 15/12 ou
   18/12. A data certa era a do grupo. O revisor leu o documento, mas não sabia da decisão.
@@ -104,12 +144,12 @@ um pedido antigo pode apagar uma sessão mais recente» foi o ponto 4 da revisã
   manter o D2. Faltava-lhe um problema, e o D2 era a posição de uma pessoa, não do grupo. A segunda revisão
   corrigiu as duas coisas.
 
-## 3. Defeitos e retrabalho com origem em output de IA
+## 4. Defeitos e retrabalho com origem em output de IA
 
 A etiqueta `ai-origin` do QA Manual (§6.6 v1) nunca foi usada. O único bug no Jira é a SCRUM-1019. Os casos
 abaixo foram reconstituídos a partir dos PR.
 
-### 3.1 Apanhados antes do merge, pela revisão dos colegas
+### 4.1 Apanhados antes do merge, pela revisão dos colegas
 
 Em 9 PR produzidos por IA, os colegas encontraram 42 pontos, todos aceites e corrigidos: #42 (15), #43 (7),
 #44 (1), #45 (3), #46 (4), #47 (3), #48 (3), #66 (2) e #67 (4). Os mais graves:
@@ -125,7 +165,7 @@ Também houve retrabalho de coordenação. Os agentes trabalharam em branches pa
 número de migração seguinte, o que deu colisões: V12/V13 entre o #37 e o #42, e V13/V14 entre o #42 e o #49.
 Foram apanhadas na revisão.
 
-### 3.2 Chegaram ao `main`
+### 4.2 Chegaram ao `main`
 
 | Caso | Origem | Como foi detetado | Correção |
 | --- | --- | --- | --- |
@@ -134,7 +174,7 @@ Foram apanhadas na revisão.
 | `@Requirement` com chaves de Task: o Xray só aceita Stories, por isso esses testes ficaram sem ligação | #42, anotações escritas pelo agente | importação no Xray | #57 (+63/−99) e ponto 1 da revisão do #53 |
 | O `JoinPage` foi criado duas vezes, por duas sessões diferentes | #51 (Diogo) e #52 (Bernardo) | conflito no merge | merge 0ecdda7 ficou com uma versão |
 
-### 3.3 Abordagens que falharam antes de causar dano
+### 4.3 Abordagens que falharam antes de causar dano
 
 - **Sincronização dos cenários Gherkin com o Xray (SCRUM-165, #22).** O plano do agente contava que o Xray
   atualizasse como Cucumber os testes criados pela importação JUnit. O teste controlado de 8/12 correu com
@@ -146,7 +186,7 @@ Foram apanhadas na revisão.
   - #38: fechado sem merge pelo próprio autor.
   - #41: substituído pelo #42, porque o nome do branch não seguia o AGENTS.md.
 
-## 4. Quality gate
+## 5. Quality gate
 
 O QA Manual (§6.6 v1) previa comparar as falhas do quality gate nos PR de IA com as dos outros PR. A
 comparação não tem sentido: os 41 PR fundidos declaram que a IA produziu a maior parte, e nenhum declara
@@ -162,10 +202,10 @@ antes do merge:
 | #46 (observabilidade) | 0b93a2c | reliability C (mínimo A) |
 
 O gate quase nunca falhou, mas isso não quer dizer que o código de IA estivesse livre de defeitos. Os
-problemas de concorrência e de segurança das secções 2 e 3 não são do tipo que o SonarCloud deteta, e foram
+problemas de concorrência e de segurança das secções 3 e 4 não são do tipo que o SonarCloud deteta, e foram
 as revisões que os encontraram.
 
-## 5. Conclusão crítica
+## 6. Conclusão crítica
 
 ### O que correu bem
 
@@ -175,12 +215,16 @@ as revisões que os encontraram.
   concorrência e de segurança que o autor não tinha visto.
 - **Os testes controlados e as revisões contra o QA Manual travaram erros cedo.** Foi o caso da
   sincronização do Xray e das etiquetas `@SCRUM-n` em falta nos cenários (#20, #24, #25).
+- **Uma pessoa decidiu sempre.** Nenhum agente aprovou nem fez merge: os 41 PR têm a aprovação de outro
+  membro, e os valores de negócio que o enunciado não fixava foram decididos pelo PO, não pela IA.
 
 ### O que correu mal
 
 - **A IA escreve defeitos que ela própria não vê.** Os problemas de segurança do #42 vinham de código que já
-  tinha passado por um revisor IA, e só os colegas os encontraram. Nos 9 PR da secção 3.1, a revisão humana
+  tinha passado por um revisor IA, e só os colegas os encontraram. Nos 9 PR da secção 4.1, a revisão humana
   encontrou 42 pontos.
+- **Uma regra de negócio entrou sem o PO.** «Só uma franquia por cidade» foi deduzida pelo agente a partir
+  do conceito e continua «a confirmar» no Jira (secção 2).
 - **Os agentes não sabem o que os outros estão a fazer.** Houve um ecrã feito duas vezes, números de
   migração repetidos e conflitos no `traceability.md` em quase todos os PR.
 - **O revisor IA também erra e escreve demais.**
@@ -189,8 +233,8 @@ as revisões que os encontraram.
     são difíceis de rever por uma pessoa.
 - **Não guardámos os registos que o QA Manual previa.**
   - A etiqueta `ai-generated` está em 11 dos 41 PR de IA; `ai-review` e `ai-origin` nunca foram usadas.
-  - A revisão por IA foi manual e cobriu 11 dos 41 PR fundidos, em vez de correr em todos (§3.2). Os agentes no CI
-    (§6.5, AI7) não chegaram a ser feitos.
+  - A revisão por IA foi manual e cobriu 11 dos 41 PR fundidos, em vez de correr em todos (QA Manual
+    §3.2). Os agentes no CI (QA Manual §6.5, AI7) não chegaram a ser feitos.
   - Os 20 achados adiados não têm issue no Jira.
 - **Nenhum achado foi rejeitado.** Ou os achados eram bons, ou discutimos pouco. O único erro claro (#74) só
   saiu porque o grupo o corrigiu.
@@ -198,13 +242,17 @@ as revisões que os encontraram.
 
 ### O que a equipa mudou pelo caminho
 
-- **Respostas «aceite» / «rejeitado: motivo» a cada ponto** (§3.2), usadas desde o #17.
+- **Respostas «aceite» / «rejeitado: motivo» a cada ponto** (QA Manual §3.2), usadas desde o #17.
 - **Portões humanos à volta do trabalho dos agentes:** code owners e aprovação independente obrigatória
   (#35), e deploy só a partir de tags (#33).
 - **`@Requirement` só com Stories** (#57).
 - **Testes controlados antes de operações em massa**, como no Xray.
+- **Valores «proposta» decididos pelo PO** (`docs/po-decisions.md`, 13/12).
+- **O `AGENTS.md` passou a mandar ler a spec antes de começar** (#78, 15/12): o Product Specs, as decisões
+  do PO e a story no Jira. Se não concordarem, o agente pára e pergunta em vez de inventar uma regra.
 
-O AGENTS.md não mudou desde 7/12 e não tem estas lições.
+As outras lições (`@Requirement` só com Stories, números de migração, um ecrã por cartão) ainda não estão
+no `AGENTS.md`.
 
 ### O que faríamos de outra forma
 
@@ -230,6 +278,10 @@ Todos os números se refazem com o `gh` e com o Jira:
   `Co-Authored-By: Claude`.
 - **Quality gate:** o check-run «SonarCloud Code Analysis» de cada commit dos PR fundidos
   (`gh api repos/Alocar-UA/Alocar/commits/<sha>/check-runs`).
+- **Aprovações e merges:** `gh pr list --state merged --json number,author,mergedBy,reviews`, contando as
+  revisões `APPROVED` de quem não é o autor.
+- **Regras de negócio:** os valores «proposta» do Product Specs, `docs/po-decisions.md` e o commit que criou
+  a regra da franquia por cidade (`git log -S CITY_TAKEN`).
 - **Bugs:** no Jira, `project = SCRUM AND issuetype = Bug`.
 
 A análise foi preparada com o Claude Code (recolha dos dados e primeira versão do texto) e revista pelo
