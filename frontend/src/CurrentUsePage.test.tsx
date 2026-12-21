@@ -46,6 +46,7 @@ const ACTIVE: Use = {
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
   awaitingLock: false,
+  lost: false,
 };
 
 const PREVIOUS: Use = {
@@ -317,6 +318,23 @@ describe('CurrentUsePage', () => {
       'Trotinete devolvida com 14 min de atraso. Coima: 2,80 €.',
     );
     expect(screen.getByText('Não tem nenhuma utilização em curso.')).toBeInTheDocument();
+  });
+
+  it('does not say a scooter declared lost was returned (US12)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let uses: Use[] = [ACTIVE];
+    useServer({ 'GET /api/v1/residents/3/uses': () => reply(200, uses) });
+    renderPage();
+    await screen.findByRole('button', { name: 'Devolver no Hub Bloco A' });
+
+    uses = [{ ...returned(2880, 5000), lost: true }];
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(
+      'O franqueado deu a trotinete como perdida. Coima por atraso: 50,00 €. Veja a coima por perda no Histórico.',
+    );
+    expect(status).not.toHaveTextContent('devolvida');
   });
 
   it('shows the button again when the scooter stops sending its signal (US04)', async () => {

@@ -96,23 +96,29 @@ public class LiveMapSteps {
     @Dado("que a trotinete {string} saiu do hub às {hora}")
     public void scooterLeftTheHub(String code, LocalTime time) {
         uses.timeIs(time);
-        lockReading(code, 300, false);
+        lockReading(code, 300, null);
     }
 
-    @Quando("a trotinete {string} é trancada a {int} metros do hub às {hora}")
-    public void scooterIsLocked(String code, int meters, LocalTime time) {
+    /** Before it is picked up, the scooter reports the hub it is parked at, by the id the fleet gives to it. */
+    @Dado("que a trotinete {string} esteve trancada no hub {string}")
+    public void scooterWasParkedAt(String code, String hub) {
+        lockReading(code, 0, uses.hubOf(hub).getName());
+    }
+
+    @Quando("a trotinete {string} é trancada no hub {string} às {hora}, com a posição a {int} metros")
+    public void scooterIsLocked(String code, String hub, LocalTime time, int meters) {
         uses.timeIs(time);
-        lockReading(code, meters, true);
+        lockReading(code, meters, uses.hubOf(hub).getName());
     }
 
-    /** As the MQTT adapter does: the reading is kept and then tells whether the scooter is locked at a hub. */
-    private void lockReading(String code, int meters, boolean docked) {
+    /** As the MQTT adapter does: the reading is kept and then tells at which hub, if any, it is locked. */
+    private void lockReading(String code, int meters, String dockedAt) {
         assertThat(record(code, meters, 0)).isTrue();
         docking.onReading(
                 uses.scooterOf(code).getCode(),
                 clock.instant(),
                 new GeoPoint(HUB.latitude() + meters / METERS_PER_DEGREE, HUB.longitude()),
-                docked);
+                dockedAt);
     }
 
     // --- the map ---

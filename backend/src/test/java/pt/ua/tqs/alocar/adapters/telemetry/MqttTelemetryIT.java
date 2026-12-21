@@ -98,6 +98,7 @@ class MqttTelemetryIT {
         publisher.close();
         jdbc.update("DELETE FROM payments");
         jdbc.update("DELETE FROM uses");
+        jdbc.update("UPDATE hubs SET fleet_hub_id = NULL");
         jdbc.update("DELETE FROM telemetry_readings WHERE scooter_id IN (?, ?)", tr001, tr002);
         jdbc.update("DELETE FROM scooter_positions WHERE scooter_id IN (?, ?)", tr001, tr002);
         // US12: TR-001 is read away from Hub Bloco A, so a possible theft alert opens.
@@ -168,11 +169,24 @@ class MqttTelemetryIT {
         assertThat(Duration.ofNanos(System.nanoTime() - published)).isLessThanOrEqualTo(SLO4_BACKEND_BUDGET);
     }
 
-    /** US04: the resident takes TR-001 out of Hub Bloco A and locks it there again, without the app. */
+    /**
+     * US04: the resident takes TR-001 out of Hub Bloco A and locks it there again, without the app. The last
+     * position is 111 m off, as in a garage; the id of the hub, learned while TR-001 was parked, confirms it.
+     */
     @Test
     @Requirement("SCRUM-92")
     void lockingTheScooterBackAtItsHubEndsTheUse() throws Exception {
         clock.setLocal(2026, 11, 23, 8, 35);
+        publish("fleet/alocar/vehicles/TR-001/telemetry", """
+                {"schemaVersion": "1.0.0", "messageId": "c1f0a6de-2b9d-4a43-8f5e-7d1b2c3e4f04",
+                 "type": "telemetry", "timestamp": "2026-11-23T08:34:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
+                 "data": {"batteryPercent": 80, "lockState": "locked", "position": {"lat": 40.6310, "lon": -8.6590},
+                          "hubId": "hub-bloco-a", "faultCode": null, "speedKmh": 0}}""");
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                        "SELECT fleet_hub_id FROM hubs WHERE id = (SELECT hub_id FROM scooters WHERE id = ?)",
+                        String.class,
+                        tr001))
+                .isEqualTo("hub-bloco-a"));
         String tiago = tokens.resident(
                 jdbc.queryForObject("SELECT email FROM residents WHERE name = 'Tiago Mendes'", String.class));
         MvcTestResult started = mvc.post()
@@ -183,6 +197,7 @@ class MqttTelemetryIT {
                 .exchange();
         assertThat(started).hasStatus(201);
         assertThat(started).bodyJson().extractingPath("$.awaitingLock").isEqualTo(false);
+        assertThat(started).bodyJson().extractingPath("$.lost").isEqualTo(false);
         Number use = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
         clock.setLocal(2026, 11, 23, 9, 0);
 
@@ -200,7 +215,7 @@ class MqttTelemetryIT {
         publish("fleet/alocar/vehicles/TR-001/telemetry", """
                 {"schemaVersion": "1.0.0", "messageId": "c1f0a6de-2b9d-4a43-8f5e-7d1b2c3e4f06",
                  "type": "telemetry", "timestamp": "2026-11-23T09:20:00Z", "fleetId": "alocar", "vehicleId": "TR-001",
-                 "data": {"batteryPercent": 74, "lockState": "locked", "position": {"lat": 40.6310, "lon": -8.6590},
+                 "data": {"batteryPercent": 74, "lockState": "locked", "position": {"lat": 40.6320, "lon": -8.6590},
                           "hubId": "hub-bloco-a", "faultCode": null, "speedKmh": 0}}""");
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(readUse(use, tiago))
                 .bodyJson()

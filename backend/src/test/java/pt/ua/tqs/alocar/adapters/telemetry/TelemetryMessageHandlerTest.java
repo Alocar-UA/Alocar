@@ -42,7 +42,7 @@ class TelemetryMessageHandlerTest {
     @Test
     @Requirement("SCRUM-100")
     void aReadingIsRecorded() {
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, false));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, null));
 
         new TelemetryMessageHandler(reader, telemetry, docking).handle(TOPIC, PAYLOAD);
 
@@ -52,15 +52,15 @@ class TelemetryMessageHandlerTest {
     /** US04: only a reading that was kept may end a use; a repeated or old one may not. */
     @Test
     @Requirement("SCRUM-92")
-    void aKeptReadingTellsWhetherTheScooterIsLockedAtAHub() {
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 0.0, true));
+    void aKeptReadingTellsAtWhichHubTheScooterIsLocked() {
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 0.0, "hub-01"));
         when(telemetry.record("TR-001", AT, 40.6405, -8.6538, 0.0)).thenReturn(true, false);
         TelemetryMessageHandler handler = new TelemetryMessageHandler(reader, telemetry, docking);
 
         handler.handle(TOPIC, PAYLOAD);
         handler.handle(TOPIC, PAYLOAD);
 
-        verify(docking, times(1)).onReading("TR-001", AT, new GeoPoint(40.6405, -8.6538), true);
+        verify(docking, times(1)).onReading("TR-001", AT, new GeoPoint(40.6405, -8.6538), "hub-01");
     }
 
     @Test
@@ -90,7 +90,7 @@ class TelemetryMessageHandlerTest {
     @Test
     void aFailureOfTheServiceDoesNotReachTheBrokerClient() {
         // An exception thrown back to the MQTT client would drop the connection.
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, false));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, null));
         doThrow(new IllegalStateException("database down"))
                 .when(telemetry)
                 .record(any(), any(), anyDouble(), anyDouble(), any());
