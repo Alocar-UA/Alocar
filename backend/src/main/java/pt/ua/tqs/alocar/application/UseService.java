@@ -238,7 +238,7 @@ public class UseService {
     /**
      * US12: the lost scooter came back intact within alocar.pricing.loss-waiver-window of being declared
      * lost, and the franchisee waives the loss fine: a paid one is refunded, one the resident still owes
-     * (declined) is cancelled. The scooter is available again if its hub has room (US11); otherwise it stays
+     * (declined) is cancelled. The scooter is back in the fleet if its hub has room (US11); otherwise it stays
      * retired until there is one (SCRUM-1019), so the resident never loses the waiver over the hub's places.
      */
     public Use waiveLossFine(Long useId) {
@@ -268,7 +268,7 @@ public class UseService {
             throw new BusinessRuleException(REFUND_DECLINED, "O serviço de pagamentos recusou a devolução");
         }
         if (hasRoomAt(use.getScooter().getHub())) {
-            use.getScooter().returnFound();
+            putBack(use.getScooter());
         }
         LOG.atInfo()
                 .addKeyValue("useId", use.getId())
@@ -296,7 +296,7 @@ public class UseService {
             throw new BusinessRuleException(
                     FleetService.HUB_FULL, "O hub está cheio: transfira uma trotinete antes de pôr esta de volta");
         }
-        use.getScooter().returnFound();
+        putBack(use.getScooter());
         LOG.atInfo().addKeyValue("useId", use.getId()).log("Lost scooter back at its hub");
         return use;
     }
@@ -343,6 +343,19 @@ public class UseService {
         }
         paymentRepository.save(
                 new Payment(use, kind, amount, paid ? PaymentStatus.PAID : PaymentStatus.DECLINED, now));
+    }
+
+    /**
+     * US12: the lost scooter is at its hub again: available, or in maintenance if it has an open ticket
+     * (BR11). It is locked first, so a fault it detects at this moment waits for this.
+     */
+    private void putBack(Scooter scooter) {
+        scooterRepository.findByIdForUpdate(scooter.getId());
+        boolean faulty = tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId());
+        scooter.returnFound();
+        if (faulty) {
+            scooter.reportFault();
+        }
     }
 
     /**

@@ -600,7 +600,8 @@ export function declareUseLost(useId: number): Promise<OverdueUse> {
 
 /**
  * The lost scooter came back intact: the loss fine is refunded (or cancelled, if still owed). The scooter
- * is available if its hub has a place; otherwise it waits (scooterStatus RETIRED, lossFineWaived).
+ * is available if its hub has a place, or in maintenance if it has an open ticket (BR11); with no place it
+ * waits (scooterStatus RETIRED, lossFineWaived).
  */
 export function waiveLossFine(useId: number): Promise<OverdueUse> {
   return request<OverdueUse>(`/api/v1/uses/${useId}/loss-waiver`, { method: 'POST' });

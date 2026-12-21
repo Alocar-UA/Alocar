@@ -40,6 +40,27 @@ export async function telemetry() {
         },
       );
     },
+    /** The scooter detected a fault: the backend opens a maintenance ticket (BR11). */
+    async fault(code: string, faultCode: string) {
+      const message = {
+        schemaVersion: '1.0.0',
+        messageId: randomUUID(),
+        type: 'event',
+        timestamp: new Date().toISOString(),
+        fleetId: 'alocar',
+        vehicleId: code,
+        data: {
+          eventType: 'FAULT_RAISED',
+          severity: 'WARNING',
+          faultCode,
+          lockState: null,
+          description: 'E2E',
+        },
+      };
+      await client.publishAsync(`fleet/alocar/vehicles/${code}/events`, JSON.stringify(message), {
+        qos: 1,
+      });
+    },
     close: () => client.endAsync(),
   };
 }
