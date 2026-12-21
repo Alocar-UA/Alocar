@@ -4,6 +4,26 @@ Funcionalidade: Registar franquias e convidar titulares e gestores (US16, BR12)
   Como franqueador, quero registar a franquia de uma cidade e convidar o seu titular,
   para que o franqueado e os gestores das residências entrem só no seu âmbito.
 
+  Só há uma franquia por cidade, sem distinguir maiúsculas de minúsculas.
+
+  @SCRUM-104
+  Cenário: Registar uma franquia
+    Quando o franqueador regista a franquia "Lagoa Serena" com o titular "titular@lagoa.exemplo"
+    Então a franquia "Lagoa Serena" é criada com uma frota vazia
+    E o titular é convidado a configurá-la com um link de ativação válido por 24 horas
+
+  @SCRUM-104
+  Esquema do Cenário: Cidade já com franquia
+    Dado que o franqueador registou a franquia "Lagoa Serena" com o titular "titular@lagoa.exemplo"
+    Quando o franqueador tenta registar outra franquia em "<cidade>" com o titular "outro@lagoa.exemplo"
+    Então a franquia não é registada porque já existe uma franquia nesta cidade
+    E o email "outro@lagoa.exemplo" fica livre para ser titular de outra franquia
+
+    Exemplos:
+      | cidade       |
+      | Lagoa Serena |
+      | LAGOA SERENA |
+
   @SCRUM-104
   Cenário: Fluxo completo de contas
     Quando o franqueador regista a franquia "Lagoa Serena" com o titular "titular@lagoa.exemplo"
