@@ -8,17 +8,14 @@ import {
 import { ActivationLink } from './ActivationLink';
 import { InviteHolder } from './InviteHolder';
 
-type State =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'loaded'; franchises: Franchise[] };
-
 /**
  * US16: the franchisor lists the franchises, registers a new one, handing the holder an activation
  * link, and invites the holder again when that link was lost or expired.
  */
 export function FranchisesPage() {
-  const [state, setState] = useState<State>({ status: 'loading' });
+  // The last list read stays when reading it again fails, with the forms and links that depend on it.
+  const [franchises, setFranchises] = useState<Franchise[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [city, setCity] = useState('');
   const [holderEmail, setHolderEmail] = useState('');
   const [registered, setRegistered] = useState<RegisteredFranchise | null>(null);
@@ -27,8 +24,11 @@ export function FranchisesPage() {
 
   const load = useCallback(() => {
     return fetchFranchises()
-      .then((franchises) => setState({ status: 'loaded', franchises }))
-      .catch((e: Error) => setState({ status: 'error', message: e.message }));
+      .then((loaded) => {
+        setFranchises(loaded);
+        setLoadError(null);
+      })
+      .catch((e: Error) => setLoadError(e.message));
   }, []);
 
   useEffect(() => {
@@ -57,20 +57,16 @@ export function FranchisesPage() {
 
   return (
     <>
-      {state.status === 'loading' && <p>A carregar franquias…</p>}
-      {state.status === 'error' && (
-        <p role="alert">Não foi possível carregar as franquias: {state.message}</p>
+      {franchises === null && !loadError && <p>A carregar franquias…</p>}
+      {loadError && <p role="alert">Não foi possível carregar as franquias: {loadError}</p>}
+      {franchises?.length === 0 && !loadError && <p>Ainda não existem franquias.</p>}
+      {franchises !== null && franchises.length > 0 && (
+        <ul aria-label="Franquias">
+          {franchises.map((franchise) => (
+            <li key={franchise.id}>{franchise.city}</li>
+          ))}
+        </ul>
       )}
-      {state.status === 'loaded' &&
-        (state.franchises.length === 0 ? (
-          <p>Ainda não existem franquias.</p>
-        ) : (
-          <ul aria-label="Franquias">
-            {state.franchises.map((franchise) => (
-              <li key={franchise.id}>{franchise.city}</li>
-            ))}
-          </ul>
-        ))}
       <section aria-label="Registar franquia">
         <h3>Registar franquia</h3>
         <form onSubmit={submit}>
@@ -102,9 +98,14 @@ export function FranchisesPage() {
           />
         )}
       </section>
-      {state.status === 'loaded' && state.franchises.length > 0 && (
-        // The new link may replace the one of the registration, so that one is not shown any more.
-        <InviteHolder franchises={state.franchises} onInvited={() => setRegistered(null)} />
+      {franchises !== null && franchises.length > 0 && (
+        <InviteHolder
+          franchises={franchises}
+          // The new link replaces the one of the registration, if it is for the same franchise.
+          onInvited={(franchiseId) =>
+            setRegistered((shown) => (shown?.franchiseId === franchiseId ? null : shown))
+          }
+        />
       )}
     </>
   );

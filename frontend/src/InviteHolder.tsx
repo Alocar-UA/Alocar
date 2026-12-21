@@ -3,7 +3,7 @@ import { InviteForm } from './InviteForm';
 
 interface Props {
   franchises: Franchise[];
-  onInvited(): void;
+  onInvited(franchiseId: number): void;
 }
 
 /**

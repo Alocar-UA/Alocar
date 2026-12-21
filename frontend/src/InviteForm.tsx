@@ -11,7 +11,7 @@ interface Props {
   placeholder?: string;
   emailLabel: string;
   invite(targetId: number, email: string): Promise<Invitation>;
-  onInvited?(): void;
+  onInvited?(targetId: number): void;
   /** Explains the form, below it. */
   children?: ReactNode;
 }
@@ -42,10 +42,11 @@ export function InviteForm({
     setBusy(true);
     setError(null);
     setInvitation(null);
+    const target = Number(targetId);
     try {
-      setInvitation(await invite(Number(targetId), email));
+      setInvitation(await invite(target, email));
       setEmail('');
-      onInvited?.();
+      onInvited?.(target);
     } catch (e) {
       setError((e as Error).message);
     } finally {
