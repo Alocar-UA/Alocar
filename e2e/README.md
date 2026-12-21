@@ -66,4 +66,4 @@ não precisa de Node.js nem de browsers. Um teste que falhe (ou que só passe à
 falha o job; o relatório HTML e os traces ficam no artefacto `playwright-report`; o `junit.xml` é
 importado no Xray (Test Plan da variável `XRAY_TEST_PLAN_KEY`, SCRUM-106).
 
-No CI de cada PR corre só o job `e2e-code`: lint, formatação e tipos de `e2e/`.
+No CI de um PR que mude `e2e/` corre só o job `e2e-code`: lint, formatação e tipos de `e2e/`.
