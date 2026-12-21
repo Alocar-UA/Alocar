@@ -3,7 +3,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FleetPage } from './FleetPage';
-import type { DayOfWeek, FleetHub, ScooterTransfer } from './api';
+import type { DayOfWeek, FleetHub, ScooterTransfer, SubfleetDetail } from './api';
 
 const EVERY_DAY: DayOfWeek[] = [
   'MONDAY',
@@ -38,6 +38,10 @@ function hub(
   };
 }
 
+function subfleet(id: number, franchiseId: number, name: string): SubfleetDetail {
+  return { id, franchiseId, name, joinLinkActive: true, joinToken: `tok-${id}` };
+}
+
 interface Call {
   method: string;
   url: string;
@@ -46,9 +50,15 @@ interface Call {
 
 /**
  * A small in-memory backend: Vale da Ria (id 1) has Ria Nova (10) and Jardim do Rio (11); Porto
- * Sereno (2) has Farol Azul (20). Tests can make one request fail with `failNext`.
+ * Sereno (2) has Farol Azul (20). Tests can make one request fail with `failNext`. Every join link
+ * starts active, with the token `tok-<subfleet id>`.
  */
 function fakeBackend() {
+  const subfleets: SubfleetDetail[] = [
+    subfleet(11, 1, 'Condomínio Jardim do Rio'),
+    subfleet(10, 1, 'Residência Ria Nova'),
+    subfleet(20, 2, 'Residência Farol Azul'),
+  ];
   const hubs: FleetHub[] = [
     hub(100, 'Hub Ria Nova', 10, 'Residência Ria Nova', 2),
     hub(101, 'Hub Jardim', 11, 'Condomínio Jardim do Rio', 4),
@@ -83,15 +93,33 @@ function fakeBackend() {
       ]);
     }
     if ((match = url.match(/^\/api\/v1\/franchises\/(\d+)\/subfleets$/))) {
-      const franchise = Number(match[1]);
-      const subfleets =
-        franchise === 1
-          ? [
-              { id: 11, franchiseId: 1, name: 'Condomínio Jardim do Rio' },
-              { id: 10, franchiseId: 1, name: 'Residência Ria Nova' },
-            ]
-          : [{ id: 20, franchiseId: 2, name: 'Residência Farol Azul' }];
-      return json(200, subfleets);
+      const franchiseId = Number(match[1]);
+      if (method === 'POST') {
+        const created = subfleet(30 + subfleets.length, franchiseId, body.name);
+        subfleets.push(created);
+        return json(201, created);
+      }
+      // As the API: a list never carries the token of the join links.
+      return json(
+        200,
+        subfleets
+          .filter((s) => s.franchiseId === franchiseId)
+          .map((s) => ({ ...s, joinToken: undefined })),
+      );
+    }
+    if ((match = url.match(/^\/api\/v1\/subfleets\/(\d+)$/))) {
+      return json(
+        200,
+        subfleets.find((s) => s.id === Number(match![1])),
+      );
+    }
+    if ((match = url.match(/^\/api\/v1\/subfleets\/(\d+)\/join-link$/))) {
+      const target = subfleets.find((s) => s.id === Number(match![1]))!;
+      target.joinLinkActive = method === 'POST';
+      target.joinToken = method === 'POST' ? `novo-${target.id}` : undefined;
+      return method === 'POST'
+        ? json(200, { token: target.joinToken, active: true })
+        : json(204, undefined);
     }
     if ((match = url.match(/^\/api\/v1\/franchises\/(\d+)\/hubs$/))) {
       const inFranchise = Number(match[1]) === 1 ? [10, 11] : [20];
@@ -160,6 +188,7 @@ function fakeBackend() {
     fetchMock,
     calls,
     hubs,
+    subfleets,
     failNextWith(status: number, detail: string) {
       failNext = { status, detail };
     },
@@ -430,5 +459,165 @@ describe('FleetPage (US11)', () => {
     await act(async () => answerFirstLoad());
 
     expect(screen.getByRole('region', { name: 'Hub Central' })).toBeInTheDocument();
+  });
+});
+
+const joinLink = (token: string) => `${window.location.origin}/aderir?token=${token}`;
+
+function joinPanel() {
+  return screen.getByRole('region', { name: 'Adesão dos residentes' });
+}
+
+async function createSubfleetNamed(name: string) {
+  await userEvent.type(screen.getByLabelText('Nome da subfrota'), name);
+  await userEvent.click(screen.getByRole('button', { name: 'Criar subfrota' }));
+}
+
+describe('FleetPage: subfleets and their join links (US10)', () => {
+  beforeEach(() => {
+    backend = fakeBackend();
+    vi.stubGlobal('fetch', backend.fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('a franchise without subfleets is asked to create the first one, and nothing else', async () => {
+    backend.subfleets.length = 0;
+    backend.hubs.length = 0;
+    render(<FleetPage franchiseId={1} />);
+
+    expect(
+      await screen.findByText(
+        'Esta franquia ainda não tem subfrotas. Crie a primeira para registar hubs e trotinetes e convidar o gestor.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Criar subfrota' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Subfrota')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registar hub' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Transferir' })).not.toBeInTheDocument();
+  });
+
+  it('creates the first subfleet, chooses it and shows its join link to send', async () => {
+    backend.subfleets.length = 0;
+    backend.hubs.length = 0;
+    render(<FleetPage franchiseId={1} />);
+    await screen.findByRole('button', { name: 'Criar subfrota' });
+
+    await createSubfleetNamed('Residência Nova Maré');
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Subfrota criada: Residência Nova Maré',
+    );
+    expect(lastPost()).toEqual({
+      method: 'POST',
+      url: '/api/v1/franchises/1/subfleets',
+      body: { name: 'Residência Nova Maré' },
+    });
+    expect(subfleetSelect()).toHaveDisplayValue('Residência Nova Maré');
+    expect(await screen.findByLabelText('Link de adesão')).toHaveValue(joinLink('tok-30'));
+    expect(screen.getByRole('button', { name: 'Registar hub' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome da subfrota')).toHaveValue('');
+  });
+
+  it('a new subfleet joins the others in order of name', async () => {
+    await renderPage();
+
+    await createSubfleetNamed('Residência Nova Maré');
+
+    await screen.findByRole('status');
+    expect(
+      within(subfleetSelect())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Condomínio Jardim do Rio', 'Residência Nova Maré', 'Residência Ria Nova']);
+    expect(subfleetSelect()).toHaveDisplayValue('Residência Nova Maré');
+  });
+
+  it('shows why a subfleet was refused and keeps the name to correct it', async () => {
+    await renderPage();
+    backend.failNextWith(409, 'A franquia já tem uma subfrota com este nome');
+
+    await createSubfleetNamed('Residência Ria Nova');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível criar a subfrota: A franquia já tem uma subfrota com este nome',
+    );
+    expect(screen.getByLabelText('Nome da subfrota')).toHaveValue('Residência Ria Nova');
+  });
+
+  it('shows the join link of the chosen subfleet', async () => {
+    await renderPage();
+    expect(await screen.findByLabelText('Link de adesão')).toHaveValue(joinLink('tok-10'));
+
+    await userEvent.selectOptions(subfleetSelect(), 'Condomínio Jardim do Rio');
+
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText('Link de adesão')).toHaveValue(joinLink('tok-11')),
+    );
+  });
+
+  it('replaces the join link with a new one', async () => {
+    await renderPage();
+    await screen.findByLabelText('Link de adesão');
+
+    await userEvent.click(within(joinPanel()).getByRole('button', { name: 'Gerar link novo' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Link de adesão novo gerado para Residência Ria Nova. O anterior deixou de funcionar.',
+    );
+    expect(lastPost().url).toBe('/api/v1/subfleets/10/join-link');
+    expect(screen.getByLabelText('Link de adesão')).toHaveValue(joinLink('novo-10'));
+  });
+
+  it('disables the join link, and a new one opens the residence again', async () => {
+    await renderPage();
+    await screen.findByLabelText('Link de adesão');
+
+    await userEvent.click(within(joinPanel()).getByRole('button', { name: 'Desativar link' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Link de adesão de Residência Ria Nova desativado. Quem já aderiu mantém a conta.',
+    );
+    expect(backend.calls.at(-1)).toMatchObject({
+      method: 'DELETE',
+      url: '/api/v1/subfleets/10/join-link',
+    });
+    expect(screen.queryByLabelText('Link de adesão')).not.toBeInTheDocument();
+    expect(joinPanel()).toHaveTextContent('O link de adesão está desativado');
+    expect(screen.queryByRole('button', { name: 'Desativar link' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(joinPanel()).getByRole('button', { name: 'Gerar link novo' }));
+
+    expect(await screen.findByLabelText('Link de adesão')).toHaveValue(joinLink('novo-10'));
+  });
+
+  it.each([
+    ['Gerar link novo', 'Não foi possível gerar o link de adesão: HTTP 500'],
+    ['Desativar link', 'Não foi possível desativar o link de adesão: HTTP 500'],
+  ])('%s: shows the error and keeps the link in force', async (button, message) => {
+    await renderPage();
+    await screen.findByLabelText('Link de adesão');
+    backend.failNextWith(500, '');
+
+    await userEvent.click(within(joinPanel()).getByRole('button', { name: button }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByLabelText('Link de adesão')).toHaveValue(joinLink('tok-10'));
+  });
+
+  it('says why the join link could not be loaded and still shows the fleet', async () => {
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/v1/subfleets/11'
+        ? Promise.resolve({ ok: false, status: 500, json: () => Promise.reject(new Error()) })
+        : backend.fetchMock(url, init),
+    );
+    render(<FleetPage franchiseId={1} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar o link de adesão: HTTP 500',
+    );
+    expect(screen.getByRole('region', { name: 'Hub Jardim' })).toBeInTheDocument();
   });
 });

@@ -204,7 +204,9 @@ describe('App', () => {
     ]);
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
-    expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^Esta franquia ainda não tem subfrotas\. Crie a primeira/),
+    ).toBeInTheDocument();
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/hubs');
   });
 
