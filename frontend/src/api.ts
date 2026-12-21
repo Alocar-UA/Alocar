@@ -109,6 +109,25 @@ export function fetchHubScooters(hubId: number): Promise<Scooter[]> {
   return request<Scooter[]>(`/api/v1/hubs/${hubId}/scooters`);
 }
 
+/** US07: the maintenance ticket a fault report opened; the scooter is in maintenance (BR11). */
+export interface FaultReport {
+  ticketId: number;
+  scooterId: number;
+  scooterStatus: ScooterStatus;
+  description: string;
+  reportedAt: string;
+  deadline: string;
+}
+
+/** US07: reports a fault on an available scooter; the resident comes from the token. */
+export function reportFault(scooterId: number, description: string): Promise<FaultReport> {
+  return request<FaultReport>(`/api/v1/scooters/${scooterId}/faults`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description }),
+  });
+}
+
 /** US03: the tariff of the uses that start now at the hub, in euro cents (BR4, BR8). */
 export interface HubTariff {
   hubId: number;
@@ -269,6 +288,27 @@ export interface SubfleetDetail {
 
 export function fetchSubfleet(subfleetId: number): Promise<SubfleetDetail> {
   return request<SubfleetDetail>(`/api/v1/subfleets/${subfleetId}`);
+}
+
+/** US10: the subfleet of a client residence; it starts with an active join link. */
+export function createSubfleet(franchiseId: number, name: string): Promise<SubfleetDetail> {
+  return request<SubfleetDetail>(`/api/v1/franchises/${franchiseId}/subfleets`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** US10: replaces the join link with a new, active one; the previous link stops working. */
+export function generateJoinLink(subfleetId: number): Promise<{ token: string }> {
+  return request<{ token: string }>(`/api/v1/subfleets/${subfleetId}/join-link`, {
+    method: 'POST',
+  });
+}
+
+/** US10: refuses new accounts through the join link; residents who already joined keep theirs. */
+export function disableJoinLink(subfleetId: number): Promise<void> {
+  return request<void>(`/api/v1/subfleets/${subfleetId}/join-link`, { method: 'DELETE' });
 }
 
 export function fetchFranchises(): Promise<Franchise[]> {

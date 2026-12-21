@@ -90,13 +90,19 @@ describe('App', () => {
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
-  it('shows the resident the hubs, Levantar, Utilização em curso and Histórico', async () => {
+  it('shows the resident the hubs, Levantar, Utilização em curso, Histórico and Reportar avaria', async () => {
     signInAs('RESIDENT');
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Hubs' })).toBeInTheDocument();
     expect(await screen.findByText('Ainda não existem hubs registados.')).toBeInTheDocument();
-    expect(linkNames()).toEqual(['Hubs', 'Levantar', 'Utilização em curso', 'Histórico']);
+    expect(linkNames()).toEqual([
+      'Hubs',
+      'Levantar',
+      'Utilização em curso',
+      'Histórico',
+      'Reportar avaria',
+    ]);
     expect(screen.queryByRole('link', { name: 'Horário do hub' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Frota' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Franquias' })).not.toBeInTheDocument();
@@ -179,6 +185,25 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('Reportar avaria opens the fault report of the resident (US07)', async () => {
+    signInAs('RESIDENT');
+    renderAt('/');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Reportar avaria' }));
+
+    expect(screen.getByRole('heading', { name: 'Reportar avaria' })).toBeInTheDocument();
+    expect(await screen.findByText('A sua residência ainda não tem hubs.')).toBeInTheDocument();
+  });
+
+  it('Reportar avaria is only for residents (BR12)', () => {
+    signInAs('FRANCHISEE', 'franqueado@alocar.demo', 'Aveiro', 1);
+    renderAt('/avaria');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem permissão');
+    expect(screen.queryByRole('link', { name: 'Reportar avaria' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('shows the manager hubs, hub hours, the map, maintenance and the join link', async () => {
     signInAs('MANAGER');
     renderAt('/');
@@ -204,7 +229,9 @@ describe('App', () => {
     ]);
     await userEvent.click(screen.getByRole('link', { name: 'Frota' }));
     expect(screen.getByRole('heading', { name: 'Frota da franquia' })).toBeInTheDocument();
-    expect(await screen.findByText('Esta subfrota ainda não tem hubs.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^Esta franquia ainda não tem subfrotas\. Crie a primeira/),
+    ).toBeInTheDocument();
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/franchises/1/hubs');
   });
 
