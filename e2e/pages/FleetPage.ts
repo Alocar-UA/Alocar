@@ -5,12 +5,16 @@ export class FleetPage {
   readonly invitationStatus: Locator;
   readonly transferHistory: Locator;
   readonly activationLink: Locator;
+  readonly noSubfleets: Locator;
+  readonly joinLink: Locator;
 
   constructor(private readonly page: Page) {
     // The activation link also renders a role=status paragraph; keep the two apart.
     this.status = page.getByRole('status').filter({ hasNotText: 'Envie este link' });
     this.invitationStatus = page.getByRole('status').filter({ hasText: 'Envie este link' });
     this.activationLink = page.getByLabel('Link de ativação');
+    this.noSubfleets = page.getByText('Esta franquia ainda não tem subfrotas.');
+    this.joinLink = page.getByLabel('Link de adesão');
     this.transferHistory = page.getByRole('list', { name: 'Histórico de transferências' });
   }
 
@@ -20,6 +24,19 @@ export class FleetPage {
 
   async chooseSubfleet(name: string) {
     await this.page.getByLabel('Subfrota', { exact: true }).selectOption({ label: name });
+  }
+
+  async createSubfleet(name: string) {
+    await this.page.getByLabel('Nome da subfrota').fill(name);
+    await this.page.getByRole('button', { name: 'Criar subfrota' }).click();
+  }
+
+  async generateJoinLink() {
+    await this.page.getByRole('button', { name: 'Gerar link novo' }).click();
+  }
+
+  async disableJoinLink() {
+    await this.page.getByRole('button', { name: 'Desativar link' }).click();
   }
 
   async registerHub(name: string, block: string, capacity: number) {

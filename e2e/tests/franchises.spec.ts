@@ -30,7 +30,7 @@ test(
     await activateAndSignIn(browser, link, holderEmail, async (holderPage) => {
       await expect(holderPage).toHaveURL(/\/franqueado\/frota$/);
       await expect(holderPage.getByText(`${holderEmail} · ${city}`)).toBeVisible();
-      await expect(holderPage.getByText('Esta subfrota ainda não tem hubs.')).toBeVisible();
+      await expect(new FleetPage(holderPage).noSubfleets).toBeVisible();
       await expect(new FleetPage(holderPage).activationLink).toHaveCount(0);
     });
   },
