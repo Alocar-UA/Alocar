@@ -51,7 +51,7 @@ public class TelemetryMessageHandler {
         boolean kept = r.latitude() == null
                 || telemetry.record(r.vehicleId(), r.recordedAt(), r.latitude(), r.longitude(), r.speedKmh());
         if (kept) {
-            docking.onReading(r.vehicleId(), r.recordedAt(), r.dockedAt());
+            docking.onReading(r.vehicleId(), r.recordedAt(), r.locked(), r.hubId());
         }
     }
 }

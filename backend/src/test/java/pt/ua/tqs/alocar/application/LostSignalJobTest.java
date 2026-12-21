@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import pt.ua.tqs.alocar.application.port.FleetLink;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 /** US04 (BR7): which uses end because their scooter stopped sending its signal. */
@@ -33,61 +32,54 @@ class LostSignalJobTest {
     private DockingService docking;
 
     @Mock
-    private FleetLink link;
+    private FleetSignal fleet;
 
     @Test
     @Requirement("SCRUM-92")
     void endsTheUsesWithoutSignalForTheWholeLimit() {
-        when(link.connectedSince()).thenReturn(Optional.of(NOW.minus(Duration.ofHours(1))));
+        when(fleet.hearingSince()).thenReturn(Optional.of(NOW.minus(Duration.ofHours(1))));
         when(uses.findActiveIdsSilentSince(SILENT_SINCE)).thenReturn(List.of(5L, 6L));
         when(docking.endIfSilentSince(5L, SILENT_SINCE)).thenReturn(true);
         when(docking.endIfSilentSince(6L, SILENT_SINCE)).thenReturn(false);
 
-        assertThat(job(Optional.of(link)).endUsesWithoutSignal()).isEqualTo(1);
+        assertThat(job().endUsesWithoutSignal()).isEqualTo(1);
     }
 
     /** One use that cannot end must not keep the others going. */
     @Test
     @Requirement("SCRUM-92")
     void aFailureInOneUseDoesNotStopTheOthers() {
-        when(link.connectedSince()).thenReturn(Optional.of(SILENT_SINCE));
+        when(fleet.hearingSince()).thenReturn(Optional.of(SILENT_SINCE));
         when(uses.findActiveIdsSilentSince(SILENT_SINCE)).thenReturn(List.of(5L, 6L));
         when(docking.endIfSilentSince(5L, SILENT_SINCE)).thenThrow(new IllegalStateException("database"));
         when(docking.endIfSilentSince(6L, SILENT_SINCE)).thenReturn(true);
 
-        assertThat(job(Optional.of(link)).endUsesWithoutSignal()).isEqualTo(1);
+        assertThat(job().endUsesWithoutSignal()).isEqualTo(1);
     }
 
-    /** After a restart or a broken connection it is the app that heard nothing, not the scooters that are silent. */
+    /** After a restart or a silence of the whole fleet, every scooter must have had time to be heard again. */
     @Test
     @Requirement("SCRUM-92")
-    void endsNothingUntilTheAppHasListenedForTheWholeLimit() {
-        when(link.connectedSince()).thenReturn(Optional.of(SILENT_SINCE.plusSeconds(1)));
+    void endsNothingUntilTheFleetHasBeenHeardForTheWholeLimit() {
+        when(fleet.hearingSince()).thenReturn(Optional.of(SILENT_SINCE.plusSeconds(1)));
 
-        assertThat(job(Optional.of(link)).endUsesWithoutSignal()).isZero();
+        assertThat(job().endUsesWithoutSignal()).isZero();
 
         verifyNoInteractions(uses, docking);
     }
 
+    /** The simulator or the broker stopped, or there is no telemetry: it is not the scooter in use that is silent. */
     @Test
     @Requirement("SCRUM-92")
-    void endsNothingWhileTheAppIsNotConnectedToTheFleet() {
-        when(link.connectedSince()).thenReturn(Optional.empty());
+    void endsNothingWhileNoScooterIsHeard() {
+        when(fleet.hearingSince()).thenReturn(Optional.empty());
 
-        assertThat(job(Optional.of(link)).endUsesWithoutSignal()).isZero();
+        assertThat(job().endUsesWithoutSignal()).isZero();
 
         verifyNoInteractions(uses, docking);
     }
 
-    @Test
-    @Requirement("SCRUM-92")
-    void endsNothingWithoutTelemetryAtAll() {
-        assertThat(job(Optional.empty()).endUsesWithoutSignal()).isZero();
-
-        verifyNoInteractions(uses, docking);
-    }
-
-    private LostSignalJob job(Optional<FleetLink> fleetLink) {
-        return new LostSignalJob(uses, docking, fleetLink, LIMIT, Clock.fixed(NOW, ZoneOffset.UTC));
+    private LostSignalJob job() {
+        return new LostSignalJob(uses, docking, fleet, LIMIT, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }

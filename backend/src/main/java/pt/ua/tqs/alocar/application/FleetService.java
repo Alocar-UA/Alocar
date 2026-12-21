@@ -122,6 +122,7 @@ public class FleetService {
             throw new BusinessRuleException(
                     SCOOTER_NOT_AVAILABLE, "A trotinete mudou de estado entretanto; tente de novo");
         }
+        scooterRepository.movedAway(scooterId);
         return transferRepository.save(transfer);
     }
 

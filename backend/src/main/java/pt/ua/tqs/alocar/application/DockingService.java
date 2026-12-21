@@ -26,6 +26,7 @@ public class DockingService {
     private final ScooterRepository scooterRepository;
     private final UseService uses;
     private final MaintenanceService maintenance;
+    private final FleetSignal fleet;
     private final Clock clock;
 
     public DockingService(
@@ -33,31 +34,38 @@ public class DockingService {
             ScooterRepository scooterRepository,
             UseService uses,
             MaintenanceService maintenance,
+            FleetSignal fleet,
             Clock clock) {
         this.useRepository = useRepository;
         this.scooterRepository = scooterRepository;
         this.uses = uses;
         this.maintenance = maintenance;
+        this.fleet = fleet;
         this.clock = clock;
     }
 
     /**
-     * A new reading of the scooter; {@code dockedAt} is the hub where it is locked, by the id the fleet gives
-     * to it, or null if it is not locked at a hub.
+     * A new reading of the scooter: whether it is locked, and at which hub it is, by the id the fleet gives to
+     * it, or null if the scooter does not say.
      */
-    public void onReading(String scooterCode, Instant recordedAt, String dockedAt) {
+    public void onReading(String scooterCode, Instant recordedAt, boolean locked, String hubId) {
+        fleet.heard();
         // The use is locked before the scooter, in the same order as every other return.
         useRepository.findActiveByScooterCodeForUpdate(scooterCode)
                 .filter(use -> recordedAt.isAfter(use.getStartedAt()))
-                .ifPresent(use -> followUse(use, recordedAt, dockedAt));
-        if (dockedAt != null) {
-            scooterRepository.lockedAt(scooterCode, dockedAt);
+                .ifPresent(use -> followUse(use, recordedAt, locked, hubId));
+        if (!locked) {
+            scooterRepository.unlocked(scooterCode);
+        } else if (hubId != null) {
+            scooterRepository.lockedAt(scooterCode, hubId);
         }
     }
 
-    private void followUse(Use use, Instant recordedAt, String dockedAt) {
+    private void followUse(Use use, Instant recordedAt, boolean locked, String hubId) {
         Instant now = clock.instant();
-        if (use.readingReceived(dockedAt, now)) {
+        // Transferred just before the pick-up (US11): a reading that still names the old hub does not say where it is.
+        String hub = use.getScooter().wasMovedFrom(hubId) ? null : hubId;
+        if (use.readingReceived(locked, hub, now)) {
             // A scooter whose clock runs ahead must not add delay to the use (BR8).
             uses.endByLock(use, recordedAt.isAfter(now) ? now : recordedAt);
         }

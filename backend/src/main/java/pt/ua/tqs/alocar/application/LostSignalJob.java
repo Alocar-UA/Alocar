@@ -3,20 +3,18 @@ package pt.ua.tqs.alocar.application;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import pt.ua.tqs.alocar.application.port.FleetLink;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
  * US04 (BR7): ends the uses whose scooter has sent no signal for alocar.uses.signal-lost-after («proposta»).
  *
- * <p>Only while the app has itself been receiving the telemetry for that long: after a restart, or with the
- * broker down, every scooter looks silent and no use may end because of it.
+ * <p>Only while the app has been hearing the rest of the fleet for that long ({@link FleetSignal}): after a
+ * restart, or with the broker or the simulator down, every scooter looks silent and no use may end because of it.
  */
 @Component
 public class LostSignalJob {
@@ -25,20 +23,19 @@ public class LostSignalJob {
 
     private final UseRepository uses;
     private final DockingService docking;
-    private final Optional<FleetLink> link;
+    private final FleetSignal fleet;
     private final Duration lostAfter;
     private final Clock clock;
 
-    /** {@code link} is empty when the backend runs without telemetry (alocar.telemetry.mqtt.enabled=false). */
     public LostSignalJob(
             UseRepository uses,
             DockingService docking,
-            Optional<FleetLink> link,
+            FleetSignal fleet,
             @Value("${alocar.uses.signal-lost-after}") Duration lostAfter,
             Clock clock) {
         this.uses = uses;
         this.docking = docking;
-        this.link = link;
+        this.fleet = fleet;
         this.lostAfter = lostAfter;
         this.clock = clock;
     }
@@ -47,10 +44,7 @@ public class LostSignalJob {
     @Scheduled(fixedDelayString = "${alocar.uses.signal-check-every}")
     public int endUsesWithoutSignal() {
         Instant silentSince = clock.instant().minus(lostAfter);
-        boolean listening = link.flatMap(FleetLink::connectedSince)
-                .filter(since -> !since.isAfter(silentSince))
-                .isPresent();
-        if (!listening) {
+        if (fleet.hearingSince().filter(since -> !since.isAfter(silentSince)).isEmpty()) {
             return 0;
         }
         int ended = 0;

@@ -100,7 +100,6 @@ public class MqttTelemetryListener implements SmartLifecycle, MqttCallback, Flee
         return subscribedSince != null;
     }
 
-    /** US04: how long the backend has been listening, so its own silence is not taken for the scooters'. */
     @Override
     public Optional<Instant> connectedSince() {
         return Optional.ofNullable(subscribedSince);

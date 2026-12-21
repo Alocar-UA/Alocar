@@ -23,7 +23,7 @@ class UseSignalTest {
     void stillLockedAtItsHubAfterThePickUpItHasNotLeft() {
         Use use = pickedUpAt(DOCK);
 
-        assertThat(use.readingReceived(DOCK, LATER)).isFalse();
+        assertThat(use.readingReceived(true, DOCK, LATER)).isFalse();
 
         assertThat(use.hasLeftHub()).isFalse();
     }
@@ -34,28 +34,54 @@ class UseSignalTest {
     void unlockedItHasLeftItsHub() {
         Use use = pickedUpAt(DOCK);
 
-        assertThat(use.readingReceived(null, LATER)).isFalse();
+        assertThat(use.readingReceived(false, null, LATER)).isFalse();
 
         assertThat(use.hasLeftHub()).isTrue();
+    }
+
+    /** The contract allows a locked scooter that does not know its hub: that says neither that it left nor that it is back. */
+    @Test
+    @Requirement("SCRUM-92")
+    void lockedWithoutSayingWhereItHasNeitherLeftNorComeBack() {
+        Use use = pickedUpAt(DOCK);
+
+        assertThat(use.readingReceived(true, null, LATER)).isFalse();
+        assertThat(use.hasLeftHub()).isFalse();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(5))).isFalse();
+
+        use.readingReceived(false, null, LATER.plusSeconds(10));
+        assertThat(use.readingReceived(true, null, LATER.plusSeconds(15))).isFalse();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(20))).isTrue();
+    }
+
+    @Test
+    @Requirement("SCRUM-92")
+    void unlockedButStillAtItsHubItHasLeft() {
+        Use use = pickedUpAt(DOCK);
+
+        assertThat(use.readingReceived(false, DOCK, LATER)).isFalse();
+
+        assertThat(use.hasLeftHub()).isTrue();
+        assertThat(use.readingReceived(false, DOCK, LATER.plusSeconds(5))).isFalse();
     }
 
     @Test
     @Requirement("SCRUM-92")
     void lockedAgainAtItsHubItIsReturned() {
         Use use = pickedUpAt(DOCK);
-        use.readingReceived(null, LATER);
+        use.readingReceived(false, null, LATER);
 
-        assertThat(use.readingReceived(DOCK, LATER.plusSeconds(5))).isTrue();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(5))).isTrue();
     }
 
     @Test
     @Requirement("SCRUM-92")
     void br7LockedAtAnotherHubItIsNotReturned() {
         Use use = pickedUpAt(DOCK);
-        use.readingReceived(null, LATER);
+        use.readingReceived(false, null, LATER);
 
-        assertThat(use.readingReceived(OTHER_DOCK, LATER.plusSeconds(5))).isFalse();
-        assertThat(use.readingReceived(DOCK, LATER.plusSeconds(600))).isTrue();
+        assertThat(use.readingReceived(true, OTHER_DOCK, LATER.plusSeconds(5))).isFalse();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(600))).isTrue();
     }
 
     /** The readings between the two hubs may be missing, but it cannot be locked at another one without leaving. */
@@ -64,10 +90,10 @@ class UseSignalTest {
     void lockedAtAnotherHubItHasLeftItsOwn() {
         Use use = pickedUpAt(DOCK);
 
-        assertThat(use.readingReceived(OTHER_DOCK, LATER)).isFalse();
+        assertThat(use.readingReceived(true, OTHER_DOCK, LATER)).isFalse();
 
         assertThat(use.hasLeftHub()).isTrue();
-        assertThat(use.readingReceived(DOCK, LATER.plusSeconds(600))).isTrue();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(600))).isTrue();
     }
 
     /** A scooter that had sent no reading yet: the first one while it is still locked says which hub it is at. */
@@ -76,11 +102,11 @@ class UseSignalTest {
     void theHubIsKnownFromTheFirstReadingIfThereWasNoneBeforeThePickUp() {
         Use use = pickedUpAt(null);
 
-        assertThat(use.readingReceived(DOCK, LATER)).isFalse();
-        use.readingReceived(null, LATER.plusSeconds(5));
+        assertThat(use.readingReceived(true, DOCK, LATER)).isFalse();
+        use.readingReceived(false, null, LATER.plusSeconds(5));
 
-        assertThat(use.readingReceived(OTHER_DOCK, LATER.plusSeconds(10))).isFalse();
-        assertThat(use.readingReceived(DOCK, LATER.plusSeconds(15))).isTrue();
+        assertThat(use.readingReceived(true, OTHER_DOCK, LATER.plusSeconds(10))).isFalse();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(15))).isTrue();
     }
 
     /** Otherwise the use could never end: nobody knows which of the hubs is the right one. */
@@ -88,9 +114,9 @@ class UseSignalTest {
     @Requirement("SCRUM-92")
     void ifTheHubWasNeverKnownTheFirstLockAtAHubReturnsIt() {
         Use use = pickedUpAt(null);
-        use.readingReceived(null, LATER);
+        use.readingReceived(false, null, LATER);
 
-        assertThat(use.readingReceived(DOCK, LATER.plusSeconds(5))).isTrue();
+        assertThat(use.readingReceived(true, DOCK, LATER.plusSeconds(5))).isTrue();
     }
 
     @Test
@@ -99,7 +125,7 @@ class UseSignalTest {
         Use use = pickedUpAt(DOCK);
         assertThat(use.getLastSignalAt()).isEqualTo(START);
 
-        use.readingReceived(DOCK, LATER);
+        use.readingReceived(true, DOCK, LATER);
 
         assertThat(use.getLastSignalAt()).isEqualTo(LATER);
     }

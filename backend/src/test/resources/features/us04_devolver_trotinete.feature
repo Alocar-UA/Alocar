@@ -53,7 +53,15 @@ Funcionalidade: Devolver a trotinete (US04, UC3)
   @SCRUM-92 @BR7
   Cenário: Menos de 5 minutos sem sinal não termina a utilização
     Dado que a trotinete "RN-01" foi destrancada às 12:00
-    Quando passam 4 minutos sem sinal das trotinetes
+    Quando passam 4 minutos em que só a trotinete "RN-01" não dá sinal
+    E o residente "Tiago" consulta a utilização
+    Então a utilização continua em curso
+
+  # Se nenhuma trotinete dá sinal, o problema não é da que está em uso.
+  @SCRUM-92 @BR7
+  Cenário: Sem sinal de nenhuma trotinete, a utilização continua
+    Dado que a trotinete "RN-01" foi destrancada às 12:00
+    Quando passam 6 minutos sem sinal de nenhuma trotinete
     E o residente "Tiago" consulta a utilização
     Então a utilização continua em curso
 
@@ -61,7 +69,7 @@ Funcionalidade: Devolver a trotinete (US04, UC3)
   Esquema do Cenário: Com 5 minutos sem sinal, a utilização termina na última leitura e o franqueado é avisado
     Dado que a trotinete "RN-01" foi destrancada às 08:36
     E que a última leitura da trotinete "RN-01" foi às <leitura>
-    Quando passam 5 minutos sem sinal das trotinetes
+    Quando passam 5 minutos em que só a trotinete "RN-01" não dá sinal
     E o residente "Tiago" consulta a utilização
     Então a utilização termina com <atraso> minutos de atraso e coima de <coima>
     E a utilização terminou por falta de sinal

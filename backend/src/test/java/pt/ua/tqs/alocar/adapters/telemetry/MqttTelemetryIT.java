@@ -243,10 +243,9 @@ class MqttTelemetryIT {
         assertThat(JsonPath.<Boolean>read(message, "$.data.inUse")).isFalse();
     }
 
-    /** US04: how long the backend has been listening, so a use never ends because of its own silence. */
+    /** A new connection is what makes the backend announce the whole fleet again. */
     @Test
-    @Requirement("SCRUM-92")
-    void theBackendKnowsSinceWhenItReceivesTheTelemetry() {
+    void theBackendKnowsSinceWhenItIsConnected() {
         assertThat(listener.connectedSince()).hasValueSatisfying(since -> assertThat(since).isNotNull());
     }
 

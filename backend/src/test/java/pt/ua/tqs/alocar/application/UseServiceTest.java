@@ -374,7 +374,7 @@ class UseServiceTest {
     @Requirement("SCRUM-92")
     void br7TheApiDoesNotReturnAScooterThatLeftItsHub() {
         Use use = activeUseStartedAt(8, 35, 240);
-        use.readingReceived(null, at(9, 0));
+        use.readingReceived(false, null, at(9, 0));
 
         assertRefused(() -> serviceAt(12, 1).returnScooter(5L, 10L), "BR7");
         assertThat(use.isActive()).isTrue();
@@ -386,7 +386,7 @@ class UseServiceTest {
     @Requirement("SCRUM-92")
     void br8LosingTheSignalEndsTheUseAndChargesTheFineUntilTheLastReading() {
         Use use = activeUseStartedAt(8, 35, 240);
-        use.readingReceived(null, at(12, 49));
+        use.readingReceived(false, null, at(12, 49));
         when(tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())).thenReturn(true);
 
         serviceAt(12, 54).endBySignalLoss(use);

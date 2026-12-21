@@ -147,22 +147,26 @@ public class Use {
     }
 
     /**
-     * US04 (BR7): a reading of the scooter during the use. {@code dockedAt} is the hub where it is locked, by
-     * the id the fleet gives to it, or null if it is not locked at one: unlocking it is what tells that it left.
-     * Returns whether the scooter is back, locked at the hub where it was picked up.
+     * US04 (BR7): a reading of the scooter during the use: whether it is locked, and at which hub, by the id the
+     * fleet gives to it, or null if the scooter does not say. Unlocking it is what tells that it left. Returns
+     * whether the scooter is back, locked at the hub where it was picked up.
      */
-    public boolean readingReceived(String dockedAt, Instant receivedAt) {
+    public boolean readingReceived(boolean locked, String hubId, Instant receivedAt) {
         lastSignalAt = receivedAt;
+        if (locked && hubId == null) {
+            // Locked who knows where: it says neither that it left nor that it is back.
+            return false;
+        }
         if (!leftHub) {
-            if (dockedAt != null && pickUpDock == null) {
-                pickUpDock = dockedAt;
+            if (locked && pickUpDock == null) {
+                pickUpDock = hubId;
             }
-            leftHub = dockedAt == null || !dockedAt.equals(pickUpDock);
+            leftHub = !locked || !hubId.equals(pickUpDock);
             return false;
         }
         // A scooter that never said where it was picked up: the first hub where it is locked, or the use
         // would never end.
-        return dockedAt != null && (pickUpDock == null || pickUpDock.equals(dockedAt));
+        return locked && (pickUpDock == null || pickUpDock.equals(hubId));
     }
 
     public boolean hasLeftHub() {

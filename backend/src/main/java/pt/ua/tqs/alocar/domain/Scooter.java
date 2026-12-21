@@ -35,10 +35,17 @@ public class Scooter {
 
     /**
      * US04: the hub where the scooter last said it was locked, by the id the fleet gives to it
-     * ({@link ScooterRepository#lockedAt}); null until it says so.
+     * ({@link ScooterRepository#lockedAt}); null until it says so, and again after a transfer.
      */
     @Column(name = "docked_at", insertable = false, updatable = false)
     private String dockedAt;
+
+    /**
+     * US04 and US11: the hub it was locked at when it was transferred, until it is unlocked or locked at another:
+     * a reading may still name it before the fleet knows of the transfer ({@link ScooterRepository#movedAway}).
+     */
+    @Column(name = "moved_from_dock", insertable = false, updatable = false)
+    private String movedFromDock;
 
     /** Optimistic lock, so two residents cannot pick up the same scooter at once. */
     @Version
@@ -182,6 +189,11 @@ public class Scooter {
 
     public String getDockedAt() {
         return dockedAt;
+    }
+
+    /** Whether a reading that names this hub is from before the scooter was transferred. */
+    public boolean wasMovedFrom(String hubId) {
+        return movedFromDock != null && movedFromDock.equals(hubId);
     }
 
     public ScooterStatus getStatus() {

@@ -5,10 +5,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.scheduling.annotation.Scheduled;
 import pt.ua.tqs.alocar.application.FleetService;
-import pt.ua.tqs.alocar.application.port.FleetLink;
 import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.Scooter;
@@ -30,7 +30,10 @@ import tools.jackson.databind.node.ObjectNode;
 public class FleetAnnouncer {
 
     /** The connection to the broker, as this class needs it. */
-    interface Broker extends FleetLink {
+    interface Broker {
+
+        /** Since when it is connected; empty while it is not. */
+        Optional<Instant> connectedSince();
 
         /** Publishes the message and leaves it on the broker; returns whether it was sent. */
         boolean publishRetained(String topic, byte[] payload);

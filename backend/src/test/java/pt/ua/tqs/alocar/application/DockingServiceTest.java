@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Optional;
@@ -57,12 +58,14 @@ class DockingServiceTest {
     /** The server's clock: by default it handles each reading at the time the scooter recorded it. */
     private final MutableClock clock = new MutableClock(START, ZoneId.of("Europe/Lisbon"));
 
+    private final FleetSignal fleetSignal = new FleetSignal(Duration.ofMinutes(5), clock);
+
     private DockingService docking;
     private Use use;
 
     @BeforeEach
     void setUp() {
-        docking = new DockingService(useRepository, scooterRepository, uses, maintenance, clock);
+        docking = new DockingService(useRepository, scooterRepository, uses, maintenance, fleetSignal, clock);
         Subfleet acacias = new Subfleet(new Franchise("Vale da Ria"), "Residencial Quinta das Acácias");
         // No location on the map: the return needs neither the hub's nor the scooter's position.
         Hub hub = new Hub("Hub Bloco A", "A", 8, acacias, null, null);
@@ -118,7 +121,7 @@ class DockingServiceTest {
         reading(10, null);
         clock.setLocal(2026, 11, 23, 8, 55);
 
-        docking.onReading("TR-001", minute(50), DOCK);
+        docking.onReading("TR-001", minute(50), true, DOCK);
 
         verify(uses).endByLock(use, minute(20));
     }
@@ -136,14 +139,55 @@ class DockingServiceTest {
         verify(scooterRepository, never()).lockedAt("TR-001", null);
     }
 
+    @Test
+    @Requirement("SCRUM-92")
+    void lockedWithoutSayingWhereNoHubIsKept() {
+        docking.onReading("TR-001", minute(1), true, null);
+
+        verifyNoInteractions(scooterRepository);
+        assertThat(use.hasLeftHub()).isFalse();
+    }
+
+    /** Unlocked while it is still at the hub: it is not locked there any more. */
+    @Test
+    @Requirement("SCRUM-92")
+    void unlockedAtAHubNoHubIsKept() {
+        docking.onReading("TR-001", minute(1), false, DOCK);
+
+        verify(scooterRepository, never()).lockedAt(any(), any());
+    }
+
+    /** Transferred and picked up at once: a last reading may still name the hub it was moved from. */
+    @Test
+    @Requirement("SCRUM-92")
+    void theHubTheScooterWasTransferredFromIsNotTheOneItMustComeBackTo() {
+        ReflectionTestUtils.setField(use, "pickUpDock", null);
+        ReflectionTestUtils.setField(use.getScooter(), "movedFromDock", OTHER_DOCK);
+
+        reading(1, OTHER_DOCK);
+        reading(2, DOCK);
+        reading(10, null);
+        reading(20, DOCK);
+
+        verify(uses).endByLock(use, minute(20));
+    }
+
     // --- the signal ---
+
+    @Test
+    @Requirement("SCRUM-92")
+    void aReadingOfAnyScooterTellsThatTheFleetIsHeard() {
+        docking.onReading("TR-002", minute(0), true, DOCK);
+
+        assertThat(fleetSignal.hearingSince()).contains(START);
+    }
 
     @Test
     @Requirement("SCRUM-92")
     void theSignalCountsOnTheServersClockSoAScooterClockThatRunsBehindDoesNotLookSilent() {
         clock.setLocal(2026, 11, 23, 8, 55);
 
-        docking.onReading("TR-001", minute(10), null);
+        docking.onReading("TR-001", minute(10), false, null);
 
         assertThat(use.getLastSignalAt()).isEqualTo(minute(20));
     }
@@ -187,10 +231,10 @@ class DockingServiceTest {
         verifyNoInteractions(uses, maintenance);
     }
 
-    /** A reading some minutes after the pick-up; locked at that hub of the fleet, or not locked at one. */
+    /** A reading some minutes after the pick-up; locked at that hub of the fleet, or unlocked. */
     private void reading(int minutes, String dockedAt) {
         clock.setLocal(2026, 11, 23, 8 + (35 + minutes) / 60, (35 + minutes) % 60);
-        docking.onReading("TR-001", minute(minutes), dockedAt);
+        docking.onReading("TR-001", minute(minutes), dockedAt != null, dockedAt);
     }
 
     private static Instant minute(int minutes) {

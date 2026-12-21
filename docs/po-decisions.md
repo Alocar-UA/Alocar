@@ -105,8 +105,10 @@ regra substitui-a e está à espera da aprovação do grupo.
     sozinha e abre-se um ticket para o franqueado saber onde ela está; a trotinete fica em manutenção até o fechar.
     O atraso conta só até à última leitura, porque depois disso ninguém sabe se já estava no hub, e a duração
     paga não é devolvida.
-- **Atenção:** se for a própria aplicação a perder a ligação às trotinetes, nenhuma utilização termina por falta
-  de sinal: os 5 minutos só contam depois de ela voltar a ouvir.
+- **Atenção:** se a aplicação não receber leituras de nenhuma trotinete durante mais de 1 minuto (o broker ou o
+  simulador pararam), o problema não é da que está em uso, e nenhuma utilização termina por falta de sinal. Os 5
+  minutos voltam a contar quando chegarem leituras. Por isso, se a única trotinete a dar sinal for a que está em
+  uso e se calar, a utilização dela também não termina sozinha.
 - **Perguntas:**
   - aceita que só a tranca devolva a trotinete?
   - aceita os 5 minutos sem sinal?

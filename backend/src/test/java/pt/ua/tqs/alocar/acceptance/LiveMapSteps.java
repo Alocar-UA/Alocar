@@ -14,9 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -25,11 +23,9 @@ import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.LostSignalJob;
 import pt.ua.tqs.alocar.application.TelemetryService;
-import pt.ua.tqs.alocar.application.port.FleetLink;
 import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
 import pt.ua.tqs.alocar.domain.HubRepository;
-import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
  * US12 (BR9, BR10 revised, BR12): the live map, its alerts and the scooters not returned, through the
@@ -54,10 +50,7 @@ public class LiveMapSteps {
     private DockingService docking;
 
     @Autowired
-    private UseRepository useRepository;
-
-    @Value("${alocar.uses.signal-lost-after}")
-    private Duration signalLostAfter;
+    private LostSignalJob lostSignalJob;
 
     @Autowired
     private HubRepository hubs;
@@ -119,17 +112,25 @@ public class LiveMapSteps {
         lockReading(code, time, hub);
     }
 
-    /** The job of the real application, with the app connected to the fleet all along. */
-    @Quando("passam {int} minutos sem sinal das trotinetes")
-    public void minutesWithoutSignal(int minutes) {
+    /** Another scooter goes on sending a reading every 5 s (BR9), so the app is still hearing the fleet. */
+    @Quando("passam {int} minutos em que só a trotinete {string} não dá sinal")
+    public void minutesWithoutSignalOf(int minutes, String code) {
+        for (int seconds = 0; seconds < minutes * 60; seconds += 5) {
+            clock.advanceSeconds(5);
+            docking.onReading("outra que não " + code, clock.instant(), false, null);
+        }
+        lostSignalJob.endUsesWithoutSignal();
+    }
+
+    @Quando("passam {int} minutos sem sinal de nenhuma trotinete")
+    public void minutesWithoutAnySignal(int minutes) {
         clock.advanceMinutes(minutes);
-        FleetLink connected = () -> Optional.of(Instant.EPOCH);
-        new LostSignalJob(useRepository, docking, Optional.of(connected), signalLostAfter, clock).endUsesWithoutSignal();
+        lostSignalJob.endUsesWithoutSignal();
     }
 
     private void lockReading(String code, LocalTime time, String dockedAt) {
         uses.timeIs(time);
-        docking.onReading(uses.scooterOf(code).getCode(), clock.instant(), dockedAt);
+        docking.onReading(uses.scooterOf(code).getCode(), clock.instant(), dockedAt != null, dockedAt);
     }
 
     // --- the map ---

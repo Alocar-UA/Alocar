@@ -104,7 +104,7 @@ public class UseSteps {
     public void availableScooter(String code, String hub) {
         scooterByCode.put(
                 code, scooters.save(new Scooter(code + suffix, hubByName.get(hub), ScooterStatus.AVAILABLE)));
-        docking.onReading(code + suffix, clock.instant(), hub);
+        docking.onReading(code + suffix, clock.instant(), true, hub);
     }
 
     @Dado("o residente {string} da residência {string}")
@@ -148,8 +148,8 @@ public class UseSteps {
     @Quando("o residente {string} devolve a trotinete no hub {string} às {hora}")
     public void residentReturns(String resident, String hub, LocalTime time) {
         timeIs(time);
-        docking.onReading(scooterByResident.get(resident), clock.instant(), null);
-        docking.onReading(scooterByResident.get(resident), clock.instant(), hub);
+        docking.onReading(scooterByResident.get(resident), clock.instant(), false, null);
+        docking.onReading(scooterByResident.get(resident), clock.instant(), true, hub);
         residentReadsUse(resident);
     }
 
