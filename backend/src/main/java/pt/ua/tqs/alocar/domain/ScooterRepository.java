@@ -16,6 +16,11 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
     @Query("select s from Scooter s where s.id = :id")
     Optional<Scooter> findByIdForUpdate(Long id);
 
+    /** BR11: locks the scooter, so a fault detected during a pick-up waits for it and is not lost. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Scooter s where s.code = :code")
+    Optional<Scooter> findByCodeForUpdate(String code);
+
     /** US12: the scooters of a franchise, for its live map. */
     @EntityGraph(attributePaths = "hub")
     List<Scooter> findByHubSubfleetFranchiseIdOrderByCodeAsc(Long franchiseId);
