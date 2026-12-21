@@ -14,8 +14,8 @@ com dados se foram cumpridas e se resultaram.
 
 Os dados foram recolhidos a 21/12/2026, véspera da apresentação, no GitHub (descrições, comentários,
 revisões e checks dos PR) e no Jira; o método está no fim. Contam os **56 PR da equipa fundidos** até essa
-data (de #1 a #91). Ficam de fora os PR do Dependabot e os dois PR da equipa ainda abertos (#80, este, e
-#92), que também declaram que a IA produziu a maior parte.
+data (de #1 a #91). Ficam de fora os PR do Dependabot, o #80, que traz esta análise, e o #92, fechado sem
+merge (secção 4.2). Os dois também declaram que a IA produziu a maior parte.
 
 ## 1. Como usámos a IA e que parte das alterações produziu
 
@@ -204,8 +204,11 @@ Foram apanhadas na revisão.
 | Uma trotinete perdida ou roubada que voltava com um ticket aberto ficava disponível (SCRUM-1174, BR11) | a avaria detetada (#56) com os caminhos de perda e roubo da US12, produzidos por IA | o mesmo | #91, com testes para os quatro caminhos |
 
 Os três últimos ficaram semanas no `main`: os testes que tínhamos não forçavam corridas nem combinavam
-estados de histórias diferentes. O #92 (ainda aberto) corrige mais um da mesma família: o ticket
-de uma trotinete perdida de vez não se consegue fechar (SCRUM-1187).
+estados de histórias diferentes. Um quarto defeito da mesma família continua no `main`: o ticket de uma
+trotinete perdida de vez não se consegue fechar (SCRUM-1187). O #92 corrigia-o, mas foi fechado sem merge.
+A revisão do Pedro mostrou que, sem mais uma regra, uma trotinete avariada podia voltar como disponível
+(BR11), e essa regra o grupo ainda não confirmou. A equipa preferiu deixar o defeito a fazer entrar uma
+regra que ninguém decidiu.
 
 ### 4.3 Abordagens que falharam antes de causar dano
 
@@ -213,11 +216,12 @@ de uma trotinete perdida de vez não se consegue fechar (SCRUM-1187).
   atualizasse como Cucumber os testes criados pela importação JUnit. O teste controlado de 8/12 correu com
   uma só feature, e o Xray recusou tudo («is not of test type kind gherkin») sem alterar nada. O âmbito
   ficou reduzido e o resto passou para a SCRUM-745.
-- **PR fechados:** os 4 PR da equipa fechados sem merge eram todos de IA.
+- **PR fechados:** os 5 PR da equipa fechados sem merge eram todos de IA.
   - #12: uma alteração desnecessária, porque o `main` já lia a variável.
   - #28: o grupo preferiu corrigir a vulnerabilidade a ignorá-la (#29).
   - #38: fechado sem merge pelo próprio autor.
   - #41: substituído pelo #42, porque o nome do branch não seguia o AGENTS.md.
+  - #92: a correção precisava de uma regra que o grupo ainda não confirmou (secção 4.2).
 
 ## 5. Quality gate
 
