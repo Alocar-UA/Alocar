@@ -5,6 +5,9 @@ o dashboard **Alocar — visão geral**. Tudo sobe com o `docker compose` e cheg
 
 ![Dashboard Grafana sob carga](reports/observability-dashboard.png)
 
+_Captura de 21/12/2026: execução local da `main` (`63fd2a2`) com os dados da demo, o k6 (perfil `full`) e 200
+trotinetes simuladas. Os valores não são da produção._
+
 ## Acesso
 
 | O quê | Local | VM (rede UA / VPN) |
