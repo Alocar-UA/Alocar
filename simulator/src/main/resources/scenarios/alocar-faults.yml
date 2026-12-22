@@ -1,7 +1,7 @@
 # Alocar maintenance demo: the same hubs and scooters as alocar.yml, with one scripted fault.
 # TR-004 reports BRAKE_WEAR 60 s after the start (a FAULT_RAISED event), which opens a maintenance
 # ticket in Alocar. The fault stays for the rest of the run, so it is reported only once.
-# Run it with SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-faults.yml
+# Run it with SIMULATOR_FLEET_FOLLOW=false SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-faults.yml
 # All names are fictional and the coordinates are approximate (Aveiro).
 fleetId: alocar
 

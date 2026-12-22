@@ -13,7 +13,7 @@ import { unique } from '../support/unique';
 /** A hub of its own for each test, on the map, away from the seeded ones. */
 const HUB: Place = { lat: 40.645, lon: -8.645 };
 
-/** Through the API: a new residence with a hub on the map and one scooter, which the simulator ignores. */
+/** Through the API: a new residence with a hub on the map and one scooter. */
 async function scooterOnTheMap(request: APIRequestContext) {
   const id = unique();
   const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
@@ -47,12 +47,27 @@ async function openMapAs(page: Page, email: string) {
 }
 
 test(
+  'a scooter added in the app sends its position without any other step',
+  story('SCRUM-100'),
+  async ({ page, request }) => {
+    const code = await scooterOnTheMap(request);
+
+    const map = await openMapAs(page, DEMO.franchisee.email);
+    await expect(map.scooter(code)).toBeVisible();
+    // Its first reading comes within 5 s (BR9), and the screen asks again every 5 s.
+    await expect(map.lastReadingOf(code)).toHaveText(/^\d{2}:\d{2}/, { timeout: 15_000 });
+    await expect(map.alertOf(code)).toHaveCount(0);
+  },
+);
+
+test(
   'the franchisee sees a possible theft, follows its route and marks the scooter recovered',
   story('SCRUM-100'),
   async ({ page, request }) => {
     const code = await scooterOnTheMap(request);
     const readings = await telemetry();
     try {
+      await readings.takeOver(code, { inUse: false });
       await readings.reading(code, north(HUB, 300), 15);
 
       const map = await openMapAs(page, DEMO.franchisee.email);
@@ -83,6 +98,7 @@ test(
     const code = await scooterOnTheMap(request);
     const readings = await telemetry();
     try {
+      await readings.takeOver(code, { inUse: false });
       await readings.reading(code, north(HUB, 300), 15);
       const map = await openMapAs(page, DEMO.franchisee.email);
       await expect(map.scooter(code)).toContainText('possível roubo');
@@ -117,6 +133,7 @@ test(
     const code = await scooterOnTheMap(request);
     const readings = await telemetry();
     try {
+      await readings.takeOver(code, { inUse: false });
       await readings.reading(code, HUB, 40);
 
       const map = await openMapAs(page, DEMO.franchisee.email);

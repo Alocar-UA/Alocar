@@ -31,6 +31,7 @@ import pt.ua.tqs.alocar.TestClockConfiguration;
 import pt.ua.tqs.alocar.TestTokens;
 import pt.ua.tqs.alocar.TestcontainersConfiguration;
 import pt.ua.tqs.alocar.application.BusinessRuleException;
+import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.FleetService;
 import pt.ua.tqs.alocar.domain.Account;
 import pt.ua.tqs.alocar.domain.AccountRepository;
@@ -51,6 +52,9 @@ class FleetControllerIT {
 
     @Autowired
     private MockMvcTester mvc;
+
+    @Autowired
+    private DockingService docking;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -285,6 +289,64 @@ class FleetControllerIT {
                 .extractingPath("$[?(@.name == '" + PREFIX + " Quinta')].scooters[*].id")
                 .asArray()
                 .containsExactly((int) scooter);
+    }
+
+    /** US04: until it says it is locked at the new hub, nobody may think it must go back to the old one. */
+    @Test
+    @Requirement({"SCRUM-92", "SCRUM-99"})
+    void aTransferredScooterForgetsTheHubItWasLockedAt() {
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long to = hubId(registerHub(quinta, PREFIX + " Quinta", 4));
+        long scooter = scooterId(addScooter(from));
+        jdbc.update("UPDATE scooters SET docked_at = 'hub-antigo' WHERE id = ?", scooter);
+
+        assertThat(transfer(scooter, to)).hasStatus(201);
+
+        assertThat(jdbc.queryForObject("SELECT docked_at FROM scooters WHERE id = ?", String.class, scooter))
+                .isNull();
+    }
+
+    /** The simulator hears of the transfer a moment later, so a last reading may still name the old hub. */
+    @Test
+    @Requirement({"SCRUM-92", "SCRUM-99"})
+    void aLateReadingFromTheOldHubIsNotTakenForTheNewOne() {
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long to = hubId(registerHub(quinta, PREFIX + " Quinta", 4));
+        long scooter = scooterId(addScooter(from));
+        String code = jdbc.queryForObject("SELECT code FROM scooters WHERE id = ?", String.class, scooter);
+        docking.onReading(code, Instant.parse("2026-11-30T09:59:55Z"), true, "hub-antigo");
+        assertThat(transfer(scooter, to)).hasStatus(201);
+
+        docking.onReading(code, Instant.parse("2026-11-30T10:00:00Z"), true, "hub-antigo");
+        assertThat(dockOf(scooter)).isNull();
+
+        docking.onReading(code, Instant.parse("2026-11-30T10:00:05Z"), true, "hub-novo");
+        assertThat(dockOf(scooter)).isEqualTo("hub-novo");
+
+        // Taken back to the old hub, without a transfer, it says so again.
+        docking.onReading(code, Instant.parse("2026-11-30T10:00:10Z"), true, "hub-antigo");
+        assertThat(dockOf(scooter)).isEqualTo("hub-antigo");
+    }
+
+    /** Transferred in the app but still at the old hub: once it is unlocked, a lock there counts again. */
+    @Test
+    @Requirement({"SCRUM-92", "SCRUM-99"})
+    void onceUnlockedATransferredScooterMayBeLockedAtTheOldHub() {
+        long from = hubId(registerHub(jardim, PREFIX + " Origem", 4));
+        long to = hubId(registerHub(quinta, PREFIX + " Quinta", 4));
+        long scooter = scooterId(addScooter(from));
+        String code = jdbc.queryForObject("SELECT code FROM scooters WHERE id = ?", String.class, scooter);
+        docking.onReading(code, Instant.parse("2026-11-30T09:59:55Z"), true, "hub-antigo");
+        assertThat(transfer(scooter, to)).hasStatus(201);
+
+        docking.onReading(code, Instant.parse("2026-11-30T10:00:00Z"), false, null);
+        docking.onReading(code, Instant.parse("2026-11-30T10:00:05Z"), true, "hub-antigo");
+
+        assertThat(dockOf(scooter)).isEqualTo("hub-antigo");
+    }
+
+    private String dockOf(long scooter) {
+        return jdbc.queryForObject("SELECT docked_at FROM scooters WHERE id = ?", String.class, scooter);
     }
 
     @Test

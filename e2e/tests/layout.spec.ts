@@ -7,6 +7,7 @@ import { PickUpPage } from '../pages/PickUpPage';
 import { ReportFaultPage } from '../pages/ReportFaultPage';
 import { newResidentWithScooter } from '../support/resident';
 import { task } from '../support/story';
+import { rideAndLockAtItsHub } from '../support/telemetry';
 
 /** A small phone: the resident uses Alocar on one. */
 const PHONE = { width: 375, height: 740 };
@@ -46,10 +47,11 @@ test.describe('on a phone', () => {
 
       const currentUse = new CurrentUsePage(page);
       await currentUse.goto();
-      await expect(currentUse.returnButton(resident.hubName)).toBeVisible();
+      await expect(currentUse.lockToFinish).toBeVisible();
       await expectNoSidewaysScroll(page);
-      await currentUse.returnAt(resident.hubName);
-      await expect(currentUse.confirmation).toBeVisible();
+      await rideAndLockAtItsHub(resident.scooterCode);
+      // The screen asks again every 5 s.
+      await expect(currentUse.confirmation).toBeVisible({ timeout: 10_000 });
 
       const fault = new ReportFaultPage(page);
       await fault.goto();

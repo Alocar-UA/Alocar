@@ -354,6 +354,9 @@ jobs:
       - name: Backend logs
         if: failure()
         run: docker compose logs --tail 200 backend
+      # slo3.sh stops the stack's simulator while it measures; if it did not get to the end, start it again.
       - name: Stop the SLO3 simulator if it is still running
         if: always()
-        run: docker rm -f alocar-slo3-simulator > /dev/null 2>&1 || true
+        run: |
+          docker rm -f alocar-slo3-simulator > /dev/null 2>&1 || true
+          docker compose start simulator || true

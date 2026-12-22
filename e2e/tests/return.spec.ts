@@ -8,12 +8,13 @@ import { DEMO } from '../support/accounts';
 import { apiAs, myFranchiseId } from '../support/api';
 import { demoPassword } from '../support/env';
 import { story } from '../support/story';
-import { north, telemetry, untilTheBackendReadsTelemetry, type Place } from '../support/telemetry';
+import { north, telemetry, type Place } from '../support/telemetry';
 
 test(
   'a resident returns the scooter at the pick-up hub on time and pays no fine',
   story('SCRUM-92'),
   async ({ page, request }) => {
+    test.setTimeout(150_000);
     const resident = await newResidentWithScooter(request);
     const login = new LoginPage(page);
     await login.goto();
@@ -41,15 +42,19 @@ test(
       /^1,50\s€$/,
     ]);
 
-    // Returned right after picking up: no delay, so no fine (BR8). The fine path needs the
-    // server clock to move, so it is covered by the Vitest and backend tests.
-    await currentUse.returnAt(resident.hubName);
-    await expect(currentUse.confirmation).toHaveText('Trotinete devolvida. Sem coima.');
+    await expect(currentUse.lockToFinish).toBeVisible();
+    await expect(page.getByRole('button', { name: /devolver/i })).toHaveCount(0);
+
+    // The simulator plays the resident: it rides the scooter for a minute and locks it back at its
+    // hub. Well before the 30 minutes, so no fine (BR8). The fine path needs the server clock to
+    // move, so it is covered by the Vitest and backend tests.
+    await expect(currentUse.confirmation).toHaveText('Trotinete devolvida. Sem coima.', {
+      timeout: 100_000,
+    });
     await expect(currentUse.noActiveUse).toBeVisible();
 
     await currentUse.goto();
     await expect(currentUse.noActiveUse).toBeVisible();
-    await expect(currentUse.returnButton(resident.hubName)).toBeHidden();
 
     await shell.menu.getByRole('link', { name: 'Levantar' }).click();
     await pickUp.chooseHub(resident.hubName);
@@ -58,20 +63,22 @@ test(
 );
 
 test(
-  'locking the scooter back at its hub ends the use without the app',
+  'locking the scooter at another hub does not end the use; locking it at its own does',
   story('SCRUM-92'),
   async ({ page, request }) => {
     const hub: Place = { lat: 40.648, lon: -8.64 };
     const resident = await newResidentWithScooter(request, hub);
     const franchisee = await apiAs(request, DEMO.franchisee.email, demoPassword());
     const franchiseId = await myFranchiseId(franchisee);
-    await untilTheBackendReadsTelemetry(
-      async () =>
-        (await franchisee.get(`/api/v1/franchises/${franchiseId}/scooter-positions`)) as {
-          scooterCode: string;
-          recordedAt: string | null;
-        }[],
-    );
+    async function latitude() {
+      const positions = (await franchisee.get(
+        `/api/v1/franchises/${franchiseId}/scooter-positions`,
+      )) as { scooterCode: string; latitude: number | null }[];
+      return positions.find((p) => p.scooterCode === resident.scooterCode)?.latitude ?? 0;
+    }
+    // The scooter said at which hub it is locked, so the use knows where it has to come back to.
+    await expect.poll(latitude, { timeout: 15_000 }).toBeCloseTo(hub.lat, 5);
+
     const login = new LoginPage(page);
     await login.goto();
     await login.signIn(resident.email, resident.password);
@@ -86,18 +93,21 @@ test(
 
     const readings = await telemetry();
     try {
+      const itsHub = await readings.takeOver(resident.scooterCode, { inUse: true });
       const currentUse = new CurrentUsePage(page);
+      await currentUse.goto();
+      await expect(currentUse.lockToFinish).toBeVisible();
+
+      const elsewhere = north(hub, 400);
       await readings.reading(resident.scooterCode, north(hub, 300), 15);
-      // The reading takes a moment through the broker; the screen shows it when the page is opened.
-      await expect(async () => {
-        await currentUse.goto();
-        await expect(currentUse.lockToFinish).toBeVisible({ timeout: 1_000 });
-      }).toPass({ timeout: 15_000 });
-      await expect(currentUse.returnButton(resident.hubName)).toBeHidden();
+      await readings.reading(resident.scooterCode, elsewhere, 0, 'hub-e2e-other');
+      // Seen by the backend, and the use goes on.
+      await expect.poll(latitude).toBeCloseTo(elsewhere.lat, 5);
+      await currentUse.goto();
+      await expect(currentUse.lockToFinish).toBeVisible();
 
-      await readings.reading(resident.scooterCode, hub, 0, 'hub-e2e');
-
-      // The screen asks again every 5 s while the scooter is away.
+      await readings.reading(resident.scooterCode, hub, 0, itsHub);
+      // The screen asks again every 5 s.
       await expect(currentUse.confirmation).toHaveText('Trotinete devolvida. Sem coima.', {
         timeout: 10_000,
       });

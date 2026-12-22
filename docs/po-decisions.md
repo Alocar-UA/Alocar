@@ -10,8 +10,7 @@ Product Specs e o traceability passaram a dizer «decidido pelo PO (13/12/2026)�
 e ainda não tem resposta.
 
 Mudar um valor é mudar uma linha em `backend/src/main/resources/application.properties` e os testes de
-limite dessa regra. A exceção é o 1 minuto da pergunta 9, que é uma constante no código
-(`Use.SIGNAL_LOST_AFTER`).
+limite dessa regra.
 
 ## 1. BR8: teto da coima por atraso
 
@@ -91,19 +90,29 @@ limite dessa regra. A exceção é o 1 minuto da pergunta 9, que é uma constant
   alerta de roubo com mais de 7 dias deixa de se poder ver.
 - **Pergunta:** aceita os 7 dias?
 
-## 9. BR7: devolução pela tranca (US04, SCRUM-92; por responder)
+## 9. BR7: devolução só pela tranca (US04, SCRUM-92; por responder)
 
-- **Hoje:**
-  - depois de sair, trancar a trotinete no hub onde foi levantada termina a utilização. Conta o hub que a
-    trotinete indica, e não a posição, que pode falhar numa garagem;
-  - os **50 m** servem para saber se ela saiu do hub e, enquanto não se souber que id a frota dá a esse hub,
-    para confirmar que voltou. É o raio da BR10 (`alocar.telemetry.hub-radius-meters`): mudar um muda o outro;
-  - enquanto a trotinete disser que não está trancada nesse hub, a devolução na aplicação é recusada;
-  - sem sinal há mais de **1 minuto**, ou num hub sem coordenadas, o residente devolve-a na aplicação e a
-    posição não é verificada.
+A primeira versão desta pergunta (o 1 minuto sem sinal e os 50 m da devolução) não chegou a ter resposta: esta
+regra substitui-a e está à espera da aprovação do grupo.
+
+- **Proposta:**
+  - **trancar** a trotinete no hub onde foi levantada termina a utilização. É a única forma de a devolver: o botão
+    «Devolver» deixa de existir;
+  - **destrancá-la** é o que diz que saiu. A posição já não conta para a devolução; os 50 m ficam só para o alerta
+    de roubo (BR10, pergunta 3);
+  - trancada noutro hub, a utilização continua;
+  - se a trotinete ficar **5 minutos sem dar sinal** (`alocar.uses.signal-lost-after`), a utilização termina
+    sozinha e abre-se um ticket para o franqueado saber onde ela está; a trotinete fica em manutenção até o fechar.
+    O atraso conta só até à última leitura, porque depois disso ninguém sabe se já estava no hub, e a duração
+    paga não é devolvida.
+- **Atenção:** se a aplicação não receber leituras de nenhuma trotinete durante mais de 1 minuto (o broker ou o
+  simulador pararam), o problema não é da que está em uso, e nenhuma utilização termina por falta de sinal. Os 5
+  minutos voltam a contar quando chegarem leituras. Por isso, se a única trotinete a dar sinal for a que está em
+  uso e se calar, a utilização dela também não termina sozinha.
 - **Perguntas:**
-  - aceita 1 minuto sem sinal?
-  - aceita os mesmos 50 m para a devolução?
+  - aceita que só a tranca devolva a trotinete?
+  - aceita os 5 minutos sem sinal?
+  - sem sinal, aceita terminar à hora da última leitura, com a coima contada até aí e sem devolver dinheiro?
 
 ## Respostas do PO
 
@@ -119,4 +128,4 @@ Data: 13/12/2026 (decisão do grupo, que tem o papel de PO).
 6. SLOs: aceita as metas.
 7. Prazo do ticket: aceita as 48 h.
 8. Retenção da telemetria: aceita os 7 dias.
-9. BR7, devolução pela tranca: **por responder** (pergunta de 21/12/2026).
+9. BR7, devolução só pela tranca: **por responder** (pergunta de 21/12/2026).

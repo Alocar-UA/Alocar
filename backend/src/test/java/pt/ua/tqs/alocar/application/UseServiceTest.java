@@ -369,26 +369,33 @@ class UseServiceTest {
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.IN_USE);
     }
 
+    /** The API is only for a scooter that never left; from the unlock on, only the lock ends the use. */
     @Test
     @Requirement("SCRUM-92")
-    void br7TheButtonIsRefusedWhileTheScooterReportsItIsNotLockedAtTheHub() {
+    void br7TheApiDoesNotReturnAScooterThatLeftItsHub() {
         Use use = activeUseStartedAt(8, 35, 240);
-        use.seenAwayFromHub(at(12, 0));
+        use.readingReceived(false, null, at(9, 0));
 
         assertRefused(() -> serviceAt(12, 1).returnScooter(5L, 10L), "BR7");
         assertThat(use.isActive()).isTrue();
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.IN_USE);
     }
 
+    /** BR8: nobody knows where the scooter was after 12:49, so the delay counts until then. */
     @Test
     @Requirement("SCRUM-92")
-    void theButtonReturnsAScooterThatStoppedSendingSignal() {
+    void br8LosingTheSignalEndsTheUseAndChargesTheFineUntilTheLastReading() {
         Use use = activeUseStartedAt(8, 35, 240);
-        use.seenAwayFromHub(at(12, 0));
+        use.readingReceived(false, null, at(12, 49));
+        when(tickets.existsByScooterIdAndClosedAtIsNull(scooter.getId())).thenReturn(true);
 
-        serviceAt(12, 2).returnScooter(5L, 10L);
+        serviceAt(12, 54).endBySignalLoss(use);
 
-        assertThat(use.isActive()).isFalse();
+        assertThat(use.isSignalLost()).isTrue();
+        assertThat(use.getEndedAt()).isEqualTo(at(12, 49));
+        assertThat(use.getFineCents()).isEqualTo(14 * 20);
+        assertThat(savedPayment().getAmountCents()).isEqualTo(14 * 20);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     /** BR8: the delay counts until the scooter was locked (12:49), not until the message was handled. */

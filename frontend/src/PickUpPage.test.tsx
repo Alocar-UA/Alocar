@@ -71,7 +71,7 @@ const USE = {
   active: true,
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
-  awaitingLock: false,
+  signalLost: false,
   lost: false,
 };
 

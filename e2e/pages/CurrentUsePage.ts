@@ -4,7 +4,7 @@ export class CurrentUsePage {
   readonly confirmation: Locator;
   readonly error: Locator;
   readonly noActiveUse: Locator;
-  /** Shown instead of the button while the scooter reports it is not locked at its hub. */
+  /** How the use ends: there is no button for it. */
   readonly lockToFinish: Locator;
   /** The values of the use in progress: scooter, hub, start, expected end and amount paid. */
   readonly details: Locator;
@@ -19,13 +19,5 @@ export class CurrentUsePage {
 
   async goto() {
     await this.page.goto('/utilizacao');
-  }
-
-  returnButton(hubName: string) {
-    return this.page.getByRole('button', { name: `Devolver no ${hubName}` });
-  }
-
-  async returnAt(hubName: string) {
-    await this.returnButton(hubName).click();
   }
 }

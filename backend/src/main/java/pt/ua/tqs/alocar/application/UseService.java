@@ -147,7 +147,10 @@ public class UseService {
         return use;
     }
 
-    /** UC3 / US04: the resident returns the scooter at the pick-up hub; a fine applies from 10 min late. */
+    /**
+     * UC3 / US04: ends the use of a scooter that never left its hub. From the unlock on, only locking the
+     * scooter there again ends it ({@link DockingService}).
+     */
     public Use returnScooter(Long useId, Long hubId) {
         Use use = useRepository
                 .findByIdForUpdate(useId)
@@ -159,7 +162,7 @@ public class UseService {
             throw new BusinessRuleException("BR7", "A trotinete tem de ser devolvida no hub onde foi levantada");
         }
         Instant now = clock.instant();
-        if (use.awaitsLockAt(now)) {
+        if (use.hasLeftHub()) {
             throw new BusinessRuleException(
                     "BR7", "A trotinete ainda não está trancada no hub onde foi levantada; tranque-a lá para terminar");
         }
@@ -172,6 +175,15 @@ public class UseService {
      */
     public Use endByLock(Use use, Instant lockedAt) {
         return finish(use, lockedAt);
+    }
+
+    /**
+     * US04: the scooter stopped sending its signal ({@link LostSignalJob}), which ends the use. The delay
+     * counts until its last reading: after that nobody knows whether it was already back (BR8).
+     */
+    public Use endBySignalLoss(Use use) {
+        use.signalWasLost();
+        return finish(use, use.getLastSignalAt());
     }
 
     private Use finish(Use use, Instant now) {
