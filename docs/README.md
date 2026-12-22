@@ -6,6 +6,7 @@
 | -------- | ----- | ------ |
 | Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | All sections written and checked against the code; the values marked «proposta» were decided by the PO on 13/12/2026 |
 | QA Manual | [PDF](reports/Alocar-QA-Manual.pdf) · [DOCX](reports/Alocar-QA-Manual.docx) | Final version (I5): practices compliance table with the evidence of each practice, roles, AI declaration and analysis; Jira reports in `reports/jira-*.png` |
+| Final presentation | [PDF](reports/Alocar-Presentation.pdf) | Slides of the final presentation (22/12/2026), exported from Canva |
 | QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1 (I3), kept as history: stack, tools and SLOs then marked «proposta» |
 
 ## Deployment
