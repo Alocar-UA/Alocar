@@ -12,9 +12,8 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
 - `support/` — contas de demonstração (`accounts.ts`), password do ambiente (`env.ts`), sufixos
   únicos (`unique.ts`), preparação de dados pela API (`api.ts`), um residente novo com hub e
   trotinete próprios (`resident.ts`), ativação de conta noutro browser
-  (`activation.ts`), leituras de telemetria publicadas no broker MQTT da stack (`telemetry.ts`, para
-  trotinetes criadas pelo teste, que o simulador não mexe; `E2E_MQTT_URL`, por omissão
-  `mqtt://localhost:1883`) e a ligação à história no Jira (`story.ts`).
+  (`activation.ts`), leituras de telemetria publicadas no broker MQTT da stack (`telemetry.ts`;
+  `E2E_MQTT_URL`, por omissão `mqtt://localhost:1883`) e a ligação à história no Jira (`story.ts`).
 
 ## Regras
 
@@ -31,6 +30,9 @@ Desenho: `docs/superpowers/specs/2026-12-07-e2e-playwright-design.md`.
   o backend esteja a ler o broker: a TR-001 do simulador aparece no mapa com uma leitura recente. Se a
   primeira ligação do backend ao broker falhar, só volta a tentar 30 s depois, e uma leitura publicada
   nesse intervalo perdia-se. É uma espera por uma condição (`expect.poll`), não um tempo fixo.
+- O simulador dá sinal por todas as trotinetes da aplicação, também as que um teste cria, e faz a viagem das
+  que são levantadas. Um teste que publica as suas leituras fica primeiro com a trotinete
+  (`takeOver()`, `telemetry.ts`); para só terminar uma utilização, `rideAndLockAtItsHub()`.
 - Sem passwords no código: a das contas de demonstração vem de `E2E_DEMO_PASSWORD`.
 - Cada história nova com ecrã (US01, US03, US04, US06, …) traz o seu teste E2E no mesmo PR.
 

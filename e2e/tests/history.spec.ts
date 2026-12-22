@@ -6,6 +6,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { PickUpPage } from '../pages/PickUpPage';
 import { newResidentWithScooter } from '../support/resident';
 import { story } from '../support/story';
+import { rideAndLockAtItsHub } from '../support/telemetry';
 
 const DATE_TIME = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/;
 
@@ -35,8 +36,12 @@ test(
     await expect(pickUp.confirmation).toBeVisible();
     const currentUse = new CurrentUsePage(page);
     await currentUse.goto();
-    await currentUse.returnAt(resident.hubName);
-    await expect(currentUse.confirmation).toHaveText('Trotinete devolvida. Sem coima.');
+    await expect(currentUse.lockToFinish).toBeVisible();
+    await rideAndLockAtItsHub(resident.scooterCode);
+    // The screen asks again every 5 s.
+    await expect(currentUse.confirmation).toHaveText('Trotinete devolvida. Sem coima.', {
+      timeout: 10_000,
+    });
 
     await shell.menu.getByRole('link', { name: 'Histórico' }).click();
     await expect(shell.heading('Histórico')).toBeVisible();

@@ -2,96 +2,91 @@ package pt.ua.tqs.alocar.application;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Optional;
+import java.time.format.DateTimeFormatter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.ua.tqs.alocar.domain.AlertPolicy;
-import pt.ua.tqs.alocar.domain.GeoPoint;
-import pt.ua.tqs.alocar.domain.Hub;
-import pt.ua.tqs.alocar.domain.HubRepository;
-import pt.ua.tqs.alocar.domain.Scooter;
 import pt.ua.tqs.alocar.domain.ScooterRepository;
 import pt.ua.tqs.alocar.domain.Use;
 import pt.ua.tqs.alocar.domain.UseRepository;
 
 /**
- * US04 (UC3, BR7): the resident returns the scooter by locking it at the hub where they picked it up. A
- * use ends when its scooter, after leaving, reports it is locked at that hub.
+ * US04 (UC3, BR7): the scooter ends its own use. Unlocking it tells that it left; locking it again at the hub
+ * where it was picked up returns it. The scooter says at which hub it is locked, so no position is needed.
  *
- * <p>The scooter names the hub by the id the fleet gives to it, which is learned from the scooters parked
- * there. Until it is known, the position tells (BR10's radius). At a hub without location, or with a
- * scooter without signal, the resident returns it in the app ({@link UseService#returnScooter}).
+ * <p>If it stops sending its signal, nobody can know when it is back, so the use ends after a while («proposta»,
+ * alocar.uses.signal-lost-after; {@link LostSignalJob}) and the franchisee gets a ticket for the scooter.
  */
 @Service
 @Transactional
 public class DockingService {
 
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
     private final UseRepository useRepository;
     private final ScooterRepository scooterRepository;
-    private final HubRepository hubRepository;
     private final UseService uses;
-    private final AlertPolicy policy;
+    private final MaintenanceService maintenance;
+    private final FleetSignal fleet;
     private final Clock clock;
 
     public DockingService(
             UseRepository useRepository,
             ScooterRepository scooterRepository,
-            HubRepository hubRepository,
             UseService uses,
-            AlertPolicy policy,
+            MaintenanceService maintenance,
+            FleetSignal fleet,
             Clock clock) {
         this.useRepository = useRepository;
         this.scooterRepository = scooterRepository;
-        this.hubRepository = hubRepository;
         this.uses = uses;
-        this.policy = policy;
+        this.maintenance = maintenance;
+        this.fleet = fleet;
         this.clock = clock;
     }
 
     /**
-     * A new reading of the scooter; {@code dockedAt} is the hub where it is locked, by the id the fleet gives
-     * to it, or null if it is not locked at a hub.
+     * A new reading of the scooter: whether it is locked, and at which hub it is, by the id the fleet gives to
+     * it, or null if the scooter does not say.
      */
-    public void onReading(String scooterCode, Instant recordedAt, GeoPoint position, String dockedAt) {
-        Use use = useRepository.findActiveByScooterCodeForUpdate(scooterCode).orElse(null);
-        if (use == null && dockedAt == null) {
-            return;
-        }
-        Hub hub = use != null
-                ? use.getHub()
-                : scooterRepository.findByCode(scooterCode).map(Scooter::getHub).orElse(null);
-        Optional<GeoPoint> location = hub == null ? Optional.empty() : hub.location();
-        if (location.isEmpty()) {
-            return;
-        }
-        boolean near = !policy.isAwayFromHub(location.get().distanceMetersTo(position));
-        if (dockedAt != null && near && hub.getFleetHubId() == null && (use == null || !use.hasLeftHub())) {
-            hubRepository.learnFleetHubId(hub.getId(), dockedAt);
-        }
-        if (use != null && recordedAt.isAfter(use.getStartedAt())) {
-            followUse(use, recordedAt, near, dockedAt);
+    public void onReading(String scooterCode, Instant recordedAt, boolean locked, String hubId) {
+        fleet.heard();
+        // The use is locked before the scooter, in the same order as every other return.
+        useRepository.findActiveByScooterCodeForUpdate(scooterCode)
+                .filter(use -> recordedAt.isAfter(use.getStartedAt()))
+                .ifPresent(use -> followUse(use, recordedAt, locked, hubId));
+        if (!locked) {
+            scooterRepository.unlocked(scooterCode);
+        } else if (hubId != null) {
+            scooterRepository.lockedAt(scooterCode, hubId);
         }
     }
 
-    private void followUse(Use use, Instant recordedAt, boolean near, String dockedAt) {
+    private void followUse(Use use, Instant recordedAt, boolean locked, String hubId) {
         Instant now = clock.instant();
-        if (dockedAt == null) {
-            // Unlocked beside the hub it has not left yet; once it left, only the lock brings it back.
-            if (use.hasLeftHub() || !near) {
-                use.seenAwayFromHub(now);
-            }
-            return;
+        // Transferred just before the pick-up (US11): a reading that still names the old hub does not say where it is.
+        String hub = use.getScooter().wasMovedFrom(hubId) ? null : hubId;
+        if (use.readingReceived(locked, hub, now)) {
+            // A scooter whose clock runs ahead must not add delay to the use (BR8).
+            uses.endByLock(use, recordedAt.isAfter(now) ? now : recordedAt);
         }
-        String pickUpHub = use.getHub().getFleetHubId();
-        if (pickUpHub == null ? near : pickUpHub.equals(dockedAt)) {
-            if (use.hasLeftHub()) {
-                // A scooter whose clock runs ahead must not add delay to the use (BR8).
-                uses.endByLock(use, recordedAt.isAfter(now) ? now : recordedAt);
-            }
-        } else if (pickUpHub != null) {
-            use.seenAwayFromHub(now);
+    }
+
+    /**
+     * Ends the use if its scooter has sent nothing since that instant, and opens a ticket so the franchisee
+     * finds out where the scooter is. Returns whether the use ended.
+     */
+    public boolean endIfSilentSince(Long useId, Instant since) {
+        Use use = useRepository.findByIdForUpdate(useId).orElse(null);
+        if (use == null || !use.isActive() || use.getLastSignalAt().isAfter(since)) {
+            return false;
         }
-        // Locked far from a hub whose id is not known: it may be there with a wrong position. Not counted as
-        // away, so after a minute the resident can return it in the app instead of paying a growing fine.
+        String when = WHEN.format(use.getLastSignalAt().atZone(clock.getZone()));
+        // The ticket first: with it open, the scooter goes to maintenance when the use ends (BR11).
+        maintenance.openDetectedFault(
+                use.getScooter().getCode(),
+                "Sem sinal desde " + when + ", durante uma utilização: confirmar onde está a trotinete",
+                use.getLastSignalAt());
+        uses.endBySignalLoss(use);
+        return true;
     }
 }

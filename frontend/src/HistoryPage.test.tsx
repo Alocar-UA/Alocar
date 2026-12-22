@@ -20,7 +20,7 @@ const ACTIVE: Use = {
   active: true,
   hubClosesBeforeExpectedEnd: false,
   returnWarning: null,
-  awaitingLock: false,
+  signalLost: false,
   lost: false,
 };
 
@@ -164,6 +164,23 @@ describe('HistoryPage', () => {
       ],
       ['01/07/2026 09:15', 'TR-003', '30 min', '1,50 €', 'Devolvida, 5 min de atraso'],
       ['01/07/2026 08:00', 'TR-004', '30 min', '1,50 €', 'Devolvida'],
+    ]);
+  });
+
+  it('does not say a scooter that lost its signal was returned (US04)', async () => {
+    useServer({
+      'GET /api/v1/residents/3/uses': () =>
+        reply(200, [
+          { ...USES[1], signalLost: true },
+          { ...USES[3], signalLost: true },
+        ]),
+    });
+    render(<HistoryPage residentId={3} />);
+
+    const table = await screen.findByRole('table', { name: 'Utilizações' });
+    expect(rowsOf(table).map((row) => row[4])).toEqual([
+      'Terminada sem sinal, 14 min de atraso, coima 2,80 €',
+      'Terminada sem sinal',
     ]);
   });
 

@@ -55,9 +55,8 @@ public class UseController {
     }
 
     /**
-     * US04: return the scooter at the pick-up hub and see the fine, if any. Locking the scooter at the hub
-     * already ends the use; this is for a scooter that cannot say so (no signal, or a hub without location).
-     * Refused with BR7 while the scooter reports it is not locked there.
+     * US04: ends the use of a scooter that never left its hub. No screen offers it: locking the scooter ends the
+     * use, and from the unlock on this is refused with BR7. The load test measures SLO5 with it (load-tests/).
      */
     @PostMapping("/api/v1/uses/{useId}/return")
     @PreAuthorize("@scope.ownUse(authentication, #useId)")

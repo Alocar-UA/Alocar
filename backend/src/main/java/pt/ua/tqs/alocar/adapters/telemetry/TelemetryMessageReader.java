@@ -66,13 +66,16 @@ public class TelemetryMessageReader {
 
     private TelemetryMessage reading(String vehicleId, Instant recordedAt, JsonNode data) {
         JsonNode position = data.get("position");
-        if (position == null || position.isNull()) {
-            return new Ignored("No position");
-        }
-        double latitude = number(position, "lat");
-        double longitude = number(position, "lon");
-        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-            throw invalid("Position outside the Earth: " + latitude + ", " + longitude);
+        Double latitude = null;
+        Double longitude = null;
+        if (position != null && !position.isNull()) {
+            latitude = number(position, "lat");
+            longitude = number(position, "lon");
+            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                throw invalid("Position outside the Earth: " + latitude + ", " + longitude);
+            }
+        } else if (hubId(data) == null) {
+            return new Ignored("Neither position nor hub");
         }
         Double speedKmh = null;
         JsonNode speed = data.get("speedKmh");
@@ -82,15 +85,17 @@ public class TelemetryMessageReader {
             }
             speedKmh = speed.doubleValue();
         }
-        return new Reading(vehicleId, recordedAt, latitude, longitude, speedKmh, dockedAt(data));
+        return new Reading(vehicleId, recordedAt, latitude, longitude, speedKmh, isLocked(data), hubId(data));
     }
 
-    /** US04: the hub where the vehicle is locked, by the id the fleet gives to it; null if it is not in one. */
-    private static String dockedAt(JsonNode data) {
+    private static boolean isLocked(JsonNode data) {
         JsonNode lockState = data.get("lockState");
+        return lockState != null && lockState.isString() && lockState.stringValue().equals("locked");
+    }
+
+    private static String hubId(JsonNode data) {
         JsonNode hubId = data.get("hubId");
-        boolean locked = lockState != null && lockState.isString() && lockState.stringValue().equals("locked");
-        return locked && hubId != null && hubId.isString() ? hubId.stringValue() : null;
+        return hubId != null && hubId.isString() ? hubId.stringValue() : null;
     }
 
     private TelemetryMessage event(String vehicleId, Instant detectedAt, JsonNode data) {

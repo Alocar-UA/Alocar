@@ -56,13 +56,6 @@ public class Hub {
     private LocalTime closingTime;
 
     /** US12: where the hub is on the map; both null when it has not been placed (V17). */
-    /**
-     * US04: the id the fleet's telemetry gives to this hub, learned from a scooter parked here
-     * ({@link HubRepository#learnFleetHubId}); null until then.
-     */
-    @Column(name = "fleet_hub_id", insertable = false, updatable = false)
-    private String fleetHubId;
-
     @Column(name = "latitude")
     private Double latitude;
 
@@ -201,10 +194,6 @@ public class Hub {
         return latitude == null || longitude == null
                 ? Optional.empty()
                 : Optional.of(new GeoPoint(latitude, longitude));
-    }
-
-    public String getFleetHubId() {
-        return fleetHubId;
     }
 
     public Long getId() {

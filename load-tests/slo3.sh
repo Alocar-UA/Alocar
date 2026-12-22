@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # SLO3 (p95 of the telemetry delay < 5 s with 200 scooters), measured next to the k6 load test:
-#   ./slo3.sh start [base-url]  registers SLO3_SCOOTERS (200) scooters through the API, starts the simulator
-#                               with them and waits until their readings reach the backend
-#   ./slo3.sh finish            stops the simulator and writes the SLO3 row of results/summary.md
+#   ./slo3.sh start [base-url]  registers SLO3_SCOOTERS (200) scooters through the API, starts a simulator with
+#                               only them (the stack's own one stops meanwhile) and waits until their readings
+#                               reach the backend
+#   ./slo3.sh finish            stops that simulator, starts the stack's again and writes the SLO3 row of
+#                               results/summary.md
 # Run it from a clone with the Compose stack up (backend and mqtt). Needs DEMO_PASSWORD, curl, jq and node.
 # DOCKER may name another command (e.g. "sudo -E docker").
 set -euo pipefail
@@ -66,9 +68,13 @@ start() {
 
   (cd "$ROOT" && $DOCKER compose build -q simulator)
   $DOCKER rm -f "$SIMULATOR" >/dev/null 2>&1 || true
+  # The stack's simulator reports every scooter of the app, so these 200 too: twice the readings, and rides
+  # for the ones k6 picks up. Only this one, with exactly 200 scooters, during the measurement.
+  (cd "$ROOT" && $DOCKER compose stop simulator >/dev/null)
   (cd "$ROOT" && $DOCKER compose run -d --no-deps --name "$SIMULATOR" \
     -v "$RESULTS/slo3-scenario.yml:/slo3/scenario.yml:ro" \
-    -e SIMULATOR_SCENARIO_FILE=file:/slo3/scenario.yml -e SIMULATOR_MQTT_CLIENT_ID=alocar-slo3 simulator >/dev/null)
+    -e SIMULATOR_SCENARIO_FILE=file:/slo3/scenario.yml -e SIMULATOR_MQTT_CLIENT_ID=alocar-slo3 \
+    -e SIMULATOR_FLEET_FOLLOW=false simulator >/dev/null)
 
   # Count from the first readings on, so the simulator's start-up is not taken as lost telemetry.
   local before
@@ -93,6 +99,7 @@ finish() {
   seconds="$(($(date +%s) - $(cat "$RESULTS/slo3-start")))"
   metrics >"$RESULTS/slo3-metrics-end.txt"
   $DOCKER rm -f "$SIMULATOR" >/dev/null
+  (cd "$ROOT" && $DOCKER compose start simulator >/dev/null)
   node "$DIR/slo3-report.js" "$RESULTS/slo3-metrics-start.txt" "$RESULTS/slo3-metrics-end.txt" \
     "$SCOOTERS" "$seconds" "$RESULTS/summary.md"
 }

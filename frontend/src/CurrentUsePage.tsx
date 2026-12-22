@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchHubs, fetchUses, returnScooter, type Hub, type Use } from './api';
+import { fetchHubs, fetchUses, type Hub, type Use } from './api';
 import { formatEuros, formatTime } from './format';
 
 type Load =
@@ -16,6 +16,13 @@ function describeReturn(use: Use): string {
     // US12: the use ended because the franchisee declared the scooter lost, not because it is back.
     return `O franqueado deu a trotinete como perdida. Coima por atraso: ${formatEuros(fine)}. Veja a coima por perda no Histórico.`;
   }
+  if (use.signalLost) {
+    // US04: the scooter went silent, so nobody knows whether it is back at the hub.
+    const charged =
+      fine > 0 ? `Coima por ${late} min de atraso: ${formatEuros(fine)}.` : 'Sem coima.';
+    const since = use.endedAt ? ` às ${formatTime(use.endedAt)}` : '';
+    return `A trotinete deixou de enviar sinal${since} e a utilização terminou. ${charged} Se ainda a tem, deixe-a no hub onde a levantou.`;
+  }
   if (fine > 0) {
     return `Trotinete devolvida com ${late} min de atraso. Coima: ${formatEuros(fine)}.`;
   }
@@ -25,11 +32,11 @@ function describeReturn(use: Use): string {
   return 'Trotinete devolvida. Sem coima.';
 }
 
-/** US05: how often the use is asked again, so its warnings change without reloading the page. */
-const REFRESH_MS = 30_000;
-
-/** US04: more often while the scooter is away, as locking it at the hub ends the use by itself (BR9). */
-const AWAITING_LOCK_REFRESH_MS = 5_000;
+/**
+ * How often the use is asked again: its warnings change without reloading the page (US05), and it ends by
+ * itself when the scooter is locked at the hub (US04). The scooter sends a reading every 5 s (BR9).
+ */
+const REFRESH_MS = 5_000;
 
 /**
  * US05 and US09: what the resident is warned about while the use is in progress. The warnings never
@@ -61,11 +68,12 @@ function warningsFor(use: Use, hubName: string): string[] {
   return warnings;
 }
 
-/** US04 (UC3): the resident's use in progress and the return of the scooter at the pick-up hub. */
+/**
+ * US04 (UC3): the resident's use in progress. There is nothing to press to return the scooter: locking it at the
+ * pick-up hub ends the use, and this page says so.
+ */
 export function CurrentUsePage({ residentId }: { residentId: number }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<Use | null>(null);
 
   useEffect(() => {
@@ -88,41 +96,37 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
     };
   }, [residentId]);
 
-  // US05: while a use is in progress, ask for it again so its warnings change on their own. A failed
-  // refresh keeps what is on screen; the next one tries again.
+  // While a use is in progress, ask for it again. A failed refresh keeps what is on screen; the next one
+  // tries again.
   const inProgress = load.status === 'loaded' && load.use !== null;
   const useId = load.status === 'loaded' ? load.use?.id : undefined;
-  const awaitingLock = load.status === 'loaded' && load.use?.awaitingLock === true;
   useEffect(() => {
     if (!inProgress) {
       return undefined;
     }
     let ignore = false;
-    const timer = setInterval(
-      () => {
-        fetchUses(residentId)
-          .then((uses) => {
-            if (ignore) {
-              return;
-            }
-            const use = uses.find((u) => u.active) ?? null;
-            if (use === null) {
-              // The use on screen ended meanwhile: locked at the hub (US04) or declared lost (US12).
-              setReturned(uses.find((u) => u.id === useId) ?? null);
-            }
-            setLoad((current) =>
-              current.status === 'loaded' && current.use !== null ? { ...current, use } : current,
-            );
-          })
-          .catch(() => undefined);
-      },
-      awaitingLock ? AWAITING_LOCK_REFRESH_MS : REFRESH_MS,
-    );
+    const timer = setInterval(() => {
+      fetchUses(residentId)
+        .then((uses) => {
+          if (ignore) {
+            return;
+          }
+          const use = uses.find((u) => u.active) ?? null;
+          if (use === null) {
+            // It ended meanwhile: locked at the hub or without signal (US04), or declared lost (US12).
+            setReturned(uses.find((u) => u.id === useId) ?? null);
+          }
+          setLoad((current) =>
+            current.status === 'loaded' && current.use !== null ? { ...current, use } : current,
+          );
+        })
+        .catch(() => undefined);
+    }, REFRESH_MS);
     return () => {
       ignore = true;
       clearInterval(timer);
     };
-  }, [inProgress, useId, awaitingLock, residentId]);
+  }, [inProgress, useId, residentId]);
 
   if (load.status === 'loading') {
     return <p>A carregar a utilização…</p>;
@@ -143,20 +147,6 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
         </p>
       </>
     );
-  }
-
-  async function giveBack(current: Use) {
-    setBusy(true);
-    setError(null);
-    try {
-      const ended = await returnScooter(current.id, current.hubId);
-      setReturned(ended);
-      setLoad({ status: 'loaded', use: null, hubs });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível devolver a trotinete');
-    } finally {
-      setBusy(false);
-    }
   }
 
   // The hub of the use on screen now: a refresh may bring another use, at another hub (BR7).
@@ -188,17 +178,10 @@ export function CurrentUsePage({ residentId }: { residentId: number }) {
         <dt>Pago</dt>
         <dd>{formatEuros(use.amountPaidCents)}</dd>
       </dl>
-      {use.awaitingLock ? (
-        <p>
-          Tranque a trotinete no {hubName} para terminar a utilização. Termina sozinha, sem fazer
-          mais nada na aplicação.
-        </p>
-      ) : (
-        <button type="button" disabled={busy} onClick={() => void giveBack(use)}>
-          Devolver no {hubName}
-        </button>
-      )}
-      {error && <p role="alert">{error}</p>}
+      <p>
+        Tranque a trotinete no {hubName} para terminar a utilização. Termina sozinha, sem fazer mais
+        nada na aplicação.
+      </p>
     </>
   );
 }

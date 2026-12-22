@@ -212,23 +212,25 @@ docker compose -p alocar-staging -f docker-compose.yml -f docker-compose.deploy.
 ## Fleet simulator and MQTT broker
 
 The stack also runs an MQTT broker (`mqtt`, Mosquitto 2.0.22) and the fleet simulator
-(`simulator`, [`simulator/`](../simulator/README.md)), which sends one reading per scooter every 5 s
-with the `alocar.yml` scenario. The broker accepts clients without a password, so its port is
+(`simulator`, [`simulator/`](../simulator/README.md)), which sends one reading every 5 s for each
+scooter of the app and rides the ones that residents pick up. The broker accepts clients without a password, so its port is
 published on the VM's loopback interface only (`127.0.0.1:1883`; set `MQTT_PORT` in the deploy
 job's environment if that port is ever taken). Its packages need no extra setup: the
 `alocar-simulator` package is created on the first publish, like the other two (see the GHCR note
 above if it is denied).
 
-The speeding and theft demo (`simulator-speeding`, profile `demo`) does not run on the VM by
-default, because it keeps raising alerts. To show it, start it by hand and stop it afterwards:
+The simulator leaves TR-006 without signal (`SIMULATOR_FLEET_EXCEPT`), for the demonstrations in the
+[README](../README.md#showing-the-return-by-the-lock-us04). The speeding and theft one does not run on the VM by
+default, because it keeps raising alerts. Compose commands on the VM need the secrets that only the deploy job
+has, so start and stop it with Docker itself:
 
 ```bash
-docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo up -d simulator-speeding
-docker compose -p alocar -f docker-compose.yml -f docker-compose.deploy.yml --profile demo stop simulator-speeding
+docker run -d --rm --name alocar-demo-theft --network alocar_default \
+  -e SIMULATOR_MQTT_HOST=mqtt -e SIMULATOR_MQTT_CLIENT_ID=alocar-simulator-speeding \
+  -e SIMULATOR_SCENARIO_FILE=classpath:scenarios/alocar-speeding.yml \
+  "$(docker inspect -f '{{.Config.Image}}' alocar-simulator-1)"
+docker stop alocar-demo-theft        # ends it
 ```
-
-A deploy runs `up --remove-orphans` without the profile, which leaves a stopped demo container
-alone; remove it with `rm` if it is no longer wanted.
 
 ## Operating the stack on the VM
 
@@ -241,5 +243,5 @@ docker system df                      # disk space is limited: keep an eye on it
 
 Rollback: Actions > **CD** > *Run workflow* with an older tag (e.g. `v0.3`). Its images are still
 in GHCR. The database is not rolled back: the older backend runs on the newer schema (Flyway
-ignores migrations it does not know), which breaks if a new column is required. When the bad
+ignores migrations it does not know), which breaks if a new column is required or an old one is dropped. When the bad
 release added a migration, prefer a fix release (`v0.4.1`).

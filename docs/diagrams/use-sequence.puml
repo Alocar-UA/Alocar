@@ -25,6 +25,7 @@ pay --> use : aceite
 use -> db : utilização e pagamento;\ntrotinete «em uso»
 use --> fe : 201
 note right of use : a mesma trotinete ao\nmesmo tempo: 409
+res -> sim : destranca e sai
 
 == Telemetria (BR9, BR10) ==
 loop de 5 em 5 s
@@ -44,15 +45,14 @@ alt trancada no hub
   res -> sim : tranca a trotinete
   sim -> tel : leitura: trancada num hub
   tel -> use : no hub do levantamento\n(BR7)? termina
-else sem sinal
-  res -> fe : devolve no hub
-  fe -> use : POST /uses/{id}/return
+else 5 min sem sinal
+  tel -> use : termina à hora da última\nleitura; abre um ticket
 end
 use -> use : atraso ≥ 10 min? (BR8)
 opt com coima
   use -> pay : cobra a coima
 end
-use -> db : termina; trotinete\n«disponível»
+use -> db : termina; trotinete «disponível»\n(sem sinal: «em manutenção»)
 fe -> use : GET utilização
 use --> fe : terminada, com a coima
 @enduml

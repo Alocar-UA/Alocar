@@ -38,6 +38,11 @@ export class MapPage {
       .filter({ has: this.page.getByRole('rowheader', { name: code }) });
   }
 
+  /** The column «Última leitura» of the scooter: a time, or «Sem leituras». */
+  lastReadingOf(code: string) {
+    return this.scooter(code).getByRole('cell').last();
+  }
+
   routeOf(code: string) {
     return this.page.getByText(`Percurso da ${code} desde o alerta`);
   }

@@ -50,19 +50,27 @@ services:
 
   # Fleet telemetry simulator (simulator/, imported from o-reis/tqs-telemetry-simulator v1.0.1).
   # Publishes one reading per scooter every 5 s (BR9) on fleet/alocar/vehicles/{code}/telemetry.
-  # Scenarios: simulator/src/main/resources/scenarios/alocar*.yml (see simulator/README.md).
+  # The scooters are the ones the app has (US11): the backend announces them on the broker, and a scooter
+  # that a resident picks up is ridden and locked back at its hub SIMULATOR_FLEET_RIDE later (US04). The
+  # scenario gives only the simulation parameters: simulator/src/main/resources/scenarios/alocar*.yml
+  # (see simulator/README.md).
   simulator:
     build: ./simulator
     environment:
       SIMULATOR_MQTT_HOST: mqtt
       SIMULATOR_MQTT_CLIENT_ID: alocar-simulator
       SIMULATOR_SCENARIO_FILE: ${SIMULATOR_SCENARIO_FILE:-classpath:scenarios/alocar.yml}
+      SIMULATOR_FLEET_FOLLOW: ${SIMULATOR_FLEET_FOLLOW:-true}
+      SIMULATOR_FLEET_RIDE: ${SIMULATOR_FLEET_RIDE:-60s}
+      # TR-006 sends no signal, for the demos: the theft one below, or a use that ends for lack of signal.
+      SIMULATOR_FLEET_EXCEPT: ${SIMULATOR_FLEET_EXCEPT-TR-006}
     depends_on:
       - mqtt
     restart: unless-stopped
 
   # Speeding and theft demo (profile "demo"): TR-006 leaves its hub without being picked up and
-  # rides at 60 km/h. Start it with: docker compose --profile demo up -d
+  # rides at 60 km/h. The other simulator leaves TR-006 to this one (SIMULATOR_FLEET_EXCEPT).
+  # Start it with: docker compose --profile demo up -d
   simulator-speeding:
     build: ./simulator
     profiles: [demo]

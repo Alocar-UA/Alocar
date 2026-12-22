@@ -187,8 +187,8 @@ export interface Use {
    * over and the scooter is not back; null otherwise and once the use ended.
    */
   returnWarning: 'ENDS_SOON' | 'LATE' | null;
-  /** US04: the scooter reports it is not locked at its hub, so only locking it there ends the use. */
-  awaitingLock: boolean;
+  /** US04: the scooter stopped sending its signal, which ended the use at its last reading. */
+  signalLost: boolean;
   /** US12: the franchisee declared the scooter lost, which ended the use. */
   lost: boolean;
 }
@@ -223,15 +223,6 @@ export interface Payment {
 /** US06: the resident's payments, most recent first. */
 export function fetchPayments(residentId: number): Promise<Payment[]> {
   return request<Payment[]>(`/api/v1/residents/${residentId}/payments`);
-}
-
-/** US04: returns the scooter at a hub; it must be the pick-up hub (BR7). The answer has the delay and fine (BR8). */
-export function returnScooter(useId: number, hubId: number): Promise<Use> {
-  return request<Use>(`/api/v1/uses/${useId}/return`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ hubId }),
-  });
 }
 
 export interface Franchise {

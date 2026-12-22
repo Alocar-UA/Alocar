@@ -1,7 +1,7 @@
 # language: pt
 @US04 @REQ_SCRUM-92
 Funcionalidade: Devolver a trotinete (US04, UC3)
-  Como residente, quero devolver a trotinete no hub pela aplicação e ver se houve coima,
+  Como residente, quero devolver a trotinete trancando-a no hub e ver se houve coima,
   para não ter surpresas.
 
   Contexto:
@@ -29,54 +29,55 @@ Funcionalidade: Devolver a trotinete (US04, UC3)
       | 12:49     | 14     | 2,80 € |
 
   @SCRUM-92 @BR7
-  Cenário: A trotinete tem de ser devolvida no hub onde foi levantada
-    Quando o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova Sul" às 12:30
-    Então o pedido é recusado pela BR7
-    E a trotinete "RN-01" fica em uso
-
-  @SCRUM-92 @BR7 @BR8
-  Esquema do Cenário: Trancar a trotinete no hub termina a utilização
-    Dado o hub "Hub Ria Nova" está no mapa
-    E que a trotinete "RN-01" saiu do hub às 09:00
-    Quando a trotinete "RN-01" é trancada no hub "Hub Ria Nova" às <hora>, com a posição a 0 metros
-    E o residente "Tiago" consulta a utilização
-    Então a utilização termina com <atraso> minutos de atraso e coima de <coima>
-    E a trotinete "RN-01" fica disponível
-
-    Exemplos:
-      | hora  | atraso | coima  |
-      | 12:30 | 0      | 0,00 € |
-      | 12:49 | 14     | 2,80 € |
-
-  @SCRUM-92 @BR7
-  Esquema do Cenário: Conta o hub em que a trotinete diz que está trancada, e não a posição
-    Dado o hub "Hub Ria Nova" está no mapa
-    E que são 08:40 de segunda-feira
-    E que a trotinete "RN-01" esteve trancada no hub "Hub Ria Nova"
-    E que a trotinete "RN-01" saiu do hub às 09:00
-    Quando a trotinete "RN-01" é trancada no hub "<hub>" às 12:30, com a posição a <metros> metros
-    Então a trotinete "RN-01" fica <estado>
-
-    Exemplos:
-      | hub              | metros | estado     |
-      | Hub Ria Nova     | 60     | disponível |
-      | Hub Ria Nova Sul | 30     | em uso     |
-
-  @SCRUM-92 @BR7
   Cenário: Trancar a trotinete noutro hub não termina a utilização
-    Dado o hub "Hub Ria Nova" está no mapa
-    E que são 08:40 de segunda-feira
-    E que a trotinete "RN-01" esteve trancada no hub "Hub Ria Nova"
-    E que a trotinete "RN-01" saiu do hub às 09:00
-    Quando a trotinete "RN-01" é trancada no hub "Hub Ria Nova Sul" às 12:30, com a posição a 300 metros
-    E o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova" às 12:30
-    Então o pedido é recusado pela BR7
+    Quando o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova Sul" às 12:20
+    Então a utilização continua em curso
     E a trotinete "RN-01" fica em uso
-
-  @SCRUM-92
-  Cenário: Uma trotinete que deixou de enviar sinal devolve-se na aplicação
-    Dado o hub "Hub Ria Nova" está no mapa
-    E que a trotinete "RN-01" saiu do hub às 12:00
     Quando o residente "Tiago" devolve a trotinete no hub "Hub Ria Nova" às 12:30
     Então a utilização termina com 0 minutos de atraso e coima de 0,00 €
-    E a trotinete "RN-01" fica disponível
+
+  @SCRUM-92 @BR7
+  Cenário: Enquanto não se destranca a trotinete, a utilização continua
+    Quando a trotinete "RN-01" continua trancada no hub "Hub Ria Nova" às 08:36
+    E o residente "Tiago" consulta a utilização
+    Então a utilização continua em curso
+
+  @SCRUM-92 @BR7
+  Cenário: Depois de destrancada, só a tranca termina a utilização
+    Dado que a trotinete "RN-01" foi destrancada às 08:36
+    Quando o residente "Tiago" pede para terminar a utilização sem trancar a trotinete
+    Então o pedido é recusado pela BR7
+    E a trotinete "RN-01" fica em uso
+
+  # «proposta»: os 5 minutos esperam pela decisão do grupo (docs/po-decisions.md, pergunta 9).
+  @SCRUM-92 @BR7
+  Cenário: Menos de 5 minutos sem sinal não termina a utilização
+    Dado que a trotinete "RN-01" foi destrancada às 12:00
+    Quando passam 4 minutos em que só a trotinete "RN-01" não dá sinal
+    E o residente "Tiago" consulta a utilização
+    Então a utilização continua em curso
+
+  # Se nenhuma trotinete dá sinal, o problema não é da que está em uso.
+  @SCRUM-92 @BR7
+  Cenário: Sem sinal de nenhuma trotinete, a utilização continua
+    Dado que a trotinete "RN-01" foi destrancada às 12:00
+    Quando passam 6 minutos sem sinal de nenhuma trotinete
+    E o residente "Tiago" consulta a utilização
+    Então a utilização continua em curso
+
+  @SCRUM-92 @BR7 @BR8 @BR11
+  Esquema do Cenário: Com 5 minutos sem sinal, a utilização termina na última leitura e o franqueado é avisado
+    Dado que a trotinete "RN-01" foi destrancada às 08:36
+    E que a última leitura da trotinete "RN-01" foi às <leitura>
+    Quando passam 5 minutos em que só a trotinete "RN-01" não dá sinal
+    E o residente "Tiago" consulta a utilização
+    Então a utilização termina com <atraso> minutos de atraso e coima de <coima>
+    E a utilização terminou por falta de sinal
+    E a trotinete "RN-01" fica em manutenção
+    E o franqueado vê o ticket da trotinete "RN-01" nos tickets abertos
+
+    Exemplos:
+      | leitura | atraso | coima  |
+      | 12:00   | 0      | 0,00 € |
+      | 12:44   | 9      | 0,00 € |
+      | 12:45   | 10     | 2,00 € |

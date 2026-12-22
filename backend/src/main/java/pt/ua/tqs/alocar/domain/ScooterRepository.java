@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ScooterRepository extends JpaRepository<Scooter, Long> {
@@ -24,6 +25,31 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
     @Query("select s from Scooter s where s.code = :code")
     Optional<Scooter> findByCodeForUpdate(String code);
 
+    /**
+     * US04: keeps the hub where the scooter says it is locked, by the id the fleet gives to it, unless it is the
+     * one it was just transferred from. It writes only when that changes, so the readings of a parked scooter
+     * (one every 5 s, BR9) lock nothing.
+     */
+    @Modifying
+    @Query("""
+            update Scooter s set s.dockedAt = :hub, s.movedFromDock = null
+            where s.code = :code and (s.dockedAt is null or s.dockedAt <> :hub)
+              and (s.movedFromDock is null or s.movedFromDock <> :hub)""")
+    int lockedAt(String code, String hub);
+
+    /** US04: once unlocked, a transferred scooter may be locked at any hub, the old one too. */
+    @Modifying
+    @Query("update Scooter s set s.movedFromDock = null where s.code = :code and s.movedFromDock is not null")
+    int unlocked(String code);
+
+    /**
+     * US04 and US11: the scooter was transferred, so the hub where it last said it was locked is not its hub any
+     * more. The next reading that names another one says which it is; until then a use that starts does not know it.
+     */
+    @Modifying
+    @Query("update Scooter s set s.movedFromDock = s.dockedAt, s.dockedAt = null where s.id = :id")
+    int movedAway(Long id);
+
     /** US12: the scooters of a franchise, for its live map. */
     @EntityGraph(attributePaths = "hub")
     List<Scooter> findByHubSubfleetFranchiseIdOrderByCodeAsc(Long franchiseId);
@@ -34,6 +60,10 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
 
     /** SCRUM-362: the telemetry names a scooter by its code (TR-001). */
     Optional<Scooter> findByCode(String code);
+
+    /** SCRUM-362: every scooter, with its hub loaded: the fleet simulator is told where each one is. */
+    @EntityGraph(attributePaths = "hub")
+    List<Scooter> findAllByOrderByIdAsc();
 
     List<Scooter> findByHubIdOrderByCodeAsc(Long hubId);
 

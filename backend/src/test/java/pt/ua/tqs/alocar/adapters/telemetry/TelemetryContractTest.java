@@ -28,20 +28,33 @@ class TelemetryContractTest {
     @Requirement("SCRUM-100")
     void aReadingLockedInAHubGivesThePositionTheSpeedTheTimeAndTheHub() {
         assertThat(read("valid/telemetry-in-hub.json"))
-                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:00:00Z"), 40.6405, -8.6538, 0.0, "hub-03"));
+                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:00:00Z"), 40.6405, -8.6538, 0.0, true, "hub-03"));
     }
 
     @Test
     @Requirement("SCRUM-100")
     void aReadingOnTheMoveGivesItsSpeed() {
         assertThat(read("valid/telemetry-moving-no-hub.json"))
-                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:07:30Z"), 40.6412, -8.6501, 17.2, null));
+                .isEqualTo(new Reading("bike-0042", Instant.parse("2026-11-10T10:07:30Z"), 40.6412, -8.6501, 17.2, false, null));
     }
 
+    /** US04: it has no position to record, but its lock may end a use. */
     @Test
-    @Requirement("SCRUM-100")
-    void aReadingWithoutPositionHasNothingToRecord() {
-        assertThat(read("valid/telemetry-hub-only-with-fault.json")).isInstanceOf(Ignored.class);
+    @Requirement("SCRUM-92")
+    void aReadingWithoutPositionStillGivesTheHubWhereTheScooterIsLocked() {
+        assertThat(read("valid/telemetry-hub-only-with-fault.json"))
+                .isEqualTo(new Reading("scooter-0007", Instant.parse("2026-11-10T10:12:00Z"), null, null, null, true, "hub-01"));
+    }
+
+    /** US04: the contract allows it, and it is not the same as unlocked. */
+    @Test
+    @Requirement("SCRUM-92")
+    void aReadingLockedWithoutHubIsStillLocked() {
+        String message = new String(load("valid/telemetry-in-hub.json")).replace("\"hub-03\"", "null");
+
+        assertThat(reader.read("fleet/fleet-01/vehicles/bike-0042/telemetry", message.getBytes()))
+                .isEqualTo(new Reading(
+                        "bike-0042", Instant.parse("2026-11-10T10:00:00Z"), 40.6405, -8.6538, 0.0, true, null));
     }
 
     @Test
