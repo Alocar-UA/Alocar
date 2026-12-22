@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.TestTokens;
+import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.domain.Account;
 import pt.ua.tqs.alocar.domain.AccountRepository;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -75,6 +76,9 @@ public class UseSteps {
     @Autowired
     private TestTokens tokens;
 
+    @Autowired
+    private DockingService docking;
+
     private final String suffix = " #" + SCENARIO.incrementAndGet();
     private final Map<String, Subfleet> subfleetByName = new HashMap<>();
     private final Map<String, Hub> hubByName = new HashMap<>();
@@ -83,6 +87,7 @@ public class UseSteps {
     private final Map<String, Account> accountByName = new HashMap<>();
     private final Map<String, Account> managerByResidence = new HashMap<>();
     private final Map<String, Long> activeUseByResident = new HashMap<>();
+    private final Map<String, String> scooterByResident = new HashMap<>();
     private MvcTestResult lastResult;
     private Long lastStartedUse;
     private Franchise franchise;
@@ -99,6 +104,7 @@ public class UseSteps {
     public void availableScooter(String code, String hub) {
         scooterByCode.put(
                 code, scooters.save(new Scooter(code + suffix, hubByName.get(hub), ScooterStatus.AVAILABLE)));
+        docking.onReading(code + suffix, clock.instant(), true, hub);
     }
 
     @Dado("o residente {string} da residência {string}")
@@ -133,18 +139,33 @@ public class UseSteps {
                 .exchange();
         if (lastResult.getResponse().getStatus() == 201) {
             activeUseByResident.put(resident, jsonNumber("$.id").longValue());
+            scooterByResident.put(resident, scooterByCode.get(code).getCode());
             lastStartedUse = jsonNumber("$.id").longValue();
         }
     }
 
+    /** US04: the resident rides back and locks the scooter at that hub; the scooter names it in its telemetry. */
     @Quando("o residente {string} devolve a trotinete no hub {string} às {hora}")
     public void residentReturns(String resident, String hub, LocalTime time) {
         timeIs(time);
+        docking.onReading(scooterByResident.get(resident), clock.instant(), false, null);
+        docking.onReading(scooterByResident.get(resident), clock.instant(), true, hub);
+        residentReadsUse(resident);
+    }
+
+    /** The API without the lock, which no screen offers. */
+    @Quando("o residente {string} pede para terminar a utilização sem trancar a trotinete")
+    public void residentAsksToEndTheUse(String resident) {
+        Long hub = scooterByCode.values().stream()
+                .filter(scooter -> scooter.getCode().equals(scooterByResident.get(resident)))
+                .map(scooter -> scooter.getHub().getId())
+                .findFirst()
+                .orElseThrow();
         lastResult = mvc.post()
                 .uri("/api/v1/uses/{id}/return", activeUseByResident.get(resident))
                 .header(HttpHeaders.AUTHORIZATION, authorizationOf(resident))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"hubId\": %d}".formatted(hubByName.get(hub).getId()))
+                .content("{\"hubId\": %d}".formatted(hub))
                 .exchange();
     }
 
@@ -350,6 +371,17 @@ public class UseSteps {
         assertThat(lastResult).hasStatus(200);
         assertThat(jsonNumber("$.lateMinutes").intValue()).isEqualTo(lateMinutes);
         assertThat(jsonNumber("$.fineCents").longValue()).isEqualTo(fineCents);
+    }
+
+    @Então("a utilização continua em curso")
+    public void useGoesOn() {
+        assertThat(lastResult).hasStatus(200);
+        assertThat(this.<Boolean>json("$.active")).isTrue();
+    }
+
+    @E("a utilização terminou por falta de sinal")
+    public void useEndedForLackOfSignal() {
+        assertThat(this.<Boolean>json("$.signalLost")).isTrue();
     }
 
     @Quando("o residente {string} consulta o histórico de utilizações")

@@ -6,6 +6,8 @@
 # leaves its hub only when a resident picks it up, and the simulator's trips always end at another
 # hub. No random faults: alocar-faults.yml scripts one for the maintenance demo.
 # All names are fictional and the coordinates are approximate (Aveiro).
+# In Compose the simulator follows the app's fleet instead (SIMULATOR_FLEET_FOLLOW, simulator/README.md),
+# and only the simulation block below counts.
 fleetId: alocar
 
 simulation:

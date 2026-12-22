@@ -20,7 +20,6 @@ import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.Ignored;
 import pt.ua.tqs.alocar.adapters.telemetry.TelemetryMessage.Reading;
 import pt.ua.tqs.alocar.application.DockingService;
 import pt.ua.tqs.alocar.application.TelemetryService;
-import pt.ua.tqs.alocar.domain.GeoPoint;
 
 /** SCRUM-362: each message read from the broker is handed to the telemetry service, or dropped. */
 @ExtendWith(MockitoExtension.class)
@@ -42,7 +41,7 @@ class TelemetryMessageHandlerTest {
     @Test
     @Requirement("SCRUM-100")
     void aReadingIsRecorded() {
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, null));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, false, null));
 
         new TelemetryMessageHandler(reader, telemetry, docking).handle(TOPIC, PAYLOAD);
 
@@ -53,14 +52,26 @@ class TelemetryMessageHandlerTest {
     @Test
     @Requirement("SCRUM-92")
     void aKeptReadingTellsAtWhichHubTheScooterIsLocked() {
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 0.0, "hub-01"));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 0.0, true, "hub-01"));
         when(telemetry.record("TR-001", AT, 40.6405, -8.6538, 0.0)).thenReturn(true, false);
         TelemetryMessageHandler handler = new TelemetryMessageHandler(reader, telemetry, docking);
 
         handler.handle(TOPIC, PAYLOAD);
         handler.handle(TOPIC, PAYLOAD);
 
-        verify(docking, times(1)).onReading("TR-001", AT, new GeoPoint(40.6405, -8.6538), "hub-01");
+        verify(docking, times(1)).onReading("TR-001", AT, true, "hub-01");
+    }
+
+    /** Without GPS (a garage) there is no position to keep, but the lock still says where the scooter is. */
+    @Test
+    @Requirement("SCRUM-92")
+    void aReadingWithoutPositionStillTellsAtWhichHubTheScooterIsLocked() {
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, null, null, 0.0, true, "hub-01"));
+
+        new TelemetryMessageHandler(reader, telemetry, docking).handle(TOPIC, PAYLOAD);
+
+        verify(docking).onReading("TR-001", AT, true, "hub-01");
+        verifyNoInteractions(telemetry);
     }
 
     @Test
@@ -90,7 +101,7 @@ class TelemetryMessageHandlerTest {
     @Test
     void aFailureOfTheServiceDoesNotReachTheBrokerClient() {
         // An exception thrown back to the MQTT client would drop the connection.
-        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, null));
+        when(reader.read(TOPIC, PAYLOAD)).thenReturn(new Reading("TR-001", AT, 40.6405, -8.6538, 12.5, false, null));
         doThrow(new IllegalStateException("database down"))
                 .when(telemetry)
                 .record(any(), any(), anyDouble(), anyDouble(), any());

@@ -122,6 +122,7 @@ public class FleetService {
             throw new BusinessRuleException(
                     SCOOTER_NOT_AVAILABLE, "A trotinete mudou de estado entretanto; tente de novo");
         }
+        scooterRepository.movedAway(scooterId);
         return transferRepository.save(transfer);
     }
 
@@ -157,6 +158,12 @@ public class FleetService {
     @Transactional(readOnly = true)
     public List<Scooter> scootersAt(Collection<Long> hubIds) {
         return hubIds.isEmpty() ? List.of() : scooterRepository.findByHubIdInOrderByCodeAsc(hubIds);
+    }
+
+    /** SCRUM-362: every scooter of the network with its hub, for the fleet simulator; the retired ones too. */
+    @Transactional(readOnly = true)
+    public List<Scooter> wholeFleet() {
+        return scooterRepository.findAllByOrderByIdAsc();
     }
 
     /** The scooter's transfers, most recent first. */

@@ -81,7 +81,7 @@ test(
     await expect(pickUp.confirmation).toBeVisible();
     const currentUse = new CurrentUsePage(page);
     await currentUse.goto();
-    await expect(currentUse.returnButton(resident.hubName)).toBeVisible();
+    await expect(currentUse.lockToFinish).toBeVisible();
 
     expect(await violationsOf(page)).toEqual([]);
   },

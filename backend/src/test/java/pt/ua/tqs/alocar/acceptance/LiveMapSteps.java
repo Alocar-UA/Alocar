@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.tqs.alocar.MutableClock;
 import pt.ua.tqs.alocar.application.DockingService;
+import pt.ua.tqs.alocar.application.LostSignalJob;
 import pt.ua.tqs.alocar.application.TelemetryService;
 import pt.ua.tqs.alocar.domain.GeoPoint;
 import pt.ua.tqs.alocar.domain.Hub;
@@ -47,6 +48,9 @@ public class LiveMapSteps {
 
     @Autowired
     private DockingService docking;
+
+    @Autowired
+    private LostSignalJob lostSignalJob;
 
     @Autowired
     private HubRepository hubs;
@@ -91,34 +95,42 @@ public class LiveMapSteps {
         clock.advanceSeconds(seconds);
     }
 
-    // --- the lock (US04) ---
+    // --- the lock and the signal (US04) ---
 
-    @Dado("que a trotinete {string} saiu do hub às {hora}")
-    public void scooterLeftTheHub(String code, LocalTime time) {
+    @Dado("que a trotinete {string} foi destrancada às {hora}")
+    public void scooterWasUnlocked(String code, LocalTime time) {
+        lockReading(code, time, null);
+    }
+
+    @Dado("que a última leitura da trotinete {string} foi às {hora}")
+    public void scooterSentItsLastReading(String code, LocalTime time) {
+        lockReading(code, time, null);
+    }
+
+    @Quando("a trotinete {string} continua trancada no hub {string} às {hora}")
+    public void scooterIsStillLocked(String code, String hub, LocalTime time) {
+        lockReading(code, time, hub);
+    }
+
+    /** Another scooter goes on sending a reading every 5 s (BR9), so the app is still hearing the fleet. */
+    @Quando("passam {int} minutos em que só a trotinete {string} não dá sinal")
+    public void minutesWithoutSignalOf(int minutes, String code) {
+        for (int seconds = 0; seconds < minutes * 60; seconds += 5) {
+            clock.advanceSeconds(5);
+            docking.onReading("outra que não " + code, clock.instant(), false, null);
+        }
+        lostSignalJob.endUsesWithoutSignal();
+    }
+
+    @Quando("passam {int} minutos sem sinal de nenhuma trotinete")
+    public void minutesWithoutAnySignal(int minutes) {
+        clock.advanceMinutes(minutes);
+        lostSignalJob.endUsesWithoutSignal();
+    }
+
+    private void lockReading(String code, LocalTime time, String dockedAt) {
         uses.timeIs(time);
-        lockReading(code, 300, null);
-    }
-
-    /** Before it is picked up, the scooter reports the hub it is parked at, by the id the fleet gives to it. */
-    @Dado("que a trotinete {string} esteve trancada no hub {string}")
-    public void scooterWasParkedAt(String code, String hub) {
-        lockReading(code, 0, uses.hubOf(hub).getName());
-    }
-
-    @Quando("a trotinete {string} é trancada no hub {string} às {hora}, com a posição a {int} metros")
-    public void scooterIsLocked(String code, String hub, LocalTime time, int meters) {
-        uses.timeIs(time);
-        lockReading(code, meters, uses.hubOf(hub).getName());
-    }
-
-    /** As the MQTT adapter does: the reading is kept and then tells at which hub, if any, it is locked. */
-    private void lockReading(String code, int meters, String dockedAt) {
-        assertThat(record(code, meters, 0)).isTrue();
-        docking.onReading(
-                uses.scooterOf(code).getCode(),
-                clock.instant(),
-                new GeoPoint(HUB.latitude() + meters / METERS_PER_DEGREE, HUB.longitude()),
-                dockedAt);
+        docking.onReading(uses.scooterOf(code).getCode(), clock.instant(), dockedAt != null, dockedAt);
     }
 
     // --- the map ---

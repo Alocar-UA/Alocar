@@ -8,20 +8,62 @@ export interface Place {
   lon: number;
 }
 
+/** What the backend announces of a scooter to the fleet simulator. */
+interface Assignment {
+  data: { hubId: string; position: Place | null; inUse: boolean };
+}
+
 /**
  * Publishes readings on the stack's MQTT broker, as the fleet simulator does (contract 1.0.0), for
- * scooters the test created: the simulator only publishes the seeded ones, so it never moves these.
+ * scooters the test created. The simulator reports every scooter of the app, these too, so a test
+ * takes its scooter over first; otherwise the two would contradict each other.
  */
 export async function telemetry() {
   const client = await mqtt.connectAsync(process.env.E2E_MQTT_URL ?? 'mqtt://localhost:1883');
+  let lastReadingAt = 0;
+
   return {
-    /** `hubId` when the scooter is parked at a hub: stopped there, it is locked (US04). */
-    async reading(code: string, at: Place, speedKmh: number, hubId: string | null = null) {
+    /**
+     * Takes the scooter from the simulator: waits until the backend announced it, picked up or not,
+     * and deletes the announcement. The backend announces it again when a use starts or ends.
+     * Returns the id the fleet gives to its hub.
+     */
+    async takeOver(code: string, { inUse }: { inUse: boolean }): Promise<string> {
+      const topic = `fleet/alocar/vehicles/${code}/assignment`;
+      let hubId: string | null = null;
+      let deleted = false;
+      const listener = (from: string, payload: Buffer) => {
+        if (from !== topic) {
+          return;
+        }
+        if (payload.length === 0) {
+          deleted = true;
+          return;
+        }
+        const { data } = JSON.parse(payload.toString()) as Assignment;
+        hubId = data.inUse === inUse ? data.hubId : null;
+      };
+      client.on('message', listener);
+      await client.subscribeAsync(topic, { qos: 1 });
+      await expect
+        .poll(() => hubId, { message: `the backend announces ${code}`, timeout: 15_000 })
+        .not.toBeNull();
+      // Back from the broker, so the simulator got it too.
+      await client.publishAsync(topic, '', { qos: 1, retain: true });
+      await expect.poll(() => deleted, { message: `${code} is taken over` }).toBe(true);
+      await client.unsubscribeAsync(topic);
+      client.off('message', listener);
+      return hubId!;
+    },
+    /** `hubId` when the scooter is at a hub: stopped there, it is locked, and moving unlocked (US04). */
+    async reading(code: string, at: Place | null, speedKmh: number, hubId: string | null = null) {
+      // The backend ignores a reading that is not newer than the last one.
+      lastReadingAt = Math.max(Date.now(), lastReadingAt + 1);
       const message = {
         schemaVersion: '1.0.0',
         messageId: randomUUID(),
         type: 'telemetry',
-        timestamp: new Date().toISOString(),
+        timestamp: new Date(lastReadingAt).toISOString(),
         fleetId: 'alocar',
         vehicleId: code,
         data: {
@@ -66,13 +108,26 @@ export async function telemetry() {
   };
 }
 
+/** The scooter in use leaves its hub and is locked there again, which ends the use (US04). */
+export async function rideAndLockAtItsHub(scooterCode: string) {
+  const readings = await telemetry();
+  try {
+    const hubId = await readings.takeOver(scooterCode, { inUse: true });
+    // Without a position the contract asks for the hub: this one is unlocked there.
+    await readings.reading(scooterCode, null, 15, hubId);
+    await readings.reading(scooterCode, null, 0, hubId);
+  } finally {
+    await readings.close();
+  }
+}
+
 /** A place that many metres north of another. */
 export function north(of: Place, meters: number): Place {
   return { lat: of.lat + meters / 111_195, lon: of.lon };
 }
 
 /**
- * Waits until the backend reads the broker: the simulator publishes the seeded TR-001 every 5 s, so
+ * Waits until the backend reads the broker: the simulator reports the seeded TR-001 every 5 s, so
  * its last reading on the map is recent once the backend is subscribed (it retries every 30 s).
  */
 export async function untilTheBackendReadsTelemetry(

@@ -14,7 +14,7 @@
 ## Quality
 
 - [Load tests (k6) against the SLOs](load-tests.md)
-- [PO decisions on the rules marked «proposta»](po-decisions.md) (questions and the answers of 13/12/2026; question 9, on the return by the lock, is still open)
+- [PO decisions on the rules marked «proposta»](po-decisions.md) (questions and the answers of 13/12/2026; question 9, on returning only by the lock, is still open)
 
 ## Diagrams
 
