@@ -5,7 +5,8 @@
 | Document | Files | Status |
 | -------- | ----- | ------ |
 | Product Specification (corrected product concept) | [PDF](reports/Alocar-Product-Specs.pdf) · [DOCX](reports/Alocar-Product-Specs.docx) | All sections written and checked against the code; the values marked «proposta» were decided by the PO on 13/12/2026 |
-| QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1: stack, tools and SLOs marked «proposta» pending group confirmation |
+| QA Manual | [PDF](reports/Alocar-QA-Manual.pdf) · [DOCX](reports/Alocar-QA-Manual.docx) | Final version (I5): practices compliance table with the evidence of each practice, roles, AI declaration and analysis; Jira reports in `reports/jira-*.png` |
+| QA Manual v1 | [PDF](reports/Alocar-QA-Manual-v1.pdf) · [DOCX](reports/Alocar-QA-Manual-v1.docx) | v1 (I3), kept as history: stack, tools and SLOs then marked «proposta» |
 
 ## Deployment
 
@@ -36,7 +37,7 @@ The `.puml` files are the sources of the PNGs; after changing one, render it wit
 
 ## AI
 
-- [Critical analysis of AI's contribution, with data](ai-analysis.md) (AI5; text for the final QA Manual, section 6.6)
+- [Critical analysis of AI's contribution, with data](ai-analysis.md) (AI5; summarised in the QA Manual, section 6.6)
 
 ## Course material
 
